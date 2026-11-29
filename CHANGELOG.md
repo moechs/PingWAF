@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.6] — 2026-11-29
+
 ### Added
 
 - **Per-site image optimization in the caching page.** A site can now re-encode
