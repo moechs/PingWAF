@@ -10,6 +10,20 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.7] — 2026-11-29
+
+### Fixed
+
+- **Image optimization announced WebP but sent PNG bytes.** The encoder
+  dispatch keyed on the output mime (`image/webp`) while the arms expect the
+  bare format (`webp`), so every conversion fell through to the PNG encoder:
+  the response carried `Content-Type: image/webp` with a re-encoded PNG body.
+  Found by testing the released 0.33.6 image on the test deployment — a WebP
+  request answered 346 KB of PNG instead of a WebP. The dispatch now uses the
+  bare format for the encoder and the mime for the header, and a test decodes
+  the body and asserts the `RIFF`/`WEBP` signature.
+
+
 ## [PingWAF 0.33.6] — 2026-11-29
 
 ### Added

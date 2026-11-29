@@ -320,7 +320,7 @@ impl Plugin for ImageOptim {
         // response completely alone. Rewriting the content type (or
         // re-encoding to the source format) here was a defect: it turned a
         // pass-through into a lossy re-encode announced as an invalid type.
-        let Some(format_type) = self
+        let Some(format_mime) = self
             .output_mimes
             .iter()
             .find(|mime| accepts_mime(accept_str, mime))
@@ -328,6 +328,10 @@ impl Plugin for ImageOptim {
         else {
             return Ok(ResponsePluginResult::Unchanged);
         };
+        // The encoder dispatch below keys on the bare format ("webp"/"avif"),
+        // while the response header carries the mime type. Conflating the two
+        // re-encoded to PNG and announced it as WebP.
+        let format_type = format_mime.trim_start_matches("image/").to_string();
 
         // A chunked image has no declared size, so the buffering cost is
         // unbounded; pass it through instead of holding it in memory. The
@@ -363,7 +367,7 @@ impl Plugin for ImageOptim {
             HTTP_HEADER_TRANSFER_CHUNKED.1.clone(),
         );
         let _ = upstream_response
-            .insert_header(http::header::CONTENT_TYPE, &format_type);
+            .insert_header(http::header::CONTENT_TYPE, &format_mime);
         // The body now depends on the request's Accept header, so a fronting
         // shared cache must key on it too; our own cache extends its key in
         // `handle_request`, a CDN in front of us does not.
@@ -733,6 +737,73 @@ output_types = "avif,webp"
             .handle_upstream_response(&mut session, &mut ctx, &mut not_modified)
             .unwrap();
         assert_eq!(true, ResponsePluginResult::Unchanged == result);
+    }
+
+    #[tokio::test]
+    async fn test_the_body_matches_the_announced_format() {
+        let optim = ImageOptim::try_from(
+            &toml::from_str::<PluginConf>(
+                r###"
+category = "image_optim"
+output_types = "webp"
+"###,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+
+        // A tiny 2x2 PNG built in-process: the encoder needs a real image.
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgba8(image::RgbaImage::new(2, 2))
+            .write_to(
+                &mut std::io::Cursor::new(&mut png),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+
+        let headers = ["Accept: image/webp"].join("\r\n");
+        let input_header =
+            format!("GET /pic.png HTTP/1.1\r\n{headers}\r\n\r\n");
+        let mock_io = Builder::new().read(input_header.as_bytes()).build();
+        let mut session = Session::new_h1_with_modules(
+            Box::new(mock_io),
+            &HttpModules::new(),
+        );
+        session.read_request().await.unwrap();
+        let mut ctx = Ctx::default();
+        let mut upstream_response = ResponseHeader::build(200, None).unwrap();
+        upstream_response
+            .insert_header("content-type", "image/png")
+            .unwrap();
+        upstream_response
+            .insert_header("content-length", png.len().to_string())
+            .unwrap();
+        optim
+            .handle_upstream_response(
+                &mut session,
+                &mut ctx,
+                &mut upstream_response,
+            )
+            .unwrap();
+        assert_eq!(
+            "image/webp",
+            upstream_response.headers.get("content-type").unwrap()
+        );
+
+        let mut body = Some(bytes::Bytes::from(png));
+        optim
+            .handle_upstream_response_body(
+                &mut session,
+                &mut ctx,
+                &mut body,
+                true,
+            )
+            .unwrap();
+        let body = body.expect("body");
+        // The header says WebP, so the bytes must be WebP: `RIFF....WEBP`.
+        assert!(body.len() > 12, "body: {} bytes", body.len());
+        assert_eq!(&body[0..4], b"RIFF", "body is not a RIFF container");
+        assert_eq!(&body[8..12], b"WEBP", "body is not WebP");
     }
 
     #[tokio::test]
