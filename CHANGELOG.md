@@ -10,6 +10,25 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.9] — 2026-11-29
+
+### Added
+
+- **Response-based rate limiting** (PR #116, contributed by @spradeep). A rate
+  limit rule can count matching *upstream responses* by HTTP status (single
+  codes, ranges, or classes such as `4xx`) instead of incoming requests — the
+  way a scanner hammering nonexistent paths is caught by its 404s. The
+  configured action (log / block / challenge) applies to subsequent requests
+  once the threshold is crossed within the counting window, and a security
+  event records the actual status that tripped it. Cache hits and locally
+  generated WAF responses are not counted. Request counting is unchanged, and
+  a response rule ships with `enabled = false` in the bundle so an agent
+  without support ignores it instead of enforcing it as a request rule.
+  Migration `000112` adds `counting_mode` and `response_status_codes` to
+  `rate_limit_rules` (existing rules stay request-based; the rollback
+  disables response rules rather than turning them into request rules).
+
+
 ## [PingWAF 0.33.8] — 2026-11-29
 
 ### Fixed
