@@ -652,6 +652,7 @@ fn image_optimization_to_proto(
         png_quality: policy.png_quality,
         jpeg_quality: policy.jpeg_quality,
         avif_quality: policy.avif_quality,
+        webp_quality: policy.webp_quality,
         avif_speed: policy.avif_speed,
     })
 }

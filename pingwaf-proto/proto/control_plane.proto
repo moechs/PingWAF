@@ -621,6 +621,8 @@ message ImageOptimization {
   uint32 avif_quality = 5;
   // AVIF encoder speed, 1 (slowest, smallest) to 10 (fastest).
   uint32 avif_speed = 6;
+  // WebP encoder quality; 100 = lossless.
+  uint32 webp_quality = 7;
 }
 
 // One site's cache limits. Values the site did not set are absent and the

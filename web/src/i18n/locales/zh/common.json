@@ -1227,7 +1227,8 @@
       "imageOptimSaved": "图片优化已保存",
       "imageOptimNeedsFormat": "至少选择一个输出格式，或关闭开关。",
       "imageOptimQualityInvalid": "{{label}} 必须在 1 到 100 之间。",
-      "imageOptimSpeedInvalid": "AVIF 速度必须在 1 到 10 之间。"
+      "imageOptimSpeedInvalid": "AVIF 速度必须在 1 到 10 之间。",
+      "imageOptimWebp": "WebP 质量"
     },
     "ssl": {
       "title": "SSL/TLS",

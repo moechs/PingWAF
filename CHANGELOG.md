@@ -10,6 +10,19 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.8] — 2026-11-29
+
+### Fixed
+
+- **WebP conversion used the lossless encoder and could inflate the response.**
+  Testing 0.33.7 on the test deployment showed a 1.2 MB PNG becoming a 1.37 MB
+  WebP: `image` can only encode WebP losslessly, and a lossless WebP of an
+  already-compressed source is bigger than the source. WebP now goes through
+  libwebp's lossy encoder with a per-site `webp_quality` (default 80; 100 keeps
+  the lossless path), exposed in the console next to the other qualities, so
+  enabling WebP shrinks images instead of growing them.
+
+
 ## [PingWAF 0.33.7] — 2026-11-29
 
 ### Fixed

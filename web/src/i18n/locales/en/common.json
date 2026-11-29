@@ -1227,7 +1227,8 @@
       "imageOptimSaved": "Image optimization saved",
       "imageOptimNeedsFormat": "Pick at least one output format, or turn the switch off.",
       "imageOptimQualityInvalid": "{{label}} must be between 1 and 100.",
-      "imageOptimSpeedInvalid": "AVIF speed must be between 1 and 10."
+      "imageOptimSpeedInvalid": "AVIF speed must be between 1 and 10.",
+      "imageOptimWebp": "WebP quality"
     },
     "ssl": {
       "title": "SSL/TLS",

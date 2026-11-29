@@ -184,6 +184,7 @@ pub struct ImageOptim {
     jpeg_quality: u8,
     avif_quality: u8,
     avif_speed: u8,
+    webp_quality: u8,
 }
 
 impl TryFrom<&PluginConf> for ImageOptim {
@@ -220,6 +221,10 @@ impl TryFrom<&PluginConf> for ImageOptim {
         if avif_speed == 0 || avif_speed > 10 {
             avif_speed = 3;
         }
+        let mut webp_quality = get_int_conf(value, "webp_quality") as u8;
+        if webp_quality == 0 || webp_quality > 100 {
+            webp_quality = 80;
+        }
         Ok(Self {
             hash_value,
             support_types: HashSet::from([
@@ -231,6 +236,7 @@ impl TryFrom<&PluginConf> for ImageOptim {
             jpeg_quality,
             avif_quality,
             avif_speed,
+            webp_quality,
         })
     }
 }
@@ -381,8 +387,7 @@ impl Plugin for ImageOptim {
                 jpeg_quality: self.jpeg_quality,
                 avif_quality: self.avif_quality,
                 avif_speed: self.avif_speed,
-                // only support lossless
-                webp_quality: 100,
+                webp_quality: self.webp_quality,
                 format_type,
                 buffer: BytesMut::with_capacity(size.min(MAX_IMAGE_BYTES)),
                 passthrough: false,

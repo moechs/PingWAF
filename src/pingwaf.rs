@@ -954,6 +954,10 @@ fn site_image_optim_plugin(
         toml::Value::Integer(policy.avif_quality as i64),
     );
     conf.insert(
+        "webp_quality".to_string(),
+        toml::Value::Integer(policy.webp_quality as i64),
+    );
+    conf.insert(
         "avif_speed".to_string(),
         toml::Value::Integer(policy.avif_speed as i64),
     );
@@ -4819,6 +4823,7 @@ mod tests {
                         png_quality: 90,
                         jpeg_quality: 80,
                         avif_quality: 75,
+                        webp_quality: 80,
                         avif_speed: 3,
                     },
                 ),
@@ -4843,6 +4848,7 @@ mod tests {
                         png_quality: 91,
                         jpeg_quality: 82,
                         avif_quality: 73,
+                        webp_quality: 82,
                         avif_speed: 5,
                     },
                 ),
@@ -4872,6 +4878,11 @@ mod tests {
         assert_eq!(
             conf.get("avif_speed").and_then(|value| value.as_integer()),
             Some(5)
+        );
+        assert_eq!(
+            conf.get("webp_quality")
+                .and_then(|value| value.as_integer()),
+            Some(82)
         );
         for (name, loc) in &config.locations {
             let plugins = loc.plugins.clone().unwrap_or_default();

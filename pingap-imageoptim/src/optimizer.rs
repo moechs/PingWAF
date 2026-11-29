@@ -14,7 +14,6 @@
 
 use image::ImageEncoder;
 use image::codecs::avif;
-use image::codecs::webp;
 use image::{ImageFormat, RgbaImage};
 use lodepng::Bitmap;
 use rgb::{ComponentBytes, RGBA8};
@@ -196,22 +195,24 @@ pub(crate) fn optimize_avif(
     Ok(w)
 }
 
-pub(crate) fn optimize_webp(info: &ImageInfo, _quality: u8) -> Result<Vec<u8>> {
-    let mut w = Vec::new();
-
-    let img = webp::WebPEncoder::new_lossless(&mut w);
-
-    img.encode(
+/// Encodes WebP lossily at `quality` (100 = lossless).
+///
+/// `image` can only encode WebP losslessly, and a lossless WebP of an
+/// already-compressed source (a JPEG photo, an optimized PNG) is *bigger* than
+/// the source — the opposite of what an optimizer is for. libwebp's lossy
+/// encoder is what makes WebP a real choice next to AVIF.
+pub(crate) fn optimize_webp(info: &ImageInfo, quality: u8) -> Result<Vec<u8>> {
+    let encoder = webp::Encoder::from_rgba(
         info.buffer.as_bytes(),
         info.width as u32,
         info.height as u32,
-        image::ColorType::Rgba8.into(),
-    )
-    .context(ImageSnafu {
-        category: "webp_encode",
-    })?;
-
-    Ok(w)
+    );
+    let encoded = if quality >= 100 {
+        encoder.encode_lossless()
+    } else {
+        encoder.encode(quality.max(1) as f32)
+    };
+    Ok(encoded.to_vec())
 }
 
 #[cfg(test)]

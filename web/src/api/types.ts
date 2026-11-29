@@ -2142,6 +2142,8 @@ export interface ImageOptimization {
   png_quality: number
   jpeg_quality: number
   avif_quality: number
+  /** WebP encoder quality; 100 encodes losslessly (usually larger). */
+  webp_quality: number
   /** AVIF encoder speed: 1 = slowest/smallest, 10 = fastest. */
   avif_speed: number
 }

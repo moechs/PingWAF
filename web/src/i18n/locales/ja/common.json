@@ -1227,7 +1227,8 @@
       "imageOptimSaved": "画像最適化を保存しました",
       "imageOptimNeedsFormat": "出力形式を 1 つ以上選ぶか、スイッチを切ってください。",
       "imageOptimQualityInvalid": "{{label}} は 1〜100 の範囲で指定してください。",
-      "imageOptimSpeedInvalid": "AVIF 速度は 1〜10 の範囲で指定してください。"
+      "imageOptimSpeedInvalid": "AVIF 速度は 1〜10 の範囲で指定してください。",
+      "imageOptimWebp": "WebP 品質"
     },
     "ssl": {
       "title": "SSL/TLS",

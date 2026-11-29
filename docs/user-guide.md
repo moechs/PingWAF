@@ -556,9 +556,11 @@ a preset is almost right but needs conditions the preset cannot express.
 `image_optim` plugin for this site. When enabled, a JPEG or PNG response is
 re-encoded into the first of the site's **output formats** (`WebP`, `AVIF`)
 that the request's `Accept` header lists — and only then; a client that accepts
-neither gets the original bytes. The qualities (`PNG`, `JPEG`, `AVIF`, 1-100)
-and the AVIF encoder speed (1 = slowest and smallest, 10 = fastest) tune the
-trade-off per site.
+neither gets the original bytes. The qualities (`PNG`, `JPEG`, `AVIF`, `WebP`,
+1-100) and the AVIF encoder speed (1 = slowest and smallest, 10 = fastest) tune
+the trade-off per site. WebP is encoded lossily by default (quality 80); a
+WebP quality of 100 means lossless, which is usually *larger* than an already
+compressed source and is only useful for images that must stay pixel-exact.
 
 Three properties are worth knowing before turning it on:
 

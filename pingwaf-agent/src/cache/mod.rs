@@ -890,6 +890,7 @@ pub struct ImageOptimization {
     pub png_quality: u32,
     pub jpeg_quality: u32,
     pub avif_quality: u32,
+    pub webp_quality: u32,
     pub avif_speed: u32,
 }
 
@@ -3347,6 +3348,7 @@ impl RuleCache {
             png_quality: p.png_quality,
             jpeg_quality: p.jpeg_quality,
             avif_quality: p.avif_quality,
+            webp_quality: p.webp_quality,
             avif_speed: p.avif_speed,
         }
     }

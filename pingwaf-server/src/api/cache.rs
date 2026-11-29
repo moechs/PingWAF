@@ -537,6 +537,10 @@ pub struct ImageOptimization {
     pub jpeg_quality: u32,
     #[serde(default = "default_avif_quality")]
     pub avif_quality: u32,
+    /// WebP encoder quality; 100 encodes losslessly (usually larger than the
+    /// source, so the default is lossy).
+    #[serde(default = "default_webp_quality")]
+    pub webp_quality: u32,
     #[serde(default = "default_avif_speed")]
     pub avif_speed: u32,
 }
@@ -557,6 +561,10 @@ fn default_avif_speed() -> u32 {
     3
 }
 
+fn default_webp_quality() -> u32 {
+    80
+}
+
 /// Output formats the plugin can produce.
 pub const IMAGE_OPTIM_FORMATS: [&str; 2] = ["webp", "avif"];
 
@@ -571,6 +579,7 @@ impl Default for ImageOptimization {
             png_quality: default_png_quality(),
             jpeg_quality: default_jpeg_quality(),
             avif_quality: default_avif_quality(),
+            webp_quality: default_webp_quality(),
             avif_speed: default_avif_speed(),
         }
     }
@@ -612,6 +621,7 @@ fn validate_image_optimization(
         ("png_quality", policy.png_quality),
         ("jpeg_quality", policy.jpeg_quality),
         ("avif_quality", policy.avif_quality),
+        ("webp_quality", policy.webp_quality),
     ] {
         if !(1..=100).contains(&value) {
             return Err(ApiError::BadRequest(format!(

@@ -21,6 +21,7 @@ describe('image optimization contract', () => {
       png_quality: 90,
       jpeg_quality: 80,
       avif_quality: 75,
+      webp_quality: 80,
       avif_speed: 3,
     }
     const request: UpdateCacheSettingsRequest = { image_optimization: policy }
@@ -50,6 +51,7 @@ describe('image optimization contract', () => {
     expect(page).toContain('png_quality: 90')
     expect(page).toContain('jpeg_quality: 80')
     expect(page).toContain('avif_quality: 75')
+    expect(page).toContain('webp_quality: 80')
     expect(page).toContain('avif_speed: 3')
   })
 })

@@ -56,6 +56,7 @@ const DEFAULT_IMAGE_OPTIMIZATION: ImageOptimization = {
   png_quality: 90,
   jpeg_quality: 80,
   avif_quality: 75,
+  webp_quality: 80,
   avif_speed: 3,
 }
 
@@ -516,6 +517,7 @@ export function CachingPage() {
       [t('pages.caching.imageOptimPng'), imageOptim.png_quality],
       [t('pages.caching.imageOptimJpeg'), imageOptim.jpeg_quality],
       [t('pages.caching.imageOptimAvif'), imageOptim.avif_quality],
+      [t('pages.caching.imageOptimWebp'), imageOptim.webp_quality],
     ] as const) {
       if (!Number.isInteger(value) || value < 1 || value > 100) {
         setImageOptimError(
@@ -1440,7 +1442,7 @@ export function CachingPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                     <Input
                       type="number"
                       min={1}
@@ -1483,6 +1485,21 @@ export function CachingPage() {
                         setImageOptim((prev) => ({
                           ...prev,
                           avif_quality: Number(e.target.value),
+                        }))
+                      }
+                    />
+                    <Input
+                      type="number"
+                      min={1}
+                      max={100}
+                      className="tabular-nums"
+                      label={t('pages.caching.imageOptimWebp')}
+                      value={String(imageOptim.webp_quality)}
+                      disabled={!canWrite || !imageOptim.enabled}
+                      onChange={(e) =>
+                        setImageOptim((prev) => ({
+                          ...prev,
+                          webp_quality: Number(e.target.value),
                         }))
                       }
                     />
