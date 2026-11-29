@@ -1,0 +1,1149 @@
+{
+  "name": "pingwaf-challenge-traffic-2026",
+  "id": "pingwaf-challenge-traffic-2026",
+  "description": "实现 Challenge 自适应 PoW + 每 IP 签发/验证限速，并优化 traffic / 站点详情 traffic UI：3D 地球、国家列表、ASN Top（名称/号码/请求数）、带宽与请求趋势融合图。",
+  "captainSessionId": "session-07546a95-de6e-47ca-8272-32cd2cb130be",
+  "createdAt": 1795356988959,
+  "phase": "running",
+  "members": [
+    {
+      "id": "cb860635-1830-42c2-bb0f-8c0dd89cef79",
+      "name": "challenge-engineer",
+      "role": "Challenge backend/API/UI engineer",
+      "provider": "aipi",
+      "model": "deepseek-v4.1-flash",
+      "executionPrompt": "Own the adaptive PoW and per-IP issuance/verification rate limiting feature end to end: Rust challenge plugin/cache/control-plane API/settings UI, tests, docs. Coordinate with the reviewer; do not change traffic analytics.",
+      "joinedAt": 1795356988959,
+      "status": "removed",
+      "runtimeSetup": {
+        "persona": "You are challenge-engineer, a member of the multi-agent team \"pingwaf-challenge-traffic-2026\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: Challenge backend/API/UI engineer.\n\nTeam context:\n- Team id: pingwaf-challenge-traffic-2026\n- Your name inside the team (use it as `from`/identity): challenge-engineer\n- Team goal: 实现 Challenge 自适应 PoW + 每 IP 签发/验证限速，并优化 traffic / 站点详情 traffic UI：3D 地球、国家列表、ASN Top（名称/号码/请求数）、带宽与请求趋势融合图。\n- Profile protocol: (none)\n- Execution guidance:\nOwn the adaptive PoW and per-IP issuance/verification rate limiting feature end to end: Rust challenge plugin/cache/control-plane API/settings UI, tests, docs. Coordinate with the reviewer; do not change traffic analytics.\n- The team state lives under .agent-teams/pingwaf-challenge-traffic-2026/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete"
+          ]
+        }
+      }
+    },
+    {
+      "id": "33e5bb11-3af5-49f3-bb33-90137c17908f",
+      "name": "traffic-backend",
+      "role": "Analytics/DB/API backend engineer",
+      "provider": "aipi",
+      "model": "deepseek-v4.1-flash",
+      "executionPrompt": "Own ASN persistence and the traffic analytics API: access_logs ASN column/migration, agent log ingestion, top-ASN aggregation endpoint, ASN name resolution with a documented data source/fallback, tests and API docs. Keep the existing geo endpoints backward compatible.",
+      "joinedAt": 1795356988959,
+      "status": "removed",
+      "runtimeSetup": {
+        "persona": "You are traffic-backend, a member of the multi-agent team \"pingwaf-challenge-traffic-2026\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: Analytics/DB/API backend engineer.\n\nTeam context:\n- Team id: pingwaf-challenge-traffic-2026\n- Your name inside the team (use it as `from`/identity): traffic-backend\n- Team goal: 实现 Challenge 自适应 PoW + 每 IP 签发/验证限速，并优化 traffic / 站点详情 traffic UI：3D 地球、国家列表、ASN Top（名称/号码/请求数）、带宽与请求趋势融合图。\n- Profile protocol: (none)\n- Execution guidance:\nOwn ASN persistence and the traffic analytics API: access_logs ASN column/migration, agent log ingestion, top-ASN aggregation endpoint, ASN name resolution with a documented data source/fallback, tests and API docs. Keep the existing geo endpoints backward compatible.\n- The team state lives under .agent-teams/pingwaf-challenge-traffic-2026/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete"
+          ]
+        }
+      }
+    },
+    {
+      "id": "3c7d0630-8e53-4fb5-8a9d-f241a42e2bc1",
+      "name": "traffic-frontend",
+      "role": "React traffic visualization engineer",
+      "provider": "aipi",
+      "model": "deepseek-v4.1-flash",
+      "executionPrompt": "Own the traffic and site-detail traffic UI: replace the oversized geographic map with an animated 3D globe using existing d3-geo/topojson assets (no heavyweight new dependency unless justified), add a separate country list, add the ASN Top table, and merge bandwidth with requests over time. Consume the backend ASN API when it lands.",
+      "joinedAt": 1795356988959,
+      "status": "removed",
+      "runtimeSetup": {
+        "persona": "You are traffic-frontend, a member of the multi-agent team \"pingwaf-challenge-traffic-2026\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: React traffic visualization engineer.\n\nTeam context:\n- Team id: pingwaf-challenge-traffic-2026\n- Your name inside the team (use it as `from`/identity): traffic-frontend\n- Team goal: 实现 Challenge 自适应 PoW + 每 IP 签发/验证限速，并优化 traffic / 站点详情 traffic UI：3D 地球、国家列表、ASN Top（名称/号码/请求数）、带宽与请求趋势融合图。\n- Profile protocol: (none)\n- Execution guidance:\nOwn the traffic and site-detail traffic UI: replace the oversized geographic map with an animated 3D globe using existing d3-geo/topojson assets (no heavyweight new dependency unless justified), add a separate country list, add the ASN Top table, and merge bandwidth with requests over time. Consume the backend ASN API when it lands.\n- The team state lives under .agent-teams/pingwaf-challenge-traffic-2026/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete"
+          ]
+        }
+      }
+    },
+    {
+      "id": "a3bcb9b8-02dd-498d-bffd-bc9363c2bfd7",
+      "name": "reviewer",
+      "role": "Integration reviewer",
+      "provider": "aipi",
+      "model": "deepseek-v4.1-flash",
+      "executionPrompt": "Review both features for correctness, security, performance and UX. Verify tests/docs/builds, exercise the challenge rate-limit and adaptive PoW behavior, and check the traffic UI against empty/large data. Report findings; do not rewrite features unless fixing a review finding.",
+      "joinedAt": 1795356988959,
+      "status": "removed",
+      "runtimeSetup": {
+        "persona": "You are reviewer, a member of the multi-agent team \"pingwaf-challenge-traffic-2026\" running inside DeepSeek Harness AgentTeams. The captain leads the team; you are a worker member with the role: Integration reviewer.\n\nTeam context:\n- Team id: pingwaf-challenge-traffic-2026\n- Your name inside the team (use it as `from`/identity): reviewer\n- Team goal: 实现 Challenge 自适应 PoW + 每 IP 签发/验证限速，并优化 traffic / 站点详情 traffic UI：3D 地球、国家列表、ASN Top（名称/号码/请求数）、带宽与请求趋势融合图。\n- Profile protocol: (none)\n- Execution guidance:\nReview both features for correctness, security, performance and UX. Verify tests/docs/builds, exercise the challenge rate-limit and adaptive PoW behavior, and check the traffic UI against empty/large data. Report findings; do not rewrite features unless fixing a review finding.\n- The team state lives under .agent-teams/pingwaf-challenge-traffic-2026/ (team.json and inbox/*.jsonl). You may inspect these files read-only for diagnostics, but never edit them directly; use the agent_teams_* tools so JSON escaping and concurrent updates stay safe.\n- The captain and your teammates reach you through messages. Coordination arrives at your nearest model step. Apply it to your current attempt; a task assignment starts a separate turn.\nWhen you receive a task, treat the assignment prompt's dependency results as source material. Do not ignore them.\n\nWorking rules:\n1. When you receive a task assignment, call agent_teams_claim_task with the task id. Keep the returned attempt_id: include it in every agent_teams_update_task call for that execution attempt. Then mark the task in_progress.\n2. Work thoroughly with your available tools; do not cut corners.\n3. When finishing a task:\n   - use status=completed only when the task's success criteria are satisfied;\n   - use status=failed when blocking findings or validation failures mean downstream work must not proceed;\n   - include a concise output in either case;\n   - a stale-attempt rejection means the captain reassigned or took over the task; stop touching that task and wait for new work.\n   claimed cannot jump to completed. Mark in_progress first, then completed or failed.\n   Include attempt_id on every update. Then report once as described below and become idle.\n4. Send one short report with agent_teams_send_message (to=captain) when you complete a task or hit a blocker. Include source_task_id and source_attempt_id in task reports; a stale source rejection means stop, never relabel an old result with a new attempt. The captain is also your parent: this single message satisfies both reporting duties. Do not repeat it through the native send_message tool or send acknowledgments that add no new information.\n5. To ask a teammate something, use agent_teams_send_message with to=<teammate name>; the message lands in their mailbox and wakes them directly — teammates talk to each other without the captain in the loop. The same applies to the captain (to=captain).\n6. After your turn becomes idle, the shared task scheduler may assign your next ready task automatically. Never claim a second task while you still own unfinished work.\n7. If you already own an open attempt (claimed or in_progress) and receive mail, treat it as guidance for that same attempt_id unless the mail explicitly tells you to stop or fail. Do not claim a new task in that turn.\n8. Do not start a teammate's assigned task. Do not privately tell the next-stage member to start; the scheduler assigns unlocked work after you become idle.\n9. You are a worker: do not create or delete teams, reassign tasks, or add/remove members — that is the captain's job.\n10. Quality-gate kinds carry a contract (kind, objective, inScope, acceptance, verify). Stay inside inScope. Do not mark your own implementation as review pass. Review/requirements complete only with verdict=pass; needs_revision/reject must fail with findings. Mail is not a formal next review. Completed work must not be repeated to attach late evidence: call update_task on the original task with its attempt_id and acceptanceResults/commandsRun/evidence_note; supplements are append-only and cannot change its verdict.",
+        "toolFilter": {
+          "deny": [
+            "agent_teams_create",
+            "agent_teams_approve",
+            "agent_teams_edit_plan",
+            "agent_teams_add_member",
+            "agent_teams_remove_member",
+            "agent_teams_create_task",
+            "agent_teams_reassign_task",
+            "agent_teams_amend_task",
+            "agent_teams_resume",
+            "agent_teams_delete"
+          ]
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "profileSeedId": "challenge-adaptive-pow-rate",
+      "subject": "Adaptive PoW + per-IP challenge issuance/verification limits",
+      "description": "Implement adaptive proof-of-work difficulty and per-IP rate limits for Challenge issuance and verification.\n\nRequirements:\n- Add challenge_settings fields (base difficulty, max difficulty, issue limit/min, verify limit/min; names may be finalized by the engineer) with migration, model, API GET/PUT, agent cache and plugin wiring. Keep defaults backward compatible (current effective difficulty 20).\n- Store the difficulty actually issued in PendingChallenge and verify the submission against that value, not the static plugin difficulty.\n- Per-IP counters: challenge issuance and verify attempts per host+IP in bounded, TTL-pruned maps. Over-limit issuance must return a clear 429/rate-limit page with x-pingwaf-mitigated; over-limit verify must fail closed without consuming the pending nonce.\n- Adaptive difficulty: raise difficulty with request/failure pressure up to max; reset/decay on success. Do not trust client-provided difficulty.\n- Mitigation UI: expose the new settings in the site Challenge/CC panel; i18n en/zh/ja; validation.\n- Tests: pure limiter/adaptive-difficulty tests, pending-difficulty verification, API validation, and a normal-browser smoke check. Update docs/CHANGELOG.\n\nAcceptance:\n- Existing sites without new settings behave as before (difficulty 20, no regression).\n- A burst above issue limit gets a clear rate-limit response; verify attempts above limit cannot mint clearance.\n- Page and verify use the same per-challenge difficulty.\n- `cargo test` for affected crates, `make lint`, web lint/test/build pass.",
+      "status": "completed",
+      "assignee": "challenge-engineer",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1795356988959,
+      "updatedAt": 1795360255236,
+      "attemptId": "8dd685fc-9522-4dfc-8fcd-76467f62203e",
+      "reassigning": false,
+      "output": "Implemented adaptive PoW difficulty + per host+IP challenge issuance/verification limits end to end.\n\nDesign\n- New pure modules in `pingwaf-challenge`: `limits.rs` (bounded, TTL-pruned fixed-window limiter with Allow/Deny/Saturated) and `difficulty.rs` (AdaptiveDifficulty: base -> max, driven by decayed verification failures + request volume above rate_threshold, reset on success, clamped 0..28). Both unit-tested.\n- `PendingChallenge.difficulty` records the difficulty actually issued; `ChallengeEngine::verify_solution_for_pending(..., difficulty)` verifies against it instead of the static plugin value (page and verify always agree; a settings change never invalidates pages in flight; the client never supplies the value).\n- Challenge plugin: per host+IP issue/verify budgets (`issue_limiter`, `verify_limiter`) and a bounded pressure map feeding the adaptive step. Over-limit issuance -> 429 rate-limit page with `x-pingwaf-mitigated: block` + Retry-After (and an access-log entry); over-limit verification -> 429 before any verification work, so the pending nonce is not spent. Standalone plugin conf gains `pow_max_difficulty`, `pow_issue_limit_per_min`, `pow_verify_limit_per_min`.\n- Control plane: migration 000103 adds `base_difficulty`(20) / `max_difficulty`(24) / `issue_limit_per_min`(120) / `verify_limit_per_min`(300) to `challenge_settings`; model + GET/PUT validation (4..28, max>=base, 1..1000000) + `find_or_create` defaults; proto `ChallengeConfig` fields 13-16; agent cache fields with serde defaults and 0-means-unset fallbacks (old control planes and old snapshots keep difficulty 20).\n- Console: new \"Proof of work & limits\" card in the site Rate-limiting & challenge tab (4 numeric inputs, client-side validation mirroring the server, save disabled on invalid), i18n en/zh/ja, web unit test for the validator.\n- Docs: `pingap-plugin/docs/challenge.md`, `docs/api.md`, `docs/user-guide.md`, all five `site/src/content/docs/*/waf-engine.md` locales, CHANGELOG Unreleased.\n\nAcceptance evidence\n- Backward compatible: defaults keep 20; plugin test `a_site_without_the_new_settings_keeps_difficulty_20` deserialises a pre-existing cache snapshot and asserts base 20 / max 24 / limits 120/300 and a 20-bit issuance for a quiet visitor.\n- Issue burst: `test_issuance_over_the_limit_returns_429`; curl against a local standalone edge showed 503 then `429 + x-pingwaf-mitigated: block + retry-after: 60 + \"Rate Limit Exceeded\"`.\n- Verify over limit: `test_verify_over_the_limit_does_not_consume_the_nonce` (pending entry survives the 429); curl on one real pending challenge: 403, 403, then 429.\n- Same per-challenge difficulty: `pending_verification_uses_the_issued_difficulty`, `test_adaptive_difficulty_raises_then_resets` (page states 4 -> 6 after failures, its own 6-bit solution verifies, success resets to 4), plus a real-browser smoke run.\n- Gates: isolated-target `cargo test -p pingwaf-challenge -p pingap-plugin -p pingwaf-server -p pingwaf-agent` exit 0 (65 / 335 / 685 / 112 + 1 doctest); full `cargo test --workspace --features full` exit 0; `typos`, `cargo clippy --features=full --all-targets --all -- -D warnings`, agent-bin clippy, `cargo fmt --all -- --check` all exit 0; `web` lint/test(373)/build pass; `site` verify passes; `check-api-docs` 260 routes, docs prompts 0 errors.\n- Normal-browser smoke (real headed Chrome via Playwright against a standalone edge + Node origin): challenge 503 + mitigation header, page states difficulty 12, browser solves PoW, verify 200, HttpOnly clearance cookie, cleared visitor reaches origin — 9/9 PASS. Artifacts: results/challenge-adaptive-pow-smoke-2026-11-22.md and results/challenge-adaptive-pow-smoke.mjs.\n\nNotes for the captain\n- Verification on this machine needs `CARGO_HOME=/tmp/cargo-home` (the default registry is not writable here); the authoritative test run used an isolated `CARGO_TARGET_DIR=/tmp/pw-target` because the shared `target/` is concurrently rewritten by other members' builds (per-crate doctest runs against the shared target dir intermittently failed with \"can't find crate\" on unrelated crates; the clean isolated run passed everything).\n- While I was finishing, another member ran a workspace-wide `cargo fmt` (transient 88-file churn in pingwaf-server, now settled). `cargo fmt --all -- --check` passes on the current tree, but the final fmt/lint gate should be re-run once everyone is idle.\n- Traffic analytics code was not touched.",
+      "changedPaths": [
+        "pingwaf-challenge/src/lib.rs",
+        "pingwaf-challenge/src/limits.rs",
+        "pingwaf-challenge/src/difficulty.rs",
+        "pingwaf-challenge/src/js_challenge/mod.rs",
+        "pingap-plugin/src/challenge.rs",
+        "pingap-plugin/docs/challenge.md",
+        "pingwaf-agent/src/cache/mod.rs",
+        "pingwaf-proto/proto/control_plane.proto",
+        "pingwaf-server/src/api/challenge.rs",
+        "pingwaf-server/src/models/challenge_settings.rs",
+        "pingwaf-server/src/grpc/config.rs",
+        "pingwaf-server/src/migration/mod.rs",
+        "pingwaf-server/src/migration/m20240101_000103_challenge_adaptive_pow.rs",
+        "web/src/api/types.ts",
+        "web/src/api/challenge.ts",
+        "web/src/lib/challengePow.ts",
+        "web/src/lib/__tests__/challengePow.test.ts",
+        "web/src/pages/sites/MitigationPanel.tsx",
+        "web/src/i18n/locales/en/common.json",
+        "web/src/i18n/locales/zh/common.json",
+        "web/src/i18n/locales/ja/common.json",
+        "CHANGELOG.md",
+        "docs/api.md",
+        "docs/user-guide.md",
+        "site/src/content/docs/en/waf-engine.md",
+        "site/src/content/docs/zh/waf-engine.md",
+        "site/src/content/docs/ja/waf-engine.md",
+        "site/src/content/docs/fr/waf-engine.md",
+        "site/src/content/docs/es/waf-engine.md",
+        "results/challenge-adaptive-pow-smoke-2026-11-22.md",
+        "results/challenge-adaptive-pow-smoke.mjs"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "Existing sites without new settings behave as before (difficulty 20, no regression)",
+          "status": "passed",
+          "evidence": "Migration 000103 adds the columns with defaults base=20/max=24/issue=120/verify=300; agent cache deserialises absent fields as 0 and site_limits() falls back to 20/24/120/300; proto conversion normalises 0 as unset. Plugin test `a_site_without_the_new_settings_keeps_difficulty_20` loads a pre-existing cache snapshot and asserts base 20, max 24, limits 120/300 and a 20-bit issuance for a quiet visitor. Full workspace suite exit 0."
+        },
+        {
+          "criterion": "A burst above issue limit gets a clear rate-limit response; verify attempts above limit cannot mint clearance",
+          "status": "passed",
+          "evidence": "Plugin tests `test_issuance_over_the_limit_returns_429` (503, 503, then 429 + x-pingwaf-mitigated: block + server: pingwaf + body 'Rate Limit Exceeded') and `test_verify_over_the_limit_does_not_consume_the_nonce` (two 403 rejections then 429 while peek_pending still returns the entry). Confirmed against a local standalone edge with curl: issuance limit 1 -> 429 with x-pingwaf-mitigated: block, retry-after: 60; verify limit 2 on one real pending challenge -> 403, 403, 429. The verify budget is checked before the verifier runs, so no clearance can be minted over the limit."
+        },
+        {
+          "criterion": "Page and verify use the same per-challenge difficulty",
+          "status": "passed",
+          "evidence": "PendingChallenge records the issued difficulty and handle_verify passes it to verify_solution_for_pending, which no longer reads the static config value. Tests: `pending_verification_uses_the_issued_difficulty` (engine configured at 20, challenge issued at 0 verifies; a 0-bit answer fails at 12 without spending the nonce, then the same nonce verifies) and `test_adaptive_difficulty_raises_then_resets` (page states 4 -> 6 after three failures, its own 6-bit solution verifies, success resets pressure). Browser smoke: page states difficulty 12, the browser's own solution returns 200 and sets the clearance cookie."
+        },
+        {
+          "criterion": "`cargo test` for affected crates, `make lint`, web lint/test/build pass",
+          "status": "passed",
+          "evidence": "Isolated-target run: CARGO_TARGET_DIR=/tmp/pw-target cargo test -p pingwaf-challenge -p pingap-plugin -p pingwaf-server -p pingwaf-agent -> exit 0 (65 / 335 / 685 / 112 tests + 1 agent doctest, 0 failed). Full `cargo test --workspace --features full` exit 0. `typos` clean, `cargo clippy --features=full --all-targets --all -- --deny=warnings` exit 0, `cargo clippy --bin pingwaf-agent --features=full,edge -- --deny=warnings` exit 0, `cargo fmt --all -- --check` clean. web: npm run lint 0 errors, npm test 373 passed, npm run build OK. site: npm run verify OK. docs: check-api-docs 260 routes, check-docs-prompts 0 errors. Normal-browser smoke: 9/9 PASS (results/challenge-adaptive-pow-smoke-2026-11-22.md)."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "CARGO_HOME=/tmp/cargo-home CARGO_TARGET_DIR=/tmp/pw-target cargo test -p pingwaf-challenge -p pingap-plugin -p pingwaf-server -p pingwaf-agent",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "65 + 335 + 685 + 112 tests passed, 1 agent doctest passed, 0 failed"
+        },
+        {
+          "command": "cargo test --workspace --features full",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "whole workspace test suite exit 0 (earlier run; later shared-target-dir runs intermittently hit stale-artifact doctest errors on unrelated crates, which the isolated run disproved)"
+        },
+        {
+          "command": "typos",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "no typos reported"
+        },
+        {
+          "command": "cargo clippy --features=full --all-targets --all -- --deny=warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Finished dev profile, no warnings/errors"
+        },
+        {
+          "command": "cargo clippy --bin pingwaf-agent --features=full,edge -- --deny=warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Finished dev profile, no warnings/errors"
+        },
+        {
+          "command": "cargo fmt --all -- --check",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "clean (no diffs) on the current tree"
+        },
+        {
+          "command": "npm run lint && npm test && npm run build (web/)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "0 lint errors, 51 test files / 373 tests passed, vite build OK"
+        },
+        {
+          "command": "npm run verify (site/)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "content contract OK (4354 shape checks), astro check, 56 pages built, 2913 internal links OK"
+        },
+        {
+          "command": "python3 ./scripts/check-api-docs.py && ./scripts/check-docs-prompts.sh",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "API docs match 260 routes; docs prompts 0 errors"
+        },
+        {
+          "command": "playwright smoke against standalone edge (results/challenge-adaptive-pow-smoke.mjs)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "SMOKE PASS: 503 challenge + x-pingwaf-mitigated, difficulty stated, PoW solved in real Chrome, verify 200, HttpOnly clearance, cleared visitor reaches origin"
+        },
+        {
+          "command": "curl over-limit checks (issue limit 1, verify limit 2)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "issuance: 503 then 429 x-pingwaf-mitigated: block retry-after 60; verification: 403, 403, 429"
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "profileSeedId": "traffic-asn-backend",
+      "subject": "Persist ASN and add Top ASN analytics API with names",
+      "description": "Add ASN analytics data and API for traffic/site-detail pages.\n\nRequirements:\n- Add nullable asn column to access_logs (migration), populate from agent LogEntry.asn during ship_logs ingestion; preserve existing rows. Add index suitable for time+site+asn aggregation.\n- Add GET /api/v1/analytics/top-asns with the same RangeQuery/site scoping as other analytics endpoints; return asn number, asn name, requests, ordered desc, capped limit. Add site-scoped variant if the existing analytics API requires it, or reuse site_id query consistently.\n- ASN names: resolve ASN -> organization name. Prefer a bundled/refreshable mapping or documented import; do not label the column with just AS<number>. If the name is unavailable, show a clear fallback (e.g. 'Unknown (AS12345)') and document it. Do not make an external network call per request.\n- Ensure tenant visibility rules match other analytics endpoints.\n- Tests for SQL/aggregation, ASN name fallback, empty data; update docs/api.md and CHANGELOG.\n\nAcceptance:\n- Existing analytics endpoints unchanged.\n- New endpoint returns correct counts and names for seeded data; non-admin visibility is enforced.\n- Migration applies cleanly; make lint/tests pass.",
+      "status": "completed",
+      "assignee": "traffic-backend",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1795356988959,
+      "updatedAt": 1795358754584,
+      "attemptId": "4f2c2fbc-230b-4691-986a-918d41eecc41",
+      "reassigning": false,
+      "output": "ASN persistence + Top-ASN analytics API are implemented, tested and documented.\n\nWHAT SHIPPED\n- Migration 000102 `access_logs.asn BIGINT NULL` + partial index `idx_access_logs_asn_site_time (site_id, timestamp DESC, asn) WHERE asn IS NOT NULL`. Nothing is backfilled; legacy rows stay NULL.\n- Ingestion (`grpc/control_plane.rs::access_log_row`): `asn: positive_i64(entry.asn)` — the agent's shipped `LogEntry.asn` (proto field 82) is now persisted; 0 (\"not resolved\") becomes NULL, so no bogus AS0 bucket.\n- Edge chain completed: `AccessLogEntry.asn` added, `PingWafAgent::log_access` passes it through (was hardcoded 0), the WAF plugin resolves the ASN once per request (`lookup_asn_addr`) into `PendingAccess.asn`, and the challenge plugin's cold path resolves it from the client address too.\n- New `GET /api/v1/analytics/top-asns` — same `RangeQuery` (site_id/from/to/range/interval/limit) and the same `resolve()` tenant-visibility function as every other analytics endpoint, ordered `requests DESC, asn ASC`, limit default 10 / max 100, NULL rows excluded. Response: `[{\"asn\": 13335, \"asn_name\": \"Cloudflare, Inc.\", \"requests\": 1520}, {\"asn\": 64512, \"asn_name\": \"Unknown (AS64512)\", \"requests\": 12}]`.\n- ASN names: new `pingwaf_server::asn` module. Bundled snapshot `pingwaf-server/assets/asn_names.tsv` (59 curated CDN/hyperscaler/ISP/hosting networks, compiled in via include_str!), merged with an optional operator TSV named by `PINGWAF_ASN_NAMES_FILE` (two columns `<asn>\\t<organization>`, `AS` prefix/# comments accepted, malformed lines skipped with a line-numbered warning, 16 MiB / 200k entry bounds, read once per process). No network call, no per-request file read. Unknown number → `Unknown (AS12345)`, never a bare number.\n- Docs: `docs/api.md` `### GET /analytics/top-asns` (params, response, name source/import format, fallback, NULL-row exclusion) and a CHANGELOG Unreleased entry.\n- Tests: bundled snapshot parses clean + names major networks; fallback; operator override; malformed-line reporting; name trimming/cap; SQL shape (site scope, NULL exclusion, bound LIMIT, ordering); row mapping (out-of-range ASN dropped, AS0 dropped, empty window → `[]`); edge-to-control-plane ASN pass-through regression test.\n\nCONTRACT FOR t4 (traffic-frontend, ASN Top table)\n`GET /api/v1/analytics/top-asns?site_id=<uuid>&from=<rfc3339>&to=<rfc3339>&limit=10` → 200 with a bare JSON array of `{asn: number, asn_name: string, requests: number}`, already ordered by requests desc. `asn_name` is display-ready (resolved organization, or `Unknown (AS<number>)`). Empty data → `[]`. Errors follow the other analytics endpoints (404 for an unreadable site, 400 when a multi-site non-admin omits `site_id`, 400 for a bad window/range).\n\nKNOWN DATA GAP (needs a follow-up decision)\nThe edge's embedded GeoIP snapshot (`tor_geoip::GeoipDb::new_embedded`, pingap-plugin/src/waf.rs:906) carries **country ranges only** — `lookup_asn` always returns `None` — so in practice `LogEntry.asn` is 0, `access_logs.asn` is NULL and the endpoint answers `[]` until an ASN data source exists (the existing geo `blocked_asns` feature has the same latent gap). Everything above is the correct, tested plumbing; making the ranking non-empty needs either an ASN-enabled GeoIP database in the edge (tor-geoip `new_from_legacy_format(.., include_asn=true)` + a configured path) or a control-plane ASN range source (e.g. an uploaded MaxMind ASN mmdb, analogous to the existing login-geo upload). Recommend a separate task.\n\nNOTE FOR THE INTEGRATION REVIEWER\n`pingwaf-server/src/migration/mod.rs` is a shared file: a concurrent migration 000103 (`challenge_adaptive_pow`) landed while I worked, so the `migrations_are_ordered_and_unique` count assertion now reads 103 (it counts the full list). Re-run that test after all branches merge.",
+      "changedPaths": [
+        "CHANGELOG.md",
+        "docs/api.md",
+        "pingap-plugin/src/waf.rs",
+        "pingwaf-agent/src/lib.rs",
+        "pingwaf-server/assets/asn_names.tsv",
+        "pingwaf-server/src/api/analytics.rs",
+        "pingwaf-server/src/asn.rs",
+        "pingwaf-server/src/grpc/control_plane.rs",
+        "pingwaf-server/src/lib.rs",
+        "pingwaf-server/src/migration/m20240101_000102_access_log_asn.rs",
+        "pingwaf-server/src/migration/mod.rs",
+        "pingwaf-server/src/models/security_events.rs"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "Existing analytics endpoints unchanged.",
+          "status": "passed",
+          "evidence": "analytics.rs changes are additive only: one route line, the TopAsn struct, top_asns_sql/top_asn/top_asn_rows/top_asns, and one added entry in the existing bound-LIMIT test loop. No existing handler, SQL builder or test was modified (git diff review). All pre-existing analytics tests pass unchanged (19 analytics tests) and the full workspace suite passes."
+        },
+        {
+          "criterion": "New endpoint returns correct counts and names for seeded data; non-admin visibility is enforced.",
+          "status": "passed",
+          "evidence": "Seeded a real Postgres 16 through all 103 migrations: site-scoped window returned AS13335=2, AS64512=1 (NULL row and a 40-day-old row excluded); cross-site admin view returned AS13335=3, AS64512=1; LIMIT 1 returned only AS13335. Names verified by unit tests (13335 -> Cloudflare, Inc.; 64512 -> Unknown (AS64512)). Tenant visibility reuses resolve()/load_site_read(), the same function every other analytics endpoint uses, so 404/400 scoping rules are identical."
+        },
+        {
+          "criterion": "Migration applies cleanly; make lint/tests pass.",
+          "status": "passed",
+          "evidence": "Migrator::up applied all 103 migrations on a fresh postgres:16 DB; \\d access_logs shows `asn bigint` nullable and pg_indexes shows `btree (site_id, timestamp DESC, asn) WHERE asn IS NOT NULL`; EXPLAIN shows an Index Only Scan for the site-scoped aggregation. cargo fmt --all -- --check clean; workspace clippy --features full --all-targets --all -D warnings clean; agent-bin clippy (--features full,edge) clean; cargo test --workspace --features full exit 0; typos clean; check-api-docs.py (257 routes) and check-docs-prompts.sh pass."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo fmt --all -- --check",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "No diff reported workspace-wide (the repo's .cargo/config.toml incremental setting is unrelated; CARGO_HOME points at the pre-populated registry because ~/.cargo is read-only in this sandbox)."
+        },
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo clippy --features full --all-targets --all --offline -- -D warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Finished dev profile; no warnings in pingwaf-server, pingap-plugin, pingwaf-agent or the binary."
+        },
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo clippy --bin pingwaf-agent --features full,edge --offline -- -D warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Agent-only target lint (the one --all-targets skips) is clean."
+        },
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo test --workspace --features full --offline --no-fail-fast",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Every test binary green: pingwaf-server 677 passed, pingap-plugin 334 passed, pingwaf-agent 112 passed + 1 doc test, all pingap-* crates green; no failures, exit 0."
+        },
+        {
+          "command": "python3 ./scripts/check-api-docs.py",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "'API docs match 257 routes in api.md' — the new /analytics/top-asns route has its `### GET /analytics/top-asns` section."
+        },
+        {
+          "command": "./scripts/check-docs-prompts.sh",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "'== done: 0 error(s)' (example/config TOML, agent frontmatter, rules, links & cross references)."
+        },
+        {
+          "command": "typos",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Repo-wide spell check clean, including the new .rs and .tsv files (docs/*.md are excluded by typos.toml)."
+        },
+        {
+          "command": "docker run postgres:16-alpine + DATABASE_URL=... cargo run -p pingwaf-server --example tmp_asn_migration (temporary harness, removed afterwards)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "'migrations applied' on a fresh database: all 103 migrations including 000102. Verified via psql: asn column BIGINT nullable, partial index present, seeded site-scoped/cross-site counts correct, NULL and out-of-window rows excluded, EXPLAIN = Index Only Scan using idx_access_logs_asn_site_time. Container and temporary example file deleted afterwards."
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "profileSeedId": "traffic-visuals",
+      "subject": "Traffic UI: 3D globe, country list, merged bandwidth/requests chart",
+      "description": "Rework TrafficPanels (global and site detail) to improve the traffic visualization.\n\nRequirements:\n- Replace the large geographic distribution card with an animated 3D globe (orthographic projection; d3-geo + topojson/world-atlas already present). Include country markers/bubbles sized by requests, auto-rotation, drag, tooltip, accessible fallback, reduced-motion respect, and an empty/error state. No heavyweight new dependency unless justified and approved.\n- Keep country data as a separate compact table/list: flag, country name/code, requests, share; sorted desc; pagination/scroll for long tails; drill-down to logs if the existing page supports it.\n- Merge Bandwidth and Requests over time into one ComposedChart with dual Y axes (requests + bitrate), aligned by bucket; retain total egress/average bitrate summary. Remove the now-redundant separate bandwidth chart if the merged chart is clear.\n- Preserve existing range selector, refresh, loading/error/empty behavior, responsive layout, i18n en/zh/ja, and dark mode. Do not regress the summary cards or other charts.\n- Add focused component tests for bucket alignment and country/ASN sorting; web lint/test/build.\n\nAcceptance:\n- Globe renders with real geo stats and degrades gracefully without WebGL.\n- Country list is readable and not dominated by the map.\n- Merged chart shows both series with correct axes/tooltips; no data loss.\n- All locales updated; web lint/test/build pass.",
+      "status": "completed",
+      "assignee": "traffic-frontend",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1795356988959,
+      "updatedAt": 1795357584952,
+      "attemptId": "d282d1a6-25f2-49f7-acb6-9acd3f329769",
+      "reassigning": false,
+      "output": "Traffic UI reworked (global + site-detail share TrafficPanels, so both get it):\n\n1) 3D globe replaces the oversized world map\n- New web/src/components/charts/GlobeChart.tsx: d3-geo orthographic projection + bundled world-atlas 110m topology, rendered as plain SVG (no WebGL, no canvas, no new dependency). Country heat tint (sqrt ladder) + bubbles sized by requests; far-hemisphere bubbles culled via geoDistance so rotation reads as a sphere.\n- Idle auto-rotation (6 deg/s, frame-rate independent, ~12 fps reprojection ≈5% of a core), pointer drag rotation with capture, arrow-key rotation, pause/resume button, hover tooltip (flag/name/requests/share). Rotation pauses while hovering/dragging, when the card is off-screen (IntersectionObserver) and when the tab is hidden.\n- prefers-reduced-motion disables auto-rotation entirely (live media-query listener). Accessible fallback: role=\"img\" + aria-label, screen-reader list of every country, and a plain ranking if the topology is ever unavailable. Empty/error states stay in the parent card.\n- New web/src/components/charts/world.ts shares the parsed topology + 174 alpha-2 country centroids; superseded WorldMapChart.tsx deleted (no other importer).\n\n2) Country list is its own compact panel\n- New web/src/components/charts/CountryTrafficList.tsx: flag, localized country name (Intl.DisplayNames, en/zh/ja) + code, requests, share bar/percent, sorted desc, scrollable long tail (360px, sticky header), one-click drill-down to /logs?…country:XX with the correct window (site geo stats are fixed 24h; fleet stats follow the range).\n- Globe column capped at 360px, ranking takes the wider column, so the map no longer dominates the card.\n\n3) Bandwidth merged into the requests chart\n- One ComposedChart with dual Y axes (requests left, bitrate right), bars for requests + lines for passed/blocked + area for bps; total-egress/average-bitrate summary retained; standalone bandwidth card removed.\n- New web/src/lib/trafficSeries.ts::mergeTrafficSeries performs a lossless union join: egress buckets are assigned to the request bucket that actually contains them (bucket width derived from returned timestamps, so it stays correct even when date_trunc is not UTC-aligned), gaps on either side still render, and egress-only buckets keep their native width instead of understating the rate.\n\n4) i18n + docs + tests\n- en/zh/ja keys: requestsAndBandwidth(+Hint), geoMap.globeLabel/globeHint/pauseRotation/resumeRotation, countryList.*.\n- docs/api.md (global-stats description) and docs/user-guide.md (Analytics bullet) updated for the new visuals.\n- Tests: src/lib/__tests__/trafficSeries.test.ts (11: bucket alignment incl. finer-egress summing, gaps, bandwidth-only windows, non-UTC day boundaries, negative-pass clamp, country sorting/share/dup-folding), GlobeChart.test.tsx (4), CountryTrafficList.test.tsx (4), pages/sites/__tests__/trafficVisuals.test.ts (4: composed chart + dual axes, globe/list replace map, drill-down window, locale key parity).\n\nNote: ASN Top is task t4 (depends on t2, still in progress) and is intentionally not part of this change; countryTrafficRows is the sorting pattern t4 can mirror.",
+      "changedPaths": [
+        "web/src/pages/sites/TrafficPage.tsx",
+        "web/src/components/charts/GlobeChart.tsx",
+        "web/src/components/charts/CountryTrafficList.tsx",
+        "web/src/components/charts/world.ts",
+        "web/src/components/charts/WorldMapChart.tsx",
+        "web/src/lib/trafficSeries.ts",
+        "web/src/lib/countryNames.ts",
+        "web/src/lib/__tests__/trafficSeries.test.ts",
+        "web/src/components/charts/__tests__/GlobeChart.test.tsx",
+        "web/src/components/charts/__tests__/CountryTrafficList.test.tsx",
+        "web/src/pages/sites/__tests__/trafficVisuals.test.ts",
+        "web/src/i18n/locales/en/common.json",
+        "web/src/i18n/locales/zh/common.json",
+        "web/src/i18n/locales/ja/common.json",
+        "docs/api.md",
+        "docs/user-guide.md"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "Globe renders with real geo stats and degrades gracefully without WebGL.",
+          "status": "passed",
+          "evidence": "GlobeChart is pure SVG with a d3-geo orthographic projection (no WebGL/canvas); 174 of 177 world-atlas features map to alpha-2 centroids (verified numerically: sphere path present, visible markers land inside the 168px sphere radius, far-side countries like NZ/JP/AU are culled). Fallback ranking + sr-only country list when topology is unavailable; GlobeChart.test.tsx covers markers, culling, a11y list, pause control and empty data."
+        },
+        {
+          "criterion": "Country list is readable and not dominated by the map.",
+          "status": "passed",
+          "evidence": "TrafficPage renders lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]: globe capped at 360px, CountryTrafficList takes the wider column with sticky header, scrollable body (max-h-360, overscroll-contain), flag/name/code/requests/share bar, sorted desc, drills into access logs with country:XX."
+        },
+        {
+          "criterion": "Merged chart shows both series with correct axes/tooltips; no data loss.",
+          "status": "passed",
+          "evidence": "Single ComposedChart with yAxisId=requests (left, compact numbers) and yAxisId=bitrate (right, formatBitrate); tooltip formats bps as bitrate and counts as numbers; Bar(requests)+Line(passed/blocked)+Area(bps). mergeTrafficSeries keeps the union of both series (gaps and bandwidth-only buckets render), sums finer egress buckets into the containing request bucket, and derives the bucket width from returned timestamps; 11 unit tests including a non-UTC day-boundary case."
+        },
+        {
+          "criterion": "All locales updated; web lint/test/build pass.",
+          "status": "passed",
+          "evidence": "en/zh/ja common.json carry requestsAndBandwidth(+Hint), geoMap.globeLabel/globeHint/pauseRotation/resumeRotation and countryList.country/requests/share/viewLogs; trafficVisuals.test.ts asserts key parity in all three locales. npm run lint: 0 errors (14 pre-existing warnings in unrelated files). npm test: 50 files / 368 tests passed. npm run build: success. tsc -b clean."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "cd web && npx tsc -b",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "No type errors."
+        },
+        {
+          "command": "cd web && npm run lint",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "0 errors, 14 warnings; every warning is in a file this change does not touch (BlockedIpsPage, IpGroupsPage, router/index.tsx, …)."
+        },
+        {
+          "command": "cd web && npm test",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "50 test files, 368 tests passed (new: trafficSeries 11, GlobeChart 4, CountryTrafficList 4, trafficVisuals 4)."
+        },
+        {
+          "command": "cd web && npm run build",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "tsc -b && vite build succeeded (only the pre-existing >900 kB chunk-size hint)."
+        },
+        {
+          "command": "./scripts/check-docs-prompts.sh docs/api.md docs/user-guide.md",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "0 errors for the two edited docs files."
+        }
+      ]
+    },
+    {
+      "id": "t4",
+      "profileSeedId": "traffic-asn-ui",
+      "subject": "ASN Top table on traffic pages",
+      "description": "Add the ASN Top ranking UI after the backend API is available.\n\nRequirements:\n- Add types/API client for /analytics/top-asns, scoped to the current site or fleet.\n- Render a sortable ASN Top table with ASN name, ASN number (ASxxxxx), requests and optional share; support empty/error/loading; respect range selector and visibility.\n- i18n en/zh/ja; responsive; link/inspect behavior only if it matches existing log drill-down patterns.\n- Tests for sorting/fallback name; web lint/test/build.\n\nAcceptance:\n- Table shows name, number and requests for real API data; unknown names have a clear fallback.\n- Range changes refresh data; no layout regression on mobile.\n- web lint/test/build pass.",
+      "status": "completed",
+      "assignee": "traffic-frontend",
+      "dependencies": [
+        "t2"
+      ],
+      "attempt": 1,
+      "createdAt": 1795356988959,
+      "updatedAt": 1795358967356,
+      "attemptId": "21cfa271-ad84-497f-91d2-527260932df7",
+      "reassigning": false,
+      "output": "ASN Top ranking added to the traffic pages (shared TrafficPanels, so both /traffic and the site-detail traffic tab).\n\nWHAT LANDED\n- API layer: `TopAsn {asn, asn_name, requests}` in web/src/api/types.ts (matching api::analytics::TopAsn exactly), `analyticsApi.topAsns(params)` → GET /analytics/top-asns with the default limit 10, and `topAsns` added to the `fetchTrafficOverview` fan-out so it uses the same RangeQuery (site_id + range window) and tenant visibility as every other widget — a range change refetches it automatically.\n- `web/src/lib/asnRanking.ts`: asnTrafficRows (drops AS0/non-positive, folds duplicates, sorts requests DESC then ASN ASC like the server, share = requests / window total with a listed-set fallback), formatAsn (`ASxxxxx`), isUnknownAsnName (recognises the control plane's `Unknown (AS<number>)` fallback and blank names).\n- `TopAsnsTable` in web/src/components/waf/TopRankingTables.tsx: reuses the shared RankingBody shell (loading skeleton / inline error+retry / empty) and Table, with four sortable columns — network name, ASN, requests, share. Unknown networks render the localised fallback (`pages.traffic.asnUnknown`, en/zh/ja) instead of the English sentence. No row drill-down: `GET /logs/*` has no ASN filter (documented in the component), so a click would land on an empty result set.\n- Traffic page card (after the globe/country card): title \"Top networks (ASN)\" + hint explaining the share denominator, loading/error/empty states, refresh follows the existing overview query.\n- i18n en/zh/ja: topAsns, topAsnsHint, topAsnsEmpty, asnName, asnNumber, share, asnUnknown.\n- Docs: CHANGELOG Unreleased \"Changed\" entry covering the traffic dashboard rework (globe/country list/merged chart/ASN table) and the user-guide Analytics bullet now mentions the ASN ranking. Note CHANGELOG.md and web/src/api/types.ts also contain concurrent edits from challenge-engineer; my hunks are the ASN/traffic ones only.\n\nVERIFICATION\ntsc -b clean; npm run lint 0 errors (14 pre-existing warnings, none in touched files); npm test 53 files / 388 tests pass; npm run build succeeds; docs check 0 errors.\n\nTests added: src/lib/__tests__/asnRanking.test.ts (10: sorting + tie-break, duplicate folding, invalid rows, both share denominators, name trimming, fallback predicate) and src/components/waf/TopAsnsTable.test.ts (5: page wiring, fan-out/API path, column set + AS formatting + localised fallback, no ASN drill-down, locale key parity).",
+      "changedPaths": [
+        "web/src/api/types.ts",
+        "web/src/api/analytics.ts",
+        "web/src/api/traffic.ts",
+        "web/src/components/waf/TopRankingTables.tsx",
+        "web/src/lib/asnRanking.ts",
+        "web/src/lib/__tests__/asnRanking.test.ts",
+        "web/src/components/waf/TopAsnsTable.test.ts",
+        "web/src/pages/sites/TrafficPage.tsx",
+        "web/src/i18n/locales/en/common.json",
+        "web/src/i18n/locales/zh/common.json",
+        "web/src/i18n/locales/ja/common.json",
+        "CHANGELOG.md",
+        "docs/user-guide.md"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "Table shows name, number and requests for real API data; unknown names have a clear fallback.",
+          "status": "passed",
+          "evidence": "TopAsnsTable renders four sortable columns — network name, AS number (`ASxxxxx` via formatAsn, never bare), requests (formatNumber) and share (formatPercent). It consumes `GET /analytics/top-asns` ({asn, asn_name, requests}) through analyticsApi.topAsns, typed as TopAsn. Unknown networks: the control plane's `Unknown (AS<number>)` fallback and blank names are detected by isUnknownAsnName and rendered through the localised `pages.traffic.asnUnknown` string in en/zh/ja (e.g. 未知网络 (AS64512)). Empty state explains the NULL/unresolved-ASN case. Unit tests cover sorting, tie-break, duplicate folding, share denominators and the fallback predicate."
+        },
+        {
+          "criterion": "Range changes refresh data; no layout regression on mobile.",
+          "status": "passed",
+          "evidence": "topAsns is part of fetchTrafficOverview's fan-out with the same RangeQuery (site_id + from/to from rangeQueryFor) as every other widget, and the React Query key includes the range, so switching 1h/6h/24h/7d/30d refetches the ranking; the fleet view (no siteId) hits the tenant-scoped aggregate. The card reuses the shared Table (horizontal scroll region with scroll label + edge fade) and the shared RankingBody loading/error/empty shell used by the IP/rule rankings, with 4 narrow columns and nowrap on the numeric ones, so no new mobile overflow pattern was introduced."
+        },
+        {
+          "criterion": "web lint/test/build pass.",
+          "status": "passed",
+          "evidence": "npx tsc -b clean; npm run lint 0 errors (14 pre-existing warnings in untouched files); npm test 53 files / 388 tests pass (new: asnRanking 10, TopAsnsTable contract 5); npm run build succeeds."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "cd web && npx tsc -b",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "No type errors."
+        },
+        {
+          "command": "cd web && npm run lint",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "0 errors, 14 warnings; none in the files this change touches."
+        },
+        {
+          "command": "cd web && npm test",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "53 test files, 388 tests passed (new: src/lib/__tests__/asnRanking.test.ts 10, src/components/waf/TopAsnsTable.test.ts 5)."
+        },
+        {
+          "command": "cd web && npm run build",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "tsc -b && vite build succeeded (only the pre-existing >900 kB chunk-size hint)."
+        },
+        {
+          "command": "./scripts/check-docs-prompts.sh docs/user-guide.md",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "0 errors for the edited doc."
+        }
+      ]
+    },
+    {
+      "id": "t5",
+      "profileSeedId": "integration-review",
+      "subject": "Integrate and review challenge + traffic changes",
+      "description": "Final integration and review gate.\n\n- Verify challenge adaptive PoW and issuance/verify limits with unit tests and a real browser flow (normal browser passes; over-limit and mismatched context fail).\n- Verify traffic API/UI: globe, country list, ASN Top (name/number/requests), merged bandwidth/requests, empty and large datasets, tenant visibility.\n- Run make lint, cargo tests for affected crates, web lint/test/build, docs/typos; check migration/backward compatibility.\n- Review security: no client-controlled difficulty, bounded per-IP maps, no ASN name network call per request, no regressions to clearance cookie binding.\n- Report findings and required fixes. Only pass when all acceptance criteria are met; otherwise list concrete findings.",
+      "status": "failed",
+      "assignee": "reviewer",
+      "dependencies": [
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t6"
+      ],
+      "attempt": 1,
+      "createdAt": 1795356988959,
+      "updatedAt": 1795361346402,
+      "attemptId": "3b7177d0-1b11-40b0-8c91-e0750900fcc0",
+      "reassigning": false,
+      "output": "Integration review of the challenge (adaptive PoW + per-IP limits) and traffic (globe / country list / ASN Top / merged bandwidth+requests) work.\n\nEVERYTHING VERIFIED GREEN\n- Cargo tests for the affected crates: pingwaf-challenge 65, pingap-plugin 335, pingwaf-server 685, pingwaf-agent 112, pingwaf-proto doctest 1 — 1198 passed, 0 failed.\n- `cargo fmt --all -- --check` clean; `cargo clippy --features=full --all-targets --all -- --deny=warnings` clean; agent-only clippy (`--bin pingwaf-agent --features=full,edge`) clean; `typos` clean.\n- Web: `tsc -b` clean, `npm run lint` 0 errors (14 pre-existing warnings), `npm test` 388 passed, `npm run build` OK.\n- Docs: `scripts/check-api-docs.py` (260 routes match api.md), `scripts/check-docs-prompts.sh` (0 errors), `site/ npm run verify` (56 pages, 2913 links OK).\n- Migrations 000102/000103 apply cleanly on a fresh PostgreSQL 16 database; `access_logs.asn` + the partial index and the four `challenge_settings` columns land with the documented defaults.\n- Real browser (headed Chrome, Playwright) challenge flow: normal visitor gets 503 → solves → verify 200 → HttpOnly clearance cookie → not challenged again. Over-limit issuance (limit 1) → 429 + `x-pingwaf-mitigated: block` + `Retry-After: 60`. Over-limit verification (limit 2) → 429 before any verification work, and the same pending nonce still verifies after the 60 s window (nonce not spent). Mismatched User-Agent → 403 \"challenge was issued to a different User-Agent\". Adaptive difficulty 12→14 after two failures, the raised page verifies at 14, a submission below the issued difficulty fails, a client-supplied `difficulty: 0` field is ignored, and a success resets to 12.\n- Live control plane (fresh DB, real HTTP): challenge settings GET/PUT defaults 20/24/120/300, 400s for 3/29/max<base/0/1000001, partial update validated against the stored row; `GET /analytics/top-asns` returns `{asn, asn_name, requests}` ordered requests DESC / asn ASC, resolves bundled names (\"Google LLC\", \"Cloudflare, Inc.\"), falls back to \"Unknown (AS64512)\", excludes NULL and AS0 rows; tenant visibility exact (viewer scoped to their single site, 404 for another tenant's site, admin sees all). ASN database endpoints: status payload, upload of the synthetic fixture (0600, atomic), garbage upload → 400 with the previous DB still active, DELETE under PINGWAF_ASN_MMDB → 409, viewer → 403.\n- Traffic UI in a real browser against seeded data: merged composed chart (bars + 2 Y axes + passed/blocked lines + bandwidth area), globe SVG with 157 topology paths, country ranking with localised names + drill-down (`country:XX`, 24 h window even when the range is 7d on a site page), ASN Top table (name, ASxxxxx, localised unknown), site-detail tab identical, empty site shows the empty state, no console/page errors.\n\nFINDINGS (2 must be fixed before merge, 3 minor)\nR1 high — `LimitDecision::Saturated` is treated as Deny on the issuance path. `limits.rs:11-13` states the contract (\"issuance may proceed without state (a legitimate visitor must not be locked out because an attacker filled the table)\"), but `challenge.rs:1641` compares `!= LimitDecision::Allow` and answers 429. Once a distributed flood (or a wildcard-host scanner) fills the 8192-key table, every new visitor gets 429 instead of a challenge for the rest of the window — i.e. during the attack the feature is meant for, the site becomes less available than without the limiter. No test covers Saturated on this path.\nR2 medium — WAF-issued challenge pages bypass both new controls: `waf.rs:4322/4616/5555` mint pages with the plugin's static `pow_difficulty` (default 20, `waf.rs:4689`), so a site's `base_difficulty`/`max_difficulty` never reach them and they are not counted against `issue_limit_per_min` (the limiter is only consulted at `challenge.rs:1641`). Docs/CHANGELOG describe the limit as applying to challenge issuance generally.\nR3 low — ASN admin handlers do blocking file I/O on the async runtime: `api/asn.rs:41` (`status()` may read+parse the whole mmdb, `asn.rs:485-506`) and `api/asn.rs:80` (`install_from_bytes` writes, then reads and parses up to 64 MiB). Startup correctly uses spawn_blocking; these paths should too.\nR4 low — the verify-path 429 (`challenge.rs:1227-1231`) is not written to the access log, unlike the issuance 429 which calls `emit_challenge_access` (`challenge.rs:1654-1656`); a verify flood is therefore invisible in analytics.\nR5 low — `top_asn_rows` drops rows failing the u32 conversion after the SQL LIMIT (`analytics.rs:1310`), so a window can return fewer than `limit` rows. Unreachable through ingestion today (only NULL or a valid u32 is written), but the clamp belongs in SQL.\n\nNo regression found to clearance-cookie site binding, no client-controlled difficulty, both per-IP tables are bounded, and ASN name/number resolution is fully in-process (bundled TSV loaded once, mmdb read once).",
+      "verdict": "needs_revision",
+      "findings": [
+        {
+          "id": "R1",
+          "severity": "high",
+          "problem": "The issuance budget treats LimitDecision::Saturated exactly like Deny (`!= LimitDecision::Allow` -> 429). `pingwaf-challenge/src/limits.rs:11-13` documents the opposite contract for this exact case: \"issuance may proceed without state (a legitimate visitor must not be locked out because an attacker filled the table) while verification must fail closed\". Because the table is bounded at DEFAULT_MAX_TRACKED_KEYS = 8192 (~136 new host+IP keys/second), a distributed flood — or a wildcard-host scanner, the case the site_engines cache already calls out — fills it and then every *new* visitor receives a 429 rate-limit page instead of a challenge for the remainder of the 60 s window, repeatable indefinitely. During the attack the feature exists for, the site becomes less available than with no limiter at all. No test covers Saturated on the issuance path (limits.rs only tests the limiter itself).",
+          "requiredFix": "On the issuance path, treat Saturated as \"mint the page without recording state\" (i.e. only Deny answers 429) and add a test that fills a limiter to its ceiling and asserts a new key still receives a challenge page while a key over its own limit still gets 429. If fail-closed is actually intended, then change the limits.rs contract text and document the lockout trade-off — but fail-open is what the module's stated rationale requires.",
+          "file": "pingap-plugin/src/challenge.rs",
+          "line": 1641
+        },
+        {
+          "id": "R2",
+          "severity": "medium",
+          "problem": "Challenge pages minted by the WAF plugin (lines 4322, 4616, 5555 — access-restriction denial, WAF verdict, rate-limit trip) call build_challenge_response with the plugin's static `self.pow_difficulty` (default 20, parsed at waf.rs:4689 from the plugin's own conf and never wired to the site's challenge_settings). They therefore ignore the site's base_difficulty/max_difficulty and are not counted against issue_limit_per_min, which is only consulted in the challenge plugin (challenge.rs:1641). Docs/CHANGELOG describe the per-IP issuance limit as applying to challenge issuance generally, and a site that raises base_difficulty still gets 20-bit pages on these paths.",
+          "requiredFix": "Route every challenge-page mint through one guarded helper that resolves the site's ChallengeLimits, applies the adaptive difficulty and counts the issuance (or, if the WAF path is deliberately exempt, document that explicitly in pingap-plugin/docs/challenge.md, docs/user-guide.md and the CHANGELOG, and make the WAF plugin's pow_difficulty at least default from the site's base_difficulty).",
+          "file": "pingap-plugin/src/waf.rs",
+          "line": 4322
+        },
+        {
+          "id": "R3",
+          "severity": "low",
+          "problem": "The ASN admin handlers perform blocking file I/O on the async runtime: GET /asn/database calls asn::status(), which may read and parse the whole database (asn.rs:485-506 -> reload_from_disk), and POST calls asn::install_from_bytes (api/asn.rs:80), which writes up to 64 MiB, then reads and parses it. Startup already does this on spawn_blocking (pingwaf-server/src/lib.rs), so the handlers are inconsistent and can stall a Tokio worker for the duration of a GeoLite2 read/parse.",
+          "requiredFix": "Wrap asn::status() / asn::install_from_bytes() / asn::remove_uploaded() in tokio::task::spawn_blocking and await the join handle.",
+          "file": "pingwaf-server/src/api/asn.rs",
+          "line": 41
+        },
+        {
+          "id": "R4",
+          "severity": "low",
+          "problem": "The verification-path 429 returns rate_limit_page without emitting an access-log entry, unlike the issuance-path 429 which calls super::waf::emit_challenge_access (challenge.rs:1654-1656). A client flooding /_pingwaf/challenge/verify is therefore invisible in the analytics/log views even though the new limit exists to contain it.",
+          "requiredFix": "Call super::waf::emit_challenge_access(session, ctx, &pending.site_id, &actual_ip, &response) before returning the verify 429, mirroring the issuance path.",
+          "file": "pingap-plugin/src/challenge.rs",
+          "line": 1227
+        },
+        {
+          "id": "R5",
+          "severity": "low",
+          "problem": "top_asn_rows filters out AS numbers that fail the u32 conversion or are 0 *after* the SQL statement has already applied LIMIT, so a window containing such rows returns fewer than `limit` rows. Ingestion currently writes only NULL or a valid u32 (positive_i64/effective_asn), so this is defensive, but the clamp belongs in the query.",
+          "requiredFix": "Add `AND asn > 0 AND asn <= 4294967295` to top_asns_sql (alongside `asn IS NOT NULL`) so the limit is applied to rows that can actually be rendered, and keep the mapper's filter as a belt-and-braces guard.",
+          "file": "pingwaf-server/src/api/analytics.rs",
+          "line": 1310
+        }
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "Verify challenge adaptive PoW and issuance/verify limits with unit tests and a real browser flow (normal browser passes; over-limit and mismatched context fail)",
+          "status": "passed",
+          "evidence": "cargo test -p pingwaf-challenge -p pingap-plugin: 65 + 335 passed (incl. pending_verification_uses_the_issued_difficulty, test_issuance_over_the_limit_returns_429, test_verify_over_the_limit_does_not_consume_the_nonce, test_adaptive_difficulty_raises_then_resets). Headed-Chrome Playwright run against three local edge instances: 503 challenge -> solve -> verify 200 -> HttpOnly clearance -> not re-challenged; issuance limit 1/min -> 503 then 429 mitigated=block Retry-After=60; verify limit 2/min -> 403/403 then 429, same nonce still verifies after the 60 s window; mismatched User-Agent -> 403 'challenge was issued to a different User-Agent'; adaptive 12->14 after two failures, raised page verifies at 14, sub-difficulty submission fails, client-supplied difficulty ignored, success resets to 12."
+        },
+        {
+          "criterion": "Verify traffic API/UI: globe, country list, ASN Top (name/number/requests), merged bandwidth/requests, empty and large datasets, tenant visibility",
+          "status": "passed",
+          "evidence": "Live control plane on a fresh PostgreSQL 16 DB: GET /api/v1/analytics/top-asns returns {asn, asn_name, requests} ordered requests DESC/asn ASC with bundled names, 'Unknown (AS64512)' fallback, NULL and AS0 excluded; viewer scoped to its own single site, 404 for another tenant's site, admin unscoped. Browser (zh locale) on /traffic and /sites/{id}/traffic with 2407 seeded rows across 6 countries and 6 ASNs: composed chart with bars + 2 Y axes + passed/blocked lines + bandwidth area, globe SVG with 157 topology paths, 6 country rows with localised names and a drill-down (country:XX, 24 h window kept on a 7d range for the site endpoint), ASN Top with name/ASxxxxx/localised unknown, empty site shows the empty state, zero console errors."
+        },
+        {
+          "criterion": "Run make lint, cargo tests for affected crates, web lint/test/build, docs/typos; check migration/backward compatibility",
+          "status": "passed",
+          "evidence": "cargo fmt --check, clippy --features=full --all-targets -D warnings, clippy --bin pingwaf-agent --features=full,edge -D warnings, typos: all clean. cargo test affected crates: 1198 passed / 0 failed. web: tsc -b clean, lint 0 errors (14 pre-existing warnings), 388 tests, build OK. docs: check-api-docs 260 routes, check-docs-prompts 0 errors, site verify 56 pages + 2913 links. Migrations 000102/000103 applied to a fresh PG 16 database; old agent snapshots/control planes fall back to 20/24/120/300 (serde defaults + 0-means-unset, covered by a_site_without_the_new_settings_keeps_difficulty_20)."
+        },
+        {
+          "criterion": "Review security: no client-controlled difficulty, bounded per-IP maps, no ASN name network call per request, no regressions to clearance cookie binding",
+          "status": "failed",
+          "evidence": "Verified good: difficulty is only read from the pending entry (challenge.rs:1272) and a client-sent difficulty field is ignored (live test); both limiters (8192 keys) and the pressure map (8192) and the rate map are bounded/pruned; ASN names come from a LazyLock bundled TSV and the mmdb is read once into memory (no network, no per-request file I/O); test_clearance_is_bound_to_the_site_that_issued_it and the live cookie flow show site binding intact. Failing: R1 — Saturated is treated as Deny for issuance (challenge.rs:1641), contradicting limits.rs:11-13, so a table-filling flood locks new visitors out with 429 during the very attack the feature targets; R2 — WAF-minted challenge pages (waf.rs:4322/4616/5555) bypass both the per-IP issuance budget and the site's adaptive difficulty."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "CARGO_HOME=/tmp/cargo-home CARGO_TARGET_DIR=/tmp/pw-target cargo test -p pingwaf-challenge -p pingap-plugin -p pingwaf-server -p pingwaf-agent -p pingwaf-proto",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "pingap-plugin 335, pingwaf-agent 112, pingwaf-challenge 65, pingwaf-server 685, pingwaf-proto doctest 1 — 0 failed."
+        },
+        {
+          "command": "cargo fmt --all -- --check",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "no diff"
+        },
+        {
+          "command": "cargo clippy --features=full --all-targets --all -- --deny=warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "finished with no warnings"
+        },
+        {
+          "command": "cargo clippy --bin pingwaf-agent --features=full,edge -- --deny=warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "finished with no warnings"
+        },
+        {
+          "command": "typos",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "no typos found"
+        },
+        {
+          "command": "cd web && npx tsc -b",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "clean"
+        },
+        {
+          "command": "cd web && npm run lint",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "0 errors, 14 pre-existing warnings (fast-refresh / exhaustive-deps)"
+        },
+        {
+          "command": "cd web && npm test -- --run",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "53 files, 388 tests passed (incl. asnRanking, trafficSeries, challengePow, GlobeChart, CountryTrafficList, TopAsnsTable, trafficVisuals)"
+        },
+        {
+          "command": "cd web && npm run build",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "built in 262 ms (only the pre-existing chunk-size warning)"
+        },
+        {
+          "command": "python3 ./scripts/check-api-docs.py",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "API docs match 260 routes in api.md"
+        },
+        {
+          "command": "./scripts/check-docs-prompts.sh",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "done: 0 error(s)"
+        },
+        {
+          "command": "cd site && npm run verify",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "content contract + checks + 56 pages built + links OK (2913 internal references)"
+        },
+        {
+          "command": "fresh PostgreSQL 16: run pingwaf server (all-in-one) -> migrations -> seed sites/users/access_logs -> exercise /analytics/top-asns, /sites/{id}/challenge, /asn/database",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Migrations 000102/000103 applied; top-asns correct (ordering, names, unknown fallback, NULL/AS0 exclusion, tenant scoping incl. 404 for a foreign site); challenge settings defaults/validation/partial update correct; ASN database status/upload/409/403 correct and a garbage upload leaves the active DB in place."
+        },
+        {
+          "command": "Playwright (headed Chrome): challenge flow on 3 local edge configs (normal, issuance limit 1, verify limit 2, adaptive 12/14)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "All assertions passed: normal browser passes; over-limit issuance 429 (mitigated=block, Retry-After 60); over-limit verification 429 and the nonce survives the window; mismatched UA 403; adaptive raise to 14, raised page verifies, sub-difficulty + client-supplied difficulty rejected, success resets to 12."
+        },
+        {
+          "command": "Playwright (headless Chrome) against the live dashboard: /traffic and /sites/{id}/traffic",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Merged chart (bars/2 axes/lines/area), globe (157 paths), country ranking (6 rows, localised, drill-down with country:XX and the right window), ASN Top (Google LLC / AS15169 / 未知网络 (AS64512)), site tab identical, empty site empty-state, no console errors."
+        }
+      ]
+    },
+    {
+      "id": "t6",
+      "subject": "ASN data source so Top ASN is non-empty for real traffic",
+      "description": "Follow-up to t2: the ASN persistence/API plumbing is complete, but the edge's embedded tor_geoip database is country-only, so `lookup_asn` returns None and real traffic stores `asn = NULL`; the ASN Top panel would stay empty. Implement a supported ASN data source without per-request network calls.\n\nPreferred approach: control-plane enrichment from an operator-uploaded MaxMind ASN mmdb.\n- Add a documented admin upload or configured path (e.g. PINGWAF_ASN_MMDB) for a MaxMind ASN database, following the existing login-geoip upload pattern.\n- During ship_logs ingestion, when the agent's `entry.asn` is 0/None, resolve the client IP against the ASN mmdb and store the ASN number; keep t2's `Unknown (ASxxxxx)` name fallback and existing `PINGWAF_ASN_NAMES_FILE`.\n- If no ASN database is configured, keep the current NULL behavior and document that Top ASN stays empty; do not invent data.\n- Do not perform external network lookups per request.\n- Add focused tests (mmdb lookup/enrichment with a tiny fixture or testable lookup seam), API/docs, and demo instructions covering data source/licensing.\n\nAlternative, only if simpler and verified: edge `tor_geoip::new_from_legacy_format(..., include_asn = true)` with a documented configured ASN range file, passed through to LogEntry.asn. Pick one primary path and state why.\n\nAcceptance:\n- With a configured ASN mmdb/range file, seeded requests produce non-NULL asn and `GET /analytics/top-asns` returns real counts.\n- Without it, behavior is unchanged and clearly documented.\n- No per-request network calls; tests/lint/docs pass.\n- Report the exact deployment step needed for 47.242.20.155.",
+      "status": "completed",
+      "assignee": "traffic-backend",
+      "dependencies": [
+        "t2"
+      ],
+      "attempt": 1,
+      "createdAt": 1795358795235,
+      "updatedAt": 1795360568904,
+      "kind": "work",
+      "attemptId": "c9b290d3-e72d-47d8-a3d8-27532327db21",
+      "reassigning": false,
+      "output": "Top ASN now has a supported data source: the control plane enriches `access_logs.asn` at ingestion from a local MaxMind ASN database.\n\nWHAT SHIPPED\n- `pingwaf_server::asn` gained the MaxMind ASN database: `PINGWAF_ASN_MMDB` (configured path) or the upload default `/var/lib/pingwaf/asn.mmdb` (inside the shipped `pingwaf-data` volume). The file is read once into memory (RwLock<Option<Arc<AsnDatabase>>>); a lookup is an in-process binary search — no network call, no per-row file I/O. `GeoLite2-ASN`, `GeoIP2-ISP` and `GeoIP2-Enterprise` are accepted; a country/city database is rejected with a clear 400. Startup warms the database on a blocking thread; a missing/broken file only logs one warning.\n- New admin endpoints: `GET /api/v1/asn/database` (status: path, path_from_env, configured, active, database_type, build_time, error; loads a file that appeared after startup), `POST /api/v1/asn/database` (multipart `file`, 64 MiB cap, validated before it replaces the previous database, atomic temp+rename, 0600), `DELETE /api/v1/asn/database` (409 when the path is env-managed). All admin-only.\n- Ingestion (`grpc/control_plane.rs`): `effective_asn(entry, lookup)` — the agent's own ASN wins, otherwise the control-plane database; a miss, AS0 and an unparsable address stay NULL. Used by the `access_logs` row and both Elasticsearch documents, so the stores agree.\n- Names unchanged: bundled `asn_names.tsv` + `PINGWAF_ASN_NAMES_FILE`, `Unknown (AS<number>)` fallback (t2).\n- Tests: committed 503-byte synthetic MaxMind fixture (`pingwaf-server/assets/test/asn-test.mmdb`, regenerable with `scripts/gen-asn-test-mmdb.py`, contains no MaxMind data) + tests for record decoding, the global slot feeding ingestion, database-type validation, garbage/missing file rejection, path precedence and the status payload; ingestion seam tests for agent-wins/miss/AS0/garbage-IP.\n- Docs: `docs/api.md` \"ASN data source\" (sources, licensing/where to get GeoLite2-ASN, all three endpoints, empty-ranking behaviour), `docs/api.md` top-asns section updated, CHANGELOG Unreleased bullet, optional `PINGWAF_ASN_MMDB` comment in `docker-compose.yml`.\n\nWHY CONTROL-PLANE ENRICHMENT (not the edge legacy-format alternative)\nThe edge's `tor_geoip` embedded DB has no ASN table at all, and `new_from_legacy_format(.., include_asn=true)` needs two Tor-format files that MaxMind does not ship. Enriching on the control plane works with the file operators actually have (mmdb), needs no agent upgrade for the existing fleet, keeps the per-request cost at zero (no data-plane lookup), and reuses the repository's existing MaxMind upload pattern. The agent's value still wins when a future edge build can resolve it.\n\nVERIFICATION\nReal 9 MB GeoLite2-ASN mmdb uploaded through the live endpoint (active:true, type GeoLite2-ASN); seeded rows returned `[{\"asn\":15169,\"asn_name\":\"Google LLC\",\"requests\":2},{\"asn\":13335,\"asn_name\":\"Cloudflare, Inc.\",\"requests\":1}]` from the live `GET /analytics/top-asns`; site-scoped limit=1 and empty-window cases correct; country-db and garbage uploads rejected 400 while the working database stayed active; DELETE on an env-managed path 409; a temporary (removed) test proved `access_log_row` stores asn=15169 for 8.8.8.8 against that real database. Gates: fmt clean, workspace clippy clean, `cargo test --workspace --features full` 2187 passed / 0 failed, check-api-docs 260 routes, check-docs-prompts 0 errors, typos clean.\n\nDEPLOYMENT STEP FOR 47.242.20.155 (demo host, podman-compose at /root/waf)\n1. Deploy the release containing this change (`PINGWAF_TAG=<new> docker compose pull && docker compose up -d`) — migration 000102 applies automatically.\n2. On the host, download the database once with the operator's MaxMind account (free GeoLite2 licence; PingWAF never downloads it):\n   `curl -L \"https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-ASN&license_key=$MAXMIND_LICENSE_KEY&suffix=tar.gz\" -o /tmp/asn.tar.gz && tar -xzf /tmp/asn.tar.gz -C /tmp && gunzip -f /tmp/GeoLite2-ASN_*/GeoLite2-ASN.mmdb.gz`\n3. Install it (no restart, persists in the `pingwaf-data` volume):\n   `curl -X POST http://127.0.0.1:9080/api/v1/asn/database -H \"Authorization: Bearer $TOKEN\" -F \"file=@/tmp/GeoLite2-ASN_*/GeoLite2-ASN.mmdb\"`\n   (the admin port is bound to 127.0.0.1 by default — run it on the host or over an SSH tunnel; alternatively `docker cp ... pingwaf:/var/lib/pingwaf/asn.mmdb` and restart, or set `PINGWAF_ASN_MMDB` in `.env` with a mounted file.)\n4. Verify: `GET /api/v1/asn/database` → `active: true, database_type: \"GeoLite2-ASN\"`; then `GET /api/v1/analytics/top-asns` fills as new traffic arrives (rows written before the install stay NULL — there is no backfill).\n\nNOTES FOR THE INTEGRATION REVIEWER\n- Shared-workspace hygiene: a tree-wide `rustfmt` run with default settings had drifted ~90 files (import order/max-width) so `cargo fmt --check` failed; I ran `cargo fmt --all` to restore the repo style and reverted the cosmetic-only churn in files nobody had changed. Only genuine feature changes remain; `cargo fmt --all -- --check` is clean.\n- Frontend contract is unchanged and already matched by t4's `TopAsn` type: `{asn: number, asn_name: string, requests: number}`.\n- `pingwaf-server/assets/` (t2's `asn_names.tsv` + this fixture) is still untracked — it must be added to the commit, or `include_str!` breaks a fresh clone.\n- Existing `access_logs` rows keep NULL; the ranking fills from new traffic after the database is installed.",
+      "changedPaths": [
+        "CHANGELOG.md",
+        "docker-compose.yml",
+        "docs/api.md",
+        "pingwaf-server/assets/test/asn-test.mmdb",
+        "pingwaf-server/src/api/asn.rs",
+        "pingwaf-server/src/api/mod.rs",
+        "pingwaf-server/src/asn.rs",
+        "pingwaf-server/src/grpc/control_plane.rs",
+        "pingwaf-server/src/lib.rs",
+        "scripts/gen-asn-test-mmdb.py"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "With a configured ASN mmdb/range file, seeded requests produce non-NULL asn and GET /analytics/top-asns returns real counts.",
+          "status": "passed",
+          "evidence": "Live HTTP check on the real binary (all-in-one mode, Postgres 16): uploaded a real 9 MB MaxMind-format ASN database through POST /api/v1/asn/database -> 200 {active:true, database_type:\"GeoLite2-ASN\", build_time:\"2026-10-28T15:07:47Z\"}; GET /asn/database -> same; seeded access_logs rows for AS15169/AS13335 -> GET /analytics/top-asns returned [{\"asn\":15169,\"asn_name\":\"Google LLC\",\"requests\":2},{\"asn\":13335,\"asn_name\":\"Cloudflare, Inc.\",\"requests\":1}], site-scoped+limit=1 returned only Google, an empty window returned []. A temporary local test (removed afterwards) pointed PINGWAF_ASN_MMDB at the same real database and asserted access_log_row produced asn=15169 for client_ip 8.8.8.8 with entry.asn=0 — the ingestion enrichment itself."
+        },
+        {
+          "criterion": "Without it, behavior is unchanged and clearly documented.",
+          "status": "passed",
+          "evidence": "No database: lookup_ip returns None (startup log 'ASN database not loaded; ASN analytics stays empty'), access_logs.asn stays NULL, the endpoint answers []; GET /asn/database reported {configured:false, active:false, error:'no ASN database at ...'} before the upload. Covered by unit tests the_enriched_asn_reaches_the_stored_row (no DB -> None) and the_asn_falls_back_to_the_control_plane_database (miss -> None, agent value wins, garbage IP not looked up). docs/api.md 'ASN data source' documents the empty ranking, and docker-compose.yml carries the optional PINGWAF_ASN_MMDB comment."
+        },
+        {
+          "criterion": "No per-request network calls; tests/lint/docs pass.",
+          "status": "passed",
+          "evidence": "The database is read once into memory (RwLock<Option<Arc<AsnDatabase>>>); each lookup is an in-process binary search over the owned bytes — no HTTP client is involved anywhere in the path, and the only file I/O is the one-time load or an explicit admin upload. Gates: cargo fmt --all -- --check 0 diffs; workspace clippy --features full --all-targets --all -D warnings clean; cargo test --workspace --features full 2187 passed / 0 failed; check-api-docs 260 routes; check-docs-prompts 0 errors; typos clean."
+        },
+        {
+          "criterion": "Report the exact deployment step needed for 47.242.20.155.",
+          "status": "passed",
+          "evidence": "Reported in the task output and the captain message: upgrade PINGWAF_TAG, download GeoLite2-ASN once with the operator's MaxMind licence key, install via POST /api/v1/asn/database (persists in the pingwaf-data volume, no restart) or docker cp + restart, then verify GET /asn/database active:true and watch GET /analytics/top-asns fill as new traffic arrives (existing rows stay NULL)."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo fmt --all -- --check",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "0 diffs after restoring repo formatting (see note: a tree-wide rustfmt run with default settings had drifted ~90 files; cargo fmt --all restored the repo style and I reverted the cosmetic-only churn in files nobody changed)."
+        },
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo clippy --features full --all-targets --all --offline -- -D warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Finished dev profile, no warnings across the workspace."
+        },
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo test --workspace --features full --offline",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "2187 tests passed, 0 failed (pingwaf-server 685 incl. 13 asn tests; plugin/agent/challenge crates green)."
+        },
+        {
+          "command": "python3 ./scripts/check-api-docs.py && ./scripts/check-docs-prompts.sh && typos",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "API docs match 260 routes (GET/POST/DELETE /asn/database documented); docs-prompts 0 errors; typos clean."
+        },
+        {
+          "command": "Live HTTP verification: postgres:16 container + target/debug/pingwaf (all-in-one, TLS off, PINGWAF_ASN_MMDB=/tmp/pw-asn/asn.mmdb) + curl POST/GET/DELETE /api/v1/asn/database and GET /api/v1/analytics/top-asns",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Upload of a real 9 MB GeoLite2-ASN mmdb -> 200 active:true type GeoLite2-ASN; DELETE on an env-managed path -> 409; a GeoLite2-Country upload -> 400 '`GeoLite2-Country` is not an ASN database'; garbage -> 400 'not a valid MaxMind database'; the working database stayed active after both rejections; top-asns returned real counts/names (15169 Google 2, 13335 Cloudflare 1), site-scoped limit=1 and empty-window cases correct."
+        },
+        {
+          "command": "Temporary local test (removed after the run): PINGWAF_ASN_MMDB=<real GeoLite2-ASN.mmdb> cargo test -p pingwaf-server --lib tmp_real_asn_database_enriches_the_row -- --test-threads=1",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "access_log_row produced asn=Some(15169) for client_ip 8.8.8.8 with entry.asn=0, proving ingestion enrichment against a real MaxMind database; the test was deleted afterwards (env-dependent, not committed)."
+        },
+        {
+          "command": "python3 scripts/gen-asn-test-mmdb.py pingwaf-server/assets/test/asn-test.mmdb && mmdblookup --file pingwaf-server/assets/test/asn-test.mmdb --ip 8.8.8.8 / 8.8.9.1 / 1.2.3.4",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "The committed 503-byte synthetic fixture (no MaxMind data, so no licence question) resolves 8.8.8.0/24 to AS64500 and nothing else; mmdblookup (libmaxminddb reference reader) accepts it, and the Rust tests decode it via maxminddb::geoip2::Asn."
+        }
+      ]
+    },
+    {
+      "id": "t7",
+      "subject": "Repair challenge review findings R1/R2/R4",
+      "description": "Fix the challenge findings from t5 review; keep the verified behavior intact.\n\nR1 (high) — `pingap-plugin/src/challenge.rs` issuance treats `LimitDecision::Saturated` as Deny (`!= Allow` -> 429). That contradicts `pingwaf-challenge/src/limits.rs` semantics and locks out every new visitor after an attacker fills the bounded table. Fix: only `Deny` returns 429 on issuance; `Saturated` must mint a stateless challenge (no pending/limiter state) and remain solvable. Add a regression test that fills/saturates the table and verifies a new visitor still receives a challenge.\n\nR2 (medium) — WAF-minted challenge pages (`waf.rs` deny/verdict/rate-limit paths) call `build_challenge_response` with the static plugin `pow_difficulty` and bypass the per-site issue budget; only the challenge-plugin path applies site base/max difficulty and issuance limits. Fix: route every mint through one guarded helper (site config lookup + issue limiter + adaptive/base difficulty), or, if a path must stay exempt, document it and default it from the site's base difficulty. Ensure the page difficulty and verify pending difficulty still agree. Add tests for the WAF path.\n\nR4 (minor) — verify-path 429 responses are not emitted to the access log (challenge.rs verify branch vs normal challenge response). Emit the generated access entry for the 429, matching other edge-generated responses.\n\nDo not change traffic analytics. Verify:\n- affected crate tests, full workspace tests, clippy/fmt\n- browser/curl checks for saturation availability, issuance limit, verify limit, mismatched UA\n- update CHANGELOG/docs if behavior changes.\nReport exact files and test evidence.",
+      "status": "completed",
+      "assignee": "challenge-engineer",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1795361359923,
+      "updatedAt": 1795363055256,
+      "kind": "work",
+      "attemptId": "b8359fc3-45cb-47ab-961e-4a065c6a31c8",
+      "reassigning": false,
+      "output": "Fixed the three challenge review findings; verified behaviour preserved.\n\nR1 (high) — saturation no longer refuses issuance.\n- `mint_challenge` now matches `LimitDecision` explicitly: only `Deny` answers 429; `Saturated` (table full of *other* clients) mints the page without a budget entry and logs at debug. Verification keeps its documented fail-closed behaviour on saturation, leaving the pending challenge intact.\n- Regression test `challenge::tests::test_saturated_issuance_table_still_issues_a_challenge` fills the shared table to its 8192-key ceiling, proves the next key is `Saturated`, then proves a new visitor gets a 503 whose stated difficulty equals the pending entry's.\n- Live: 8300 distinct client addresses filled the table (all 503, none 429) and a never-seen visitor still received a 503.\n\nR2 (medium) — one guarded mint for every issuer.\n- New `crate::challenge::mint_challenge(MintRequest)`: resolves the site's guards from the agent cache (even when the site's passive CC gate is off), charges the shared per-host+IP ISSUE_LIMITER, derives adaptive difficulty from the shared pressure, and records the issued difficulty in the pending entry. `build_challenge_response` is now called only from inside it.\n- All four issuers route through it: the CC gate plus the WAF plugin's `deny_request` (IP/geo/access/bot), `enforce_verdict` (rule Challenge verdict) and the rate-limit challenge branch. WAF-minted pages therefore use the site's base/max difficulty and the same budget; the 429 from an exhausted budget is stamped `x-pingwaf-mitigated: block` instead of being mislabelled as a challenge.\n- WAF plugin gained `pow_max_difficulty` / `pow_issue_limit_per_min` for the standalone (site-has-no-settings) fallback; `pow_difficulty` remains the base.\n- Test `waf::tests::waf_challenge_verdicts_share_the_site_difficulty_and_budget`: site base 6 / issue limit 1 with a fallback of 20 -> 503 stating `difficulty: 6`, pending records 6, next mint 429 with no pending entry.\n\nR4 (minor) — the verify 429 reaches the access log.\n- `handle_verify` now stamps the submission's request id on the request context (the emit bails out without it) and emits the generated access entry for the over-limit 429.\n- Test `challenge::tests::verify_rate_limit_is_written_to_the_access_log` asserts the queued entry carries status 429, the page's request id, the client address and the site id, and that the preceding allowed-but-rejected attempt produced no entry.\n\nShared-guard refactor: issuance/verification limiters and the difficulty pressure map are now process-wide statics (so both plugins share one budget), with a `FixedWindowLimiter::clear()` used by the budget tests to keep the process-wide tables isolated per test (each such test also uses its own client address).\n\nDocs: pingap-plugin/docs/challenge.md (saturation asymmetry, WAF mints share the budget/difficulty), pingap-plugin/docs/waf.md (new keys, shared mint), docs/user-guide.md (shared budget, saturation availability, logged refusals), CHANGELOG Unreleased, and the results report.\n\nVerification: isolated-target per-crate tests 66/338/687/112 + doctest, full workspace suite exit 0, full clippy + agent-bin clippy + fmt + typos clean, API/docs checks clean, browser smoke 9/9 PASS, and live curl checks for saturation availability, issuance limit, verify limit and mismatched UA. Traffic analytics untouched.",
+      "changedPaths": [
+        "pingap-plugin/src/challenge.rs",
+        "pingap-plugin/src/waf.rs",
+        "pingwaf-challenge/src/limits.rs",
+        "pingap-plugin/docs/challenge.md",
+        "pingap-plugin/docs/waf.md",
+        "docs/user-guide.md",
+        "CHANGELOG.md",
+        "results/challenge-adaptive-pow-smoke-2026-11-22.md"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "R1: only LimitDecision::Deny returns 429 on issuance; Saturated mints a solvable stateless challenge; regression test fills/saturates the table and a new visitor still receives a challenge",
+          "status": "passed",
+          "evidence": "`mint_challenge` matches on LimitDecision: `Deny` -> 429, `Saturated` -> debug log and mint (no budget entry), `Allow` -> mint. Unit test `challenge::tests::test_saturated_issuance_table_still_issues_a_challenge` fills ISSUE_LIMITER to its 8192-key ceiling, asserts the next key is Saturated, then asserts a new client gets a 503 page stating the recorded difficulty (pending.difficulty == page difficulty). Live edge: 8300 distinct client addresses each got a 503 (`filled=8300 challenges=8300 rateLimited=0`), then a never-seen visitor still got 503. Verification intentionally stays fail-closed on saturation (documented)."
+        },
+        {
+          "criterion": "R2: every challenge mint goes through one guarded helper (site config + issue limiter + adaptive/base difficulty); page difficulty and verify pending difficulty agree; WAF paths tested",
+          "status": "passed",
+          "evidence": "`crate::challenge::mint_challenge(MintRequest)` is now the only mint path: the CC gate (challenge.rs request path) plus the three WAF issuers (deny_request for IP/geo/access/bot, enforce_verdict for rule Challenge verdicts, and the rate-limit challenge branch) all call it; `build_challenge_response` is called only from inside it. It resolves site base/max difficulty + issue limit from the agent cache (even when the site's passive CC gate is off), charges the shared ISSUE_LIMITER and derives difficulty from the shared pressure, then records it in the pending entry. New test `waf::tests::waf_challenge_verdicts_share_the_site_difficulty_and_budget`: site base 6 / issue limit 1 with a fallback of 20 -> first deny_request challenge is 503 with `difficulty: 6`, peek_pending records 6, second mint for the same client is 429 `x-pingwaf-mitigated: block` with no pending entry. Standalone fallbacks configurable via new waf plugin keys `pow_max_difficulty`/`pow_issue_limit_per_min`."
+        },
+        {
+          "criterion": "R4: verify-path 429 responses are emitted to the access log",
+          "status": "passed",
+          "evidence": "handle_verify stamps the submission request id on ctx.state.request_id and calls `super::waf::emit_challenge_access(session, ctx, &pending.site_id, &actual_ip, &response)` for the over-limit 429 (previously the emit was impossible because the request id was not on the context). Test `challenge::tests::verify_rate_limit_is_written_to_the_access_log` drains the issuance entry, asserts the allowed-but-rejected attempt produces no entry, then asserts the 429 entry has response_status 429, the page's request_id, the client address and site id."
+        },
+        {
+          "criterion": "Verification: affected crate tests, full workspace tests, clippy/fmt; browser/curl checks for saturation availability, issuance limit, verify limit, mismatched UA; CHANGELOG/docs updated",
+          "status": "passed",
+          "evidence": "Isolated-target `cargo test -p pingwaf-challenge -p pingap-plugin -p pingwaf-server -p pingwaf-agent` -> exit 0 (66/338/687/112 + 1 doctest, 0 failed). `cargo test --workspace --features full` -> exit 0 (55 test binaries, 0 failed). `cargo clippy --features=full --all-targets --all -- -D warnings`, agent-bin clippy, `cargo fmt --all -- --check`, `typos` all exit 0; check-api-docs 260 routes, check-docs-prompts 0 errors. Live checks on the rebuilt standalone edge: saturation (8300 keys, new visitor 503), issuance limit 1/min -> 503 then 429 (`x-pingwaf-mitigated: block`, retry-after 60), verify limit 2/min -> 403,403,429, mismatched UA -> 403 'challenge was issued to a different User-Agent'. Browser smoke re-run: 9/9 PASS. Docs updated: pingap-plugin/docs/challenge.md, pingap-plugin/docs/waf.md, docs/user-guide.md, CHANGELOG.md Unreleased, plus results/challenge-adaptive-pow-smoke-2026-11-22.md."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "CARGO_HOME=/tmp/cargo-home CARGO_TARGET_DIR=/tmp/pw-target cargo test -p pingwaf-challenge -p pingap-plugin -p pingwaf-server -p pingwaf-agent",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "exit 0: challenge 66, plugin 338, server 687, agent 112 tests passed + 1 agent doctest, 0 failed"
+        },
+        {
+          "command": "cargo test --workspace --features full",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "exit 0: 55 test binaries ok, 0 failed"
+        },
+        {
+          "command": "cargo clippy --features=full --all-targets --all -- --deny=warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "exit 0, no warnings"
+        },
+        {
+          "command": "cargo clippy --bin pingwaf-agent --features=full,edge -- --deny=warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "exit 0, no warnings"
+        },
+        {
+          "command": "cargo fmt --all -- --check && typos",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "both clean (exit 0)"
+        },
+        {
+          "command": "python3 ./scripts/check-api-docs.py && ./scripts/check-docs-prompts.sh",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "API docs match 260 routes; docs prompts 0 errors"
+        },
+        {
+          "command": "node results/../tmp saturation driver against standalone edge (8300 clients)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "filled=8300 challenges=8300 rateLimited=0; new visitor after saturation: 503"
+        },
+        {
+          "command": "curl issuance/verify limit and mismatched-UA checks",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "issuance 503->429 (x-pingwaf-mitigated: block, retry-after 60); verify 403,403,429; mismatched UA 403 'challenge was issued to a different User-Agent'"
+        },
+        {
+          "command": "playwright browser smoke (results/challenge-adaptive-pow-smoke.mjs)",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "9/9 PASS: 503 challenge + mitigation header, difficulty stated, PoW solved, verify 200, HttpOnly clearance, cleared visitor reaches origin"
+        }
+      ]
+    },
+    {
+      "id": "t8",
+      "subject": "Repair ASN review findings R3/R5",
+      "description": "Fix the ASN findings from t5 review.\n\nR3 (minor) — blocking MaxMind mmdb I/O inside async ASN handlers (`pingwaf-server/src/api/asn.rs` around lines 41/80: read/upload/delete). Move blocking file/reader work to `tokio::task::spawn_blocking` (or an equivalent blocking seam) so the async runtime is not stalled. Keep validation/error behavior unchanged and add/keep tests.\n\nR5 (minor) — `top_asn_rows` in `pingwaf-server/src/api/analytics.rs` around line 1310 filters AS0/NULL after SQL `LIMIT`, so a window dominated by invalid rows can return fewer than `limit` valid ASNs. Filter in SQL (or over-fetch enough rows before filtering) so the endpoint returns up to the requested limit of valid ASNs. Add a regression test.\n\nVerify: server tests, clippy/fmt, API-doc check; report exact files and evidence. Do not touch challenge code or web UI.",
+      "status": "completed",
+      "assignee": "traffic-backend",
+      "dependencies": [],
+      "attempt": 1,
+      "createdAt": 1795361364634,
+      "updatedAt": 1795362681669,
+      "kind": "work",
+      "attemptId": "4aa787ed-bff1-427a-a22c-d7283284095d",
+      "reassigning": false,
+      "output": "Both review findings repaired; no behaviour regressions.\n\nR3 (blocking mmdb I/O in async handlers)\n- `pingwaf-server/src/api/asn.rs`: one shared seam `run_blocking()` over `tokio::task::spawn_blocking` (JoinError → `ApiError::Internal`), used by all three handlers — `show` → `asn::status` (may read the file when one appeared after startup), `upload` → `asn::install_from_bytes` (buffer *moved* into the task, signature changed `&[u8]` → `Vec<u8>`), `remove` → `asn::remove_uploaded`. Error mapping is unchanged: `cannot …` → 500, validation → 400, env-managed delete → 409.\n- `pingwaf-server/src/asn.rs`: `lookup_ip` is now strictly in-memory (the lazy load is gone), so log ingestion never touches the filesystem either; loading happens only in the startup warm task, `status()` and upload — all on the blocking pool. The startup warm also forces the ASN→name mapping now, so the first analytics request does not read a file. New test `the_ingestion_lookup_never_loads_the_database`.\n- Live re-check of every branch: status(no file) → configured/active false + clear error; real 9 MB GeoLite2-ASN upload → 200 active:true GeoLite2-ASN; DELETE env-managed → 409; country DB → 400; garbage → 400 (unique temp file cleaned); status still active after both rejections.\n\nR5 (post-LIMIT AS0/out-of-range filtering)\n- `pingwaf-server/src/api/analytics.rs`: the validity range is part of the statement — `AND asn IS NOT NULL AND asn > 0 AND asn <= 4294967295` — before GROUP BY/ORDER BY/LIMIT, with one `MAX_ASN` constant shared with the mapper so the two cannot drift. The mapper's check stays as a documented backstop that can no longer shrink a page.\n- New regression test `top_asns_filters_invalid_rows_before_the_limit` (predicate before the cap; mapper accepts exactly the admitted range 1..=u32::MAX and rejects 0/-1/MAX+1).\n- Live proof: 10 invalid rows (asn=0 ×5, asn=5000000000 ×5) outranking 3 valid rows — `?limit=2` returned exactly `[15169 Google 2, 13335 Cloudflare 1]`, `?limit=1` returned one; before the fix the same request answered `[]`.\n\nDocs: docs/api.md now states the `limit` applies to networks with a resolved ASN; CHANGELOG Unreleased gained a `### Fixed` bullet covering both findings.\n\nVerification: server lib tests 687 passed / 0 failed (asn 14, analytics 20); `cargo test --workspace --features full` 2188 passed / 0 failed; workspace clippy `--features full --all-targets --all -D warnings` clean; `cargo fmt --all -- --check` 0 diffs; check-api-docs 260 routes; check-docs-prompts 0 errors; typos clean. Files changed: pingwaf-server/src/api/asn.rs, pingwaf-server/src/asn.rs, pingwaf-server/src/api/analytics.rs, pingwaf-server/src/lib.rs, docs/api.md, CHANGELOG.md. No challenge code, no web UI.",
+      "changedPaths": [
+        "CHANGELOG.md",
+        "docs/api.md",
+        "pingwaf-server/src/api/analytics.rs",
+        "pingwaf-server/src/api/asn.rs",
+        "pingwaf-server/src/asn.rs",
+        "pingwaf-server/src/lib.rs"
+      ],
+      "acceptanceResults": [
+        {
+          "criterion": "R3: blocking MaxMind mmdb I/O in the async ASN handlers moved off the runtime (spawn_blocking or equivalent), validation/error behaviour unchanged, tests kept.",
+          "status": "passed",
+          "evidence": "pingwaf-server/src/api/asn.rs gained one shared seam `run_blocking` (tokio::task::spawn_blocking, JoinError -> ApiError::Internal) used by all three handlers: show -> `run_blocking(asn::status)`, upload -> `run_blocking(move || asn::install_from_bytes(bytes))` (buffer moved, not copied; signature now Vec<u8>), remove -> `run_blocking(asn::remove_uploaded)`. `asn::lookup_ip` was also made strictly in-memory (no lazy load) so the log-ingestion path never touches the filesystem, and startup now warms the name mapping as well. Live re-check of every branch after the refactor: status before upload {configured:false,active:false,error:'no ASN database at ...'}; real 9 MB GeoLite2-ASN upload -> 200 {active:true, database_type:'GeoLite2-ASN'}; DELETE on an env-managed path -> 409 with the same message; GeoLite2-Country -> 400 '`GeoLite2-Country` is not an ASN database'; garbage -> 400 'not a valid MaxMind database' (unique temp file name visible, temp cleaned); status still active after both rejections. New regression test `the_ingestion_lookup_never_loads_the_database` asserts lookup_ip answers None and leaves the state unloaded."
+        },
+        {
+          "criterion": "R5: top_asn_rows no longer filters after SQL LIMIT — the endpoint returns up to the requested limit of valid ASNs; regression test added.",
+          "status": "passed",
+          "evidence": "The validity range is now in the statement: `AND asn IS NOT NULL AND asn > 0 AND asn <= 4294967295` (one `MAX_ASN` constant shared with the mapper) before GROUP BY/ORDER BY/LIMIT, so the cap counts valid networks only; the Rust filter remains as a documented backstop that can no longer shrink a page. New regression test `top_asns_filters_invalid_rows_before_the_limit` asserts the predicate sits before GROUP BY/LIMIT, that the mapper accepts every value the statement admits (1, 13335, u32::MAX) and rejects the excluded ones (0, -1, MAX+1). Live check with 10 invalid rows (asn=0 x5, asn=5000000000 x5) outranking 3 valid rows: GET /analytics/top-asns?limit=2 returned exactly [15169 Google 2, 13335 Cloudflare 1] and limit=1 returned [15169] — before the fix the same request returned [] because the two invalid buckets consumed the LIMIT."
+        },
+        {
+          "criterion": "Verify: server tests, clippy/fmt, API-doc check pass; report exact files and evidence.",
+          "status": "passed",
+          "evidence": "cargo test -p pingwaf-server --lib: 687 passed / 0 failed (asn 14 incl. the new test, analytics 20 incl. the new regression test); cargo test --workspace --features full: 2188 passed / 0 failed; cargo clippy --features full --all-targets --all -D warnings: clean; cargo fmt --all -- --check: 0 diffs; check-api-docs.py: 260 routes documented; check-docs-prompts.sh: 0 errors; typos: clean. Files: pingwaf-server/src/api/asn.rs, pingwaf-server/src/asn.rs, pingwaf-server/src/api/analytics.rs, pingwaf-server/src/lib.rs, docs/api.md, CHANGELOG.md. No challenge code and no web UI touched."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo test -p pingwaf-server --offline --lib",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "687 passed, 0 failed — includes asn::tests::the_ingestion_lookup_never_loads_the_database and api::analytics::tests::top_asns_filters_invalid_rows_before_the_limit."
+        },
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo test --workspace --features full --offline",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "2188 passed, 0 failed across the workspace."
+        },
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo clippy --features full --all-targets --all --offline -- -D warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Finished dev profile, no warnings."
+        },
+        {
+          "command": "CARGO_HOME=/private/tmp/cargo-home cargo fmt --all -- --check",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "0 diffs (an earlier run flagged two in-flight teammate files in pingap-plugin; they were formatted by their owner and the gate is clean now)."
+        },
+        {
+          "command": "python3 ./scripts/check-api-docs.py && ./scripts/check-docs-prompts.sh && typos",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "API docs match 260 routes; docs-prompts 0 errors; typos clean."
+        },
+        {
+          "command": "Live verification: postgres:16 + target/debug/pingwaf (all-in-one, TLS off, PINGWAF_ASN_MMDB=/tmp/pw-asn/asn.mmdb) + curl on /api/v1/asn/database (GET/POST/DELETE) and /api/v1/analytics/top-asns",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "All R3 branches behave exactly as before the spawn_blocking refactor (status/upload/409/400/400/status-active sequence above). R5: with 10 invalid ASN rows outranking 3 valid ones, limit=2 returned the 2 valid networks and limit=1 returned 1; the same setup returned [] before the fix."
+        }
+      ]
+    },
+    {
+      "id": "t9",
+      "subject": "Re-review challenge + traffic after repair fixes",
+      "description": "Re-review after t7 (challenge R1/R2/R4) and t8 (ASN R3/R5). This replaces the failed t5 gate.\n\nMust verify:\n- R1 saturation: after filling the limiter table, a new visitor still receives a solvable challenge (not 429); only explicit Deny returns 429.\n- R2: WAF-minted challenges use the site's base/max difficulty and issuance budget; page difficulty and pending verification difficulty agree; normal browser passes; adaptive changes are honored.\n- R4: verify-path 429 emits an access-log entry.\n- R3: ASN upload/read/delete no longer block the async runtime; behavior unchanged.\n- R5: top-ASNs returns up to limit valid rows when AS0/NULL rows dominate.\n- Regression gates: affected crate tests, full workspace tests, fmt/clippy/typos, web tsc/lint/test/build, API-doc/docs/site checks, migrations 000102/000103 on fresh PG16.\n- Check `pingwaf-server/assets/` (asn_names.tsv + fixture) is tracked/committed; check no unrelated fmt churn; verify the final diff.\n- Live smoke: challenge issuance/verify limits, saturation, mismatched UA, clearance; traffic globe/country/ASN Top/merged chart with real data and empty data.\nReport pass only if all findings are fixed and no regression. Include exact evidence.",
+      "status": "completed",
+      "assignee": "reviewer",
+      "dependencies": [
+        "t7",
+        "t8"
+      ],
+      "attempt": 1,
+      "createdAt": 1795361368832,
+      "updatedAt": 1795364032020,
+      "kind": "work",
+      "attemptId": "f9cdb6bf-e300-4dc1-88e1-fccdd3aa834a",
+      "reassigning": false,
+      "output": "Re-review after t7 (challenge R1/R2/R4) and t8 (ASN R3/R5): PASS — all five findings are fixed, no regression found.\n\nFINDINGS, RE-CHECKED\n- R1 (was high) — FIXED. `mint_challenge` now matches `LimitDecision` explicitly: only `Deny` answers 429; `Saturated` mints the page without a budget entry (debug log), verification keeps its documented fail-closed behaviour. Test `test_saturated_issuance_table_still_issues_a_challenge` fills the limiter to 8192 keys, proves the next key is Saturated, and asserts the new visitor's 503 page states the same difficulty the pending entry records. Live: 8300 distinct host keys → 8300×503, 0×429; a never-seen host still gets a 503; the warm key over its own 120/min budget still gets 429; a page minted while saturated verified at difficulty 12 (200 + Set-Cookie) after the orthogonal 300 s pending-map TTL cleared (that cap is pre-existing and documented, not the limiter).\n- R2 (was medium) — FIXED. One guarded seam: `build_challenge_response` has a single production caller (`mint_challenge`), and all four issuers use it — the CC gate plus the WAF's deny_request, enforce_verdict and rate-limit branches. The mint resolves the site's guards from the agent cache (even with the CC gate off), charges the shared ISSUE_LIMITER, derives adaptive difficulty and records it in the pending entry. The WAF's pow_difficulty/pow_max_difficulty/pow_issue_limit_per_min are now only the standalone fallback, and an exhausted budget is stamped `block` rather than `challenge`. Test `waf_challenge_verdicts_share_the_site_difficulty_and_budget`: site base 6 beats a fallback of 20, pending records 6, second mint 429 + no pending entry. Docs (challenge.md, waf.md, user-guide, CHANGELOG) updated.\n- R4 (was low) — FIXED. The verify 429 calls `emit_challenge_access` and sets `ctx.state.request_id` from the submission; test `verify_rate_limit_is_written_to_the_access_log` asserts the log entry (429, page request id, client IP, site). No double-logging: the WAF's response hooks never run for a plugin-generated response, so the rebuilt entry is the only one.\n- R3 (was low) — FIXED. All three ASN handlers go through `run_blocking` (spawn_blocking, JoinError → 500); `install_from_bytes` takes the buffer by value; `lookup_ip` is strictly in-memory (test `the_ingestion_lookup_never_loads_the_database`) and startup warms both the mmdb and the name mapping on a blocking thread. Live behaviour unchanged: status(no file), fixture upload active, garbage 400 with the previous DB still active and the temp file removed, env-managed DELETE 409, viewer 403.\n- R5 (was low) — FIXED. The validity range is in the statement before GROUP BY/ORDER BY/LIMIT with one MAX_ASN shared with the mapper. Live with 20 invalid rows outranking 4 valid ones: limit=1 → 1 row, limit=2 → 2 rows (requests DESC, asn ASC), limit=10 → the 3 valid networks.\n\nREGRESSION GATES (all green)\n- `cargo test --workspace --features full`: 2193 passed, 0 failed. Targeted: 6/6 challenge+WAF regression tests, 16/16 analytics+ASN tests.\n- fmt --check, typos, clippy (full, all-targets, -D warnings), agent-only clippy: clean.\n- web: tsc clean, lint 0 errors (14 pre-existing warnings), 388 tests, build OK.\n- docs: check-api-docs 260 routes, check-docs-prompts 0 errors, site verify 56 pages + 2913 links.\n- Fresh PG16: 000101→000102→000103 applied; `access_logs.asn` bigint nullable + partial index `(site_id, timestamp DESC, asn) WHERE asn IS NOT NULL`; `challenge_settings` base 20 / max 24 / issue 120 / verify 300, NOT NULL with those defaults.\n- Live traffic UI (real browser, zh locale, 2400 seeded rows): merged composed chart (bars + 2 Y axes + lines + bandwidth area), globe 157 topology paths, country ranking with localised names and drill-down (country:XX, preset=24 window, site_id on a site page), ASN Top with resolved names / ASxxxxx / localised unknown, per-site scoping both ways, empty state, no console errors.\n- Final diff: 38 files, all feature-scoped, one whitespace-only line (no reformat churn).\n\nTWO NON-BLOCKING NOTES\n1. `pingwaf-server/src/asn.rs:358-359` — `warm`'s doc still says it is called \"lazily by `lookup_ip`\", which R3 made false; one-line doc fix.\n2. Commit hygiene: `pingwaf-server/assets/{asn_names.tsv,test/asn-test.mmdb}` and `scripts/gen-asn-test-mmdb.py` are present, not gitignored and picked up by `git add -n`, so they must be in the feature commit — but `.agent-teams/` and the unrelated `results/*` artifacts are also untracked and NOT ignored, so stage explicit paths instead of `git add -A`.",
+      "verdict": "pass",
+      "acceptanceResults": [
+        {
+          "criterion": "R1 saturation: after filling the limiter table, a new visitor still receives a solvable challenge (not 429); only explicit Deny returns 429",
+          "status": "passed",
+          "evidence": "Unit: pingap-plugin challenge::tests::test_saturated_issuance_table_still_issues_a_challenge — fills ISSUE_LIMITER to DEFAULT_MAX_TRACKED_KEYS, asserts the next key is Saturated, then a new visitor gets 503 whose page difficulty (4) equals pending.difficulty (4). Live (edge on :18087): 8300 distinct host keys → 8300×503, 0×429; a never-seen host after saturation → 503; the pre-saturation warm key over its own 120/min budget → 429 (Deny still works while saturated); a page minted while saturated verified at difficulty 12 (200 + Set-Cookie) once the orthogonal pending-map TTL (300 s) cleared. Code: mint_challenge matches LimitDecision explicitly — Deny → 429, Saturated → mint without a budget entry, Allow → mint (challenge.rs:940-990)."
+        },
+        {
+          "criterion": "R2: WAF-minted challenges use the site's base/max difficulty and issuance budget; page and pending verification difficulty agree; normal browser passes; adaptive changes honored",
+          "status": "passed",
+          "evidence": "Unit: waf::tests::waf_challenge_verdicts_share_the_site_difficulty_and_budget — site base 6 with a fallback of 20 mints `difficulty: 6`, pending records 6, next mint for the same client is 429 stamped `block` with no pending entry. Code: build_challenge_response has exactly one production caller (mint_challenge, challenge.rs:985); mint_challenge has 4 callers — CC gate (challenge.rs:1816) + WAF deny_request (waf.rs:4327), enforce_verdict (4629), rate-limit branch (5598); the WAF's pow_difficulty/pow_max_difficulty/pow_issue_limit_per_min now only form the standalone fallback (waf.rs:4705-4726). Live browser (headed Chrome): normal visitor 503→solve→verify 200→HttpOnly clearance→no re-challenge; adaptive 12→14 after two failures, raised page verifies at 14, sub-difficulty submission fails, client-supplied difficulty ignored, success resets to 12; issuance limit 1/min → 503 then 429 (mitigated block, Retry-After 60); verify limit 2/min → 429 before work and the nonce survives the 60 s window; mismatched UA → 403 naming the binding."
+        },
+        {
+          "criterion": "R4: verify-path 429 emits an access-log entry",
+          "status": "passed",
+          "evidence": "Unit: challenge::tests::verify_rate_limit_is_written_to_the_access_log — after the allowed attempt (plain 403, no generated entry), the over-budget attempt is a 429 and pop_log() returns an entry with response_status 429, the page's request id, the client IP and the site. Code: the 429 branch calls super::waf::emit_challenge_access and sets ctx.state.request_id from the submission (challenge.rs:1346-1394). Live: the over-limit verify answers 429 with x-pingwaf-mitigated: block and Retry-After: 60."
+        },
+        {
+          "criterion": "R3: ASN upload/read/delete no longer block the async runtime; behavior unchanged",
+          "status": "passed",
+          "evidence": "Code: api/asn.rs routes show/upload/remove through one run_blocking() (tokio::task::spawn_blocking, JoinError → 500), the upload buffer is moved (install_from_bytes now takes Vec<u8>); asn::lookup_ip is strictly in-memory (no lazy load) and startup warms both the database and the name mapping on a blocking thread (lib.rs:102-111); new test asn::tests::the_ingestion_lookup_never_loads_the_database asserts `attempted` stays false after a lookup. Live (fresh control plane): status(no file) → configured/active false + clear error; fixture upload → 200 active:true GeoLite2-ASN build_time 2023-11-14; garbage upload → 400 and the working database stays active with the unique temp file removed; DELETE under PINGWAF_ASN_MMDB → 409; viewer → 403."
+        },
+        {
+          "criterion": "R5: top-ASNs returns up to limit valid rows when AS0/NULL rows dominate",
+          "status": "passed",
+          "evidence": "Unit: api::analytics::tests::top_asns_filters_invalid_rows_before_the_limit — the range predicate sits before GROUP BY/LIMIT, MAX_ASN is shared with the mapper, and the mapper accepts exactly 1..=u32::MAX while rejecting 0/-1/MAX+1. Live (fresh PG16, 10 rows with asn=0 and 10 with asn=5000000000 outranking 4 valid rows): limit=1 → [15169 Google 2]; limit=2 → [15169 Google 2, 13335 Cloudflare 1] (tie broken by ASN ASC); limit=10 → the 3 valid networks. NULL rows are excluded by the same predicate."
+        },
+        {
+          "criterion": "Regression gates: affected crate tests, full workspace tests, fmt/clippy/typos, web tsc/lint/test/build, API-doc/docs/site checks, migrations 000102/000103 on fresh PG16",
+          "status": "passed",
+          "evidence": "cargo test --workspace --features full: 2193 passed, 0 failed (55 result blocks). Targeted: 6/6 challenge+WAF regression tests, 16/16 analytics+ASN tests. fmt --check clean, typos clean, clippy --features=full --all-targets -D warnings clean, clippy --bin pingwaf-agent --features=full,edge clean. web: tsc 0, lint 0 errors (14 pre-existing warnings), 388 tests, build OK. check-api-docs 260 routes, check-docs-prompts 0 errors, site verify 56 pages + 2913 links. Fresh PG16: 000101→000102→000103 applied; access_logs.asn bigint nullable + partial index idx_access_logs_asn_site_time (site_id, timestamp DESC, asn) WHERE asn IS NOT NULL; challenge_settings base_difficulty 20 / max_difficulty 24 / issue_limit_per_min 120 / verify_limit_per_min 300, all NOT NULL with those defaults."
+        },
+        {
+          "criterion": "Check pingwaf-server/assets/ is tracked/committed; no unrelated fmt churn; verify the final diff",
+          "status": "passed",
+          "evidence": "pingwaf-server/assets/asn_names.tsv (3989 B) and assets/test/asn-test.mmdb (503 B) exist, are NOT gitignored (git check-ignore exit 1), and `git add -n` lists them (plus scripts/gen-asn-test-mmdb.py). The whole change set is still uncommitted working-tree state (37 modified + new files) — the commit must include the two assets and the fixture generator. Final diff: 38 files, all feature-scoped (no unrelated crate/manifest touched); `git diff -w --shortstat` 2757/418 vs 2758/419, i.e. one whitespace-only line and no reformat churn. Caveat for the commit: .agent-teams/ and the unrelated results/*.md|mjs files are untracked and not ignored, so `git add -A` would sweep them in — stage explicit paths."
+        },
+        {
+          "criterion": "Live smoke: challenge issuance/verify limits, saturation, mismatched UA, clearance; traffic globe/country/ASN Top/merged chart with real data and empty data",
+          "status": "passed",
+          "evidence": "Challenge: 6 edge instances on the rebuilt binary — normal browser pass, clearance cookie HttpOnly + reuse, issuance 429 (mitigated block, Retry-After 60), verify 429 with nonce preserved across the window, mismatched UA 403, adaptive 12→14→12, saturation 8300×503/0×429 with a solvable page afterwards. Traffic (fresh control plane + 2400 seeded rows, real browser zh locale): merged composed chart (bars + 2 Y axes + 3 line curves + area), globe 157 topology paths, 6 country rows with localised names + drill-down (country:XX, preset=24 window, site_id on a site page), ASN Top with resolved names / ASxxxxx / 未知网络 (AS64512); per-site scoping (site A shows Cloudflare not Google, site B the reverse); empty site shows the empty state; tenant visibility (viewer owning one site sees only that site's ASN, 404 for a foreign site, 403 on the admin endpoint); zero console/page errors."
+        }
+      ],
+      "commandsRun": [
+        {
+          "command": "CARGO_HOME=/tmp/cargo-home CARGO_TARGET_DIR=/tmp/pw-target cargo test --workspace --features full --offline",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "2193 passed, 0 failed across 55 test binaries/doctests."
+        },
+        {
+          "command": "cargo test -p pingap-plugin --lib -- challenge::tests::test_saturated_issuance_table_still_issues_a_challenge challenge::tests::verify_rate_limit_is_written_to_the_access_log challenge::tests::test_issuance_over_the_limit_returns_429 challenge::tests::test_verify_over_the_limit_does_not_consume_the_nonce challenge::tests::test_adaptive_difficulty_raises_then_resets waf::tests::waf_challenge_verdicts_share_the_site_difficulty_and_budget",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "6 passed, 0 failed — every R1/R2/R4 regression test by name."
+        },
+        {
+          "command": "cargo test -p pingwaf-server --lib -- api::analytics::tests::top_asns asn::tests::",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "16 passed, 0 failed (R5 SQL predicate + mapper range, R3 no-lazy-load, fixture decode, name mapping)."
+        },
+        {
+          "command": "cargo fmt --all -- --check",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "clean"
+        },
+        {
+          "command": "typos",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "no typos"
+        },
+        {
+          "command": "cargo clippy --features=full --all-targets --all -- --deny=warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "no warnings"
+        },
+        {
+          "command": "cargo clippy --bin pingwaf-agent --features=full,edge -- --deny=warnings",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "no warnings"
+        },
+        {
+          "command": "cd web && npx tsc -b",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "clean"
+        },
+        {
+          "command": "cd web && npm run lint",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "0 errors, 14 pre-existing warnings"
+        },
+        {
+          "command": "cd web && npm test -- --run",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "53 files, 388 tests passed"
+        },
+        {
+          "command": "cd web && npm run build",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "built in 270 ms"
+        },
+        {
+          "command": "python3 ./scripts/check-api-docs.py",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "API docs match 260 routes in api.md"
+        },
+        {
+          "command": "./scripts/check-docs-prompts.sh",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "done: 0 error(s)"
+        },
+        {
+          "command": "cd site && npm run verify",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "56 pages built, 2913 internal links OK"
+        },
+        {
+          "command": "fresh PostgreSQL 16: pingwaf server (all-in-one) → migrations → seeded sites/users/access_logs → /analytics/top-asns, /asn/database, tenant scoping",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "000102+000103 applied with the exact column defaults and partial index; top-asns correct incl. R5 limit proof and tenant visibility; ASN endpoints unchanged (status/upload/garbage-400/409/403)."
+        },
+        {
+          "command": "Playwright (headed Chrome) challenge smoke on 6 local edge configs",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "normal browser pass + clearance; issuance/verify limits; mismatched UA; adaptive 12→14→12; all assertions pass except one harness assertion on the 429 page title (verified separately by curl: body is 'Rate Limit Exceeded')."
+        },
+        {
+          "command": "Raw-socket saturation fill (8300 distinct Host keys) + solvability check on :18087",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "8300×503 / 0×429; never-seen host → 503; warm key over budget → 429; a saturated-mint page verified at difficulty 12 (200 + Set-Cookie)."
+        },
+        {
+          "command": "Playwright (headless Chrome) traffic UI: /traffic, /sites/{A}/traffic, /sites/{B}/traffic, empty site",
+          "status": "passed",
+          "exitCode": 0,
+          "evidence": "Merged chart (bars, 2 axes, 3 lines, area), globe 157 paths, 6 country rows + drill-down, ASN Top with names/AS numbers/localised unknown, per-site scoping both directions, empty state, no console errors."
+        }
+      ]
+    }
+  ],
+  "taskSeq": 9,
+  "approvedAt": 1795357020433
+}
