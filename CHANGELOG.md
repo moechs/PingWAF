@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.10] — 2026-11-30
+
 ### Fixed
 
 - **Editing a rewrite rule with no condition crashed the console.** The create
