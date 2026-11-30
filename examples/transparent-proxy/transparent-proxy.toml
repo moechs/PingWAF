@@ -63,4 +63,4 @@ QNclKjwpgMS4SjjfPWJ2PdEdzGP0oTrQhLyhHzZMwg3fRsYOHCKJ/fZBfzgZhvBB
 EaekaRsvCSFoLgQJsvbd2/Y=
 -----END PRIVATE KEY-----"""
 is_default = true
-is_ca = true
+is_ca = false

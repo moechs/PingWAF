@@ -13,7 +13,7 @@
 //! * container — the cgroup accounting, present only under a memory-limited
 //!   cgroup.
 //!
-//! None of the three answers the question the 43.110.22.168 incident asked:
+//! None of the three answers the question the production memory-pressure incident asked:
 //! how many bytes has the kernel *promised*? RSS can sit at 113 MB while
 //! `Committed_AS` runs into the RAM+swap ceiling, and from then on the kernel
 //! has to reclaim page cache, `iowait` saturates and the box stops answering.
