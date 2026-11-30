@@ -22,7 +22,9 @@ fail() { echo "pre-commit: $*" >&2; errors=$((errors + 1)); }
 # state (rosters, mailboxes, host addresses, deployment commands); the
 # top-level results/*.md|*.mjs files are internal review notes. None belongs in
 # a public repository.
-staged_local=$(git diff --cached --name-only -- .codebuddy .agent-teams 'results/*.md' 'results/*.mjs')
+# `:(glob)` keeps `*` from crossing `/`, so the nested benchmark summaries
+# under results/<version>/ (tracked on purpose) do not trip the guard.
+staged_local=$(git diff --cached --name-only -- .codebuddy .agent-teams ':(glob)results/*.md' ':(glob)results/*.mjs')
 if [ -n "$staged_local" ]; then
   fail "local-only path(s) staged (.codebuddy/, .agent-teams/, results/*.md|*.mjs). Unstage with:"
   echo "  git restore --staged <path>" >&2
