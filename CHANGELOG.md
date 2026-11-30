@@ -10,6 +10,26 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`http.cookie` in a rule expression now sees every `Cookie` field.** HTTP
+  allows a client to split its cookie jar over several `Cookie` headers (HTTP/2
+  gateways do it routinely); the evaluator read only the first one, so a rule
+  written against the console's `http.cookie` alias silently under-matched and
+  could be evaded (issue #114). The alias now joins every field with `"; "`,
+  the separator RFC 9113 §8.2.3 tells recipients to assume, leaving a
+  single-field request byte-identical; `http.request.cookies["name"]` is
+  unchanged.
+
+### Changed
+
+- Dependency updates from the cleared Dependabot backlog: jsonwebtoken 12
+  (fallible key constructors), sysinfo 0.40 (fallible `System`/`Disks`
+  constructors), brotli 9, argon2 0.6, maxminddb 0.33, fancy-regex 0.20,
+  tor-geoip 0.48, hcl-rs 0.20, nix 0.31.4, the npm minor/patch group and the
+  GitHub-action bumps. The release toolchain and the Docker images move to
+  Rust 1.100.0 / Node 26.13.1 in lockstep.
+
 ## [PingWAF 0.33.10] — 2026-11-30
 
 ### Fixed
