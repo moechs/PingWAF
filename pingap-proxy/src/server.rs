@@ -144,6 +144,9 @@ pub struct Server {
     /// Comma-separated list of listening addresses (e.g. "127.0.0.1:8080,127.0.0.1:8081")
     addr: String,
 
+    /// None keeps the default; Some(None) suppresses the response header.
+    server_header: Option<Option<String>>,
+
     /// Counter tracking total number of accepted connections since server start
     accepted: AtomicU64,
 
@@ -517,6 +520,7 @@ impl Server {
             accepted: AtomicU64::new(0),
             processing: AtomicI32::new(0),
             addr: conf.addr.clone(),
+            server_header: conf.server_header.clone(),
             log_parser: p,
             error_template: ErrorTemplate::new(&conf.error_template),
             tls_cipher_list: conf.tls_cipher_list.clone(),
@@ -1589,6 +1593,16 @@ const MAX_GZIP_DECODE_BYTES: usize = 8 * 1024 * 1024;
 /// bounded pieces instead of one oversized allocation.
 const GZIP_DECODE_CHUNK: usize = 64 * 1024;
 
+/// Applies the listener's configured Server response header policy.
+/// The default remains the PingWAF identity stamp; an explicit disabled
+/// setting removes any value supplied by the origin.
+fn apply_server_header(headers: &mut ResponseHeader, server_header: &Option<Option<String>>) {
+    match server_header {
+        None => { if headers.insert_header("server", "pingwaf").is_err() { headers.remove_header("server"); } },
+        Some(Some(value)) => { if headers.insert_header("server", value.as_str()).is_err() { headers.remove_header("server"); } },
+        Some(None) => { headers.remove_header("server"); },
+    }
+}
 /// Parses `[basic] upstream_accept_encoding` into the value to inject.
 ///
 /// Unset and `gzip` both mean "inject `Accept-Encoding: gzip`" - the default -
@@ -2477,11 +2491,9 @@ impl ProxyHttp for Server {
         self.handle_response_plugin(session, ctx, upstream_response)
             .await?;
 
-        // Identity stamp: every response leaving the edge says `server:
-        // pingwaf`, the way `server: cloudflare` does. Visitors and site
-        // owners see from the response alone that the edge served it, and a
-        // support request with the x-request-id is attributable in seconds.
-        let _ = upstream_response.insert_header("server", "pingwaf");
+        // Apply after response plugins so neither the origin nor a plugin can
+        // override the listener's configured identity policy.
+        apply_server_header(upstream_response, &self.server_header);
 
         // add server-timing response header. Plugins (the WAF) may have
         // stamped their own timings already: append instead of replacing, so
