@@ -504,7 +504,7 @@ tokio = { version = "=1.54.1", default-features = false, features = ["fs"] }
 # connect a loopback socket to a multiplexed tunnel stream.
 tokio-util = { version = "0.7.20", features = ["compat"] }
 toml = "1.1.6"
-hcl-rs = "0.19"
+hcl-rs = "0.20"
 kdl = "6.7.1"
 tonic = "0.14.6"
 tonic-health = "0.14.6"
