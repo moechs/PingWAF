@@ -1921,6 +1921,7 @@ impl RuleCache {
             .global_cache
             .as_ref()
             .map(|gc| Arc::new(Self::convert_global_cache(gc)));
+        let server_header = server_header_policy(bundle.server_header.as_ref());
 
         // Swap in updated rules
         self.inner.rcu(|current| {
@@ -1976,7 +1977,7 @@ impl RuleCache {
                 updated.origin_verify_cert = Some(origin_verify_cert);
             }
             // New control planes send an explicit mode, including default.
-            updated.server_header = server_header_policy(bundle.server_header.as_ref());
+            updated.server_header = server_header.clone();
             // Log settings are sticky: a bundle without `log_settings` (an
             // old control plane, or a server that failed to read its
             // retention row) keeps the last known value instead of clearing
@@ -2186,7 +2187,7 @@ impl RuleCache {
                 updated.global_cache = Some(Arc::clone(cache));
             }
             if config.server_header.is_some() || !config.sites.is_empty() {
-                updated.server_header = server_header;
+                updated.server_header = server_header.clone();
             }
             if let Some(verify_cert) = origin_verify_cert {
                 updated.origin_verify_cert = Some(verify_cert);
