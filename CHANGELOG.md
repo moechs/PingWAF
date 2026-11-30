@@ -10,6 +10,27 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Security
+
+- **The tunnel session-token signing key was derived from the JWT secret before
+  a public placeholder was replaced.** On a deployment that left
+  `PINGWAF_JWT_SECRET` at the compose default (`change-me-in-production`), the
+  signer was pinned to the placeholder-derived key for the life of the process,
+  while its public half ships in every rule bundle — anyone who knew a tunnel
+  id could compute the private half and mint session tokens. The signer is now
+  initialised after `resolve_jwt_secret`, so it is always derived from the
+  effective secret; a deployment that used the placeholder gets a new key on
+  the next boot (connectors reconnect and receive fresh tokens).
+- The HCL round-trip test fixture embedded a real webhook key and a real admin
+  credential; both are replaced with synthetic values. The two example
+  configurations now carry a neutral self-signed certificate instead of a
+  development certificate that leaked a maintainer e-mail address and host
+  name.
+- `.gitignore` and the pre-commit/CI guards now cover every markdown note under
+  `results/` (except the tracked benchmark `summary.md`) and `.agent-teams/`,
+  so the class of accidental commit that published the previous leak cannot
+  recur from a subdirectory.
+
 ## [PingWAF 0.33.9] — 2026-11-29
 
 ### Added

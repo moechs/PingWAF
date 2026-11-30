@@ -124,5 +124,8 @@ e2e/artifacts/
 # under `results/<version>/` stay tracked because they carry the numbers quoted
 # in the reports.
 .agent-teams/
-results/*.md
-results/*.mjs
+# Any markdown note anywhere under results/ is internal unless it is the
+# per-case benchmark summary, which is tracked on purpose.
+results/**/*.md
+!results/**/summary.md
+results/**/*.mjs

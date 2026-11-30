@@ -431,7 +431,9 @@ jobs:
           # `:(glob)` keeps `*` from crossing `/`: without it the pathspec
           # would also match the nested benchmark summaries under
           # results/<version>/, which are tracked on purpose.
-          tracked=$(git ls-files .codebuddy .agent-teams ':(glob)results/*.md' ':(glob)results/*.mjs')
+          tracked=$(git ls-files .codebuddy .agent-teams \
+            ':(glob)results/**/*.md' ':(glob)results/**/*.mjs' \
+            | grep -vE '/summary\.md$' || true)
           if [ -n "$tracked" ]; then
             echo "::error::local-only path(s) tracked (.codebuddy/, .agent-teams/, results/*.md|*.mjs):"
             echo "$tracked"
