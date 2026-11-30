@@ -87,7 +87,7 @@ fn server_header_policy(value: Option<&proto::ServerHeaderConfig>) -> Option<Ser
 }
 
 /// Top-level cached state that is swapped atomically.
-#[derive(Debug, Clone, Serialize, Deserialize)]]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CachedRules {
     /// Site rules keyed by site_id
     ///
