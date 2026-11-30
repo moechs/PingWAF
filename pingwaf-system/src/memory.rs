@@ -313,7 +313,8 @@ pub fn memory_snapshot() -> MemorySnapshot {
     let kind = sysinfo::MemoryRefreshKind::nothing().with_ram();
     let mut sys = sysinfo::System::new_with_specifics(
         sysinfo::RefreshKind::nothing().with_memory(kind),
-    );
+    )
+    .expect("sysinfo::System::new cannot fail on Linux");
     sys.refresh_memory();
     let container = cgroup::container_memory();
     // The `/proc` extras are parsed from the raw text rather than taken from
