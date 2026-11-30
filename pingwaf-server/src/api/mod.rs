@@ -36,6 +36,7 @@ pub mod mtls;
 pub mod notifications;
 pub mod oidc_providers;
 pub mod origin_settings;
+pub mod server_header_settings;
 pub mod passkeys;
 pub mod path_exceptions;
 pub mod rate_limit;
@@ -220,6 +221,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(defense::routes())
         .merge(cache_settings::routes())
         .merge(origin_settings::routes())
+        .merge(server_header_settings::routes())
         .merge(api_protection::routes())
         .merge(ai::routes())
         .merge(mcp::routes())

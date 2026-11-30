@@ -478,6 +478,8 @@ message RuleBundle {
   // Deployment-wide tunnel limits. Absent = old server: the edge keeps its
   // built-in defaults.
   optional TunnelSettings tunnel_settings = 35;
+  // Deployment-wide response Server header policy.
+  optional ServerHeaderConfig server_header = 36;
 }
 
 // One whitelisted request path and the protection layers it skips.
@@ -1162,6 +1164,14 @@ message SiteConfig {
   repeated Site sites = 1;
   google.protobuf.Timestamp updated_at = 2;
   string config_hash = 3;
+  // Also carried at top level so agents with zero sites receive the policy.
+  optional ServerHeaderConfig server_header = 4;
+}
+
+// mode is default, custom, or hidden; value is used only for custom.
+message ServerHeaderConfig {
+  string mode = 1;
+  string value = 2;
 }
 
 message Site {
