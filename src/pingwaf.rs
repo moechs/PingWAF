@@ -1745,8 +1745,12 @@ fn convert_cached_rules(
         443,
     );
     let server_header = match &cached.server_header {
-        Some(ServerHeaderPolicy::Custom(value)) => Some(ServerHeader::Value(value.clone())),
-        Some(ServerHeaderPolicy::Hidden) => Some(ServerHeader::Disabled(false)),
+        Some(ServerHeaderPolicy::Custom(value)) => {
+            Some(ServerHeader::Value(value.clone()))
+        },
+        Some(ServerHeaderPolicy::Hidden) => {
+            Some(ServerHeader::Disabled(false))
+        },
         None => None,
     };
     let mut servers: HashMap<String, PingapServerConf> = HashMap::new();

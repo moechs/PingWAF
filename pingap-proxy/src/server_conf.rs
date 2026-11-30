@@ -54,7 +54,8 @@ pub struct ServerConf {
     // Example: "127.0.0.1:3000,127.0.0.1:3001"
     pub addr: String,
 
-    // None preserves the default, Some(Some(value)) sets a value, and Some(None) hides it.
+    // None preserves the default, Some(Some(value)) sets a value, and
+    // Some(None) hides it.
     pub server_header: Option<Option<String>>,
 
     // Access log configuration string. Supports formats like "combined", "tiny", etc.

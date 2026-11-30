@@ -1240,7 +1240,10 @@ impl LocationConf {
 /// A string replaces the header; false suppresses it.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(untagged)]
-pub enum ServerHeader { Value(String), Disabled(bool) }
+pub enum ServerHeader {
+    Value(String),
+    Disabled(bool),
+}
 
 /// Configuration for a server instance that handles incoming HTTP/HTTPS requests
 #[derive(Debug, Default, Deserialize, Clone, Serialize)]
@@ -1422,8 +1425,20 @@ impl ServerConf {
     /// 3. Parse access log layout success.
     fn validate_with_locations(&self, location_names: &[String]) -> Result<()> {
         match &self.server_header {
-            Some(ServerHeader::Disabled(true)) => return Err(Error::Invalid { message: "server_header only accepts false when disabling the header".to_string() }),
-            Some(ServerHeader::Value(value)) if value.bytes().any(|byte| (byte < 0x20 && byte != b'\t') || byte == 0x7f) => return Err(Error::Invalid { message: "server_header contains an invalid HTTP header value".to_string() }),
+            Some(ServerHeader::Disabled(true)) => {
+                return Err(Error::Invalid {
+                    message: "server_header only accepts false when disabling the header".to_string(),
+                });
+            },
+            Some(ServerHeader::Value(value))
+                if value.bytes().any(|byte| {
+                    (byte < 0x20 && byte != b'\t') || byte == 0x7f
+                }) =>
+            {
+                return Err(Error::Invalid {
+                    message: "server_header contains an invalid HTTP header value".to_string(),
+                });
+            },
             _ => {},
         }
         let mut v6_addrs = 0usize;

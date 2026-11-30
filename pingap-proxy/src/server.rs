@@ -1596,11 +1596,24 @@ const GZIP_DECODE_CHUNK: usize = 64 * 1024;
 /// Applies the listener's configured Server response header policy.
 /// The default remains the PingWAF identity stamp; an explicit disabled
 /// setting removes any value supplied by the origin.
-fn apply_server_header(headers: &mut ResponseHeader, server_header: &Option<Option<String>>) {
+fn apply_server_header(
+    headers: &mut ResponseHeader,
+    server_header: &Option<Option<String>>,
+) {
     match server_header {
-        None => { if headers.insert_header("server", "pingwaf").is_err() { headers.remove_header("server"); } },
-        Some(Some(value)) => { if headers.insert_header("server", value.as_str()).is_err() { headers.remove_header("server"); } },
-        Some(None) => { headers.remove_header("server"); },
+        None => {
+            if headers.insert_header("server", "pingwaf").is_err() {
+                headers.remove_header("server");
+            }
+        },
+        Some(Some(value)) => {
+            if headers.insert_header("server", value.as_str()).is_err() {
+                headers.remove_header("server");
+            }
+        },
+        Some(None) => {
+            headers.remove_header("server");
+        },
     }
 }
 /// Parses `[basic] upstream_accept_encoding` into the value to inject.

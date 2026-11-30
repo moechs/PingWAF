@@ -76,12 +76,21 @@ fn create_private_dir(dir: &Path) -> std::io::Result<()> {
 
 /// Deployment-wide response Server header policy.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ServerHeaderPolicy { Custom(String), Hidden }
+pub enum ServerHeaderPolicy {
+    Custom(String),
+    Hidden,
+}
 
-fn server_header_policy(value: Option<&proto::ServerHeaderConfig>) -> Option<ServerHeaderPolicy> {
+fn server_header_policy(
+    value: Option<&proto::ServerHeaderConfig>,
+) -> Option<ServerHeaderPolicy> {
     match value {
-        Some(config) if config.mode == "custom" => Some(ServerHeaderPolicy::Custom(config.value.clone())),
-        Some(config) if config.mode == "hidden" => Some(ServerHeaderPolicy::Hidden),
+        Some(config) if config.mode == "custom" => {
+            Some(ServerHeaderPolicy::Custom(config.value.clone()))
+        },
+        Some(config) if config.mode == "hidden" => {
+            Some(ServerHeaderPolicy::Hidden)
+        },
         _ => None,
     }
 }
@@ -2067,7 +2076,10 @@ impl RuleCache {
         let mut global_fail_open = None;
         let mut global_cache = None;
         let mut origin_verify_cert = None;
-        let mut server_header = config.server_header.as_ref().and_then(|v| server_header_policy(Some(v)));
+        let mut server_header = config
+            .server_header
+            .as_ref()
+            .and_then(|value| server_header_policy(Some(value)));
         let mut log_settings = None;
         // The tunnel policy rides in every bundle exactly like the failover
         // registry, but it used to be merged only by `update_from_bundle`.

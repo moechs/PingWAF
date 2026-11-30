@@ -14,12 +14,12 @@ use pingwaf_proto::control_plane::{
     AiBotPolicy, AiCrawlConfig, BasicAuthConfig, BasicAuthCredential,
     BotProtectionConfig, CacheRule, CacheTypeCategory, CacheTypePolicy,
     ChallengeConfig, CustomErrorPage, FailoverMode, GeoConfig,
-    GlobalCacheSettings, HealthCheckConfig, IpAccessRule, LogSettings, ServerHeaderConfig,
+    GlobalCacheSettings, HealthCheckConfig, IpAccessRule, LogSettings,
     OidcAccessRule, OidcConfig, OidcHeaderClaim, PathException, PathMatchType,
     RateLimitRule, ResponseReplaceConfig, ResponseReplaceRule,
     RewriteOperation, RewriteRule, RouteConfig, RuleBundle, RuleOverride, Site,
-    SiteCacheSettings, SiteConfig, SitePolicy, SslConfig, UpstreamConfig,
-    UpstreamPeer, WafConfig, WafRule,
+    ServerHeaderConfig, SiteCacheSettings, SiteConfig, SitePolicy, SslConfig,
+    UpstreamConfig, UpstreamPeer, WafConfig, WafRule,
 };
 use prost::Message;
 use prost_types::Timestamp;
@@ -1851,7 +1851,10 @@ pub async fn build_rule_bundle(
     let server_header = crate::api::server_header_settings::load(db)
         .await
         .ok()
-        .map(|setting| ServerHeaderConfig { mode: setting.mode, value: setting.value });
+        .map(|setting| ServerHeaderConfig {
+            mode: setting.mode,
+            value: setting.value,
+        });
     let log_settings =
         crate::api::log_retention::load(db)
             .await
@@ -2173,7 +2176,13 @@ pub async fn build_site_config(
                 sites: Vec::new(),
                 updated_at: to_timestamp(Utc.timestamp_opt(0, 0).unwrap()),
                 config_hash: String::new(),
-                server_header: crate::api::server_header_settings::load(db).await.ok().map(|v| ServerHeaderConfig { mode: v.mode, value: v.value }),
+                server_header: crate::api::server_header_settings::load(db)
+                    .await
+                    .ok()
+                    .map(|value| ServerHeaderConfig {
+                        mode: value.mode,
+                        value: value.value,
+                    }),
             };
             config.config_hash = fingerprint(&config);
             return Ok(config);
@@ -2236,7 +2245,13 @@ pub async fn build_site_config(
         sites,
         updated_at: to_timestamp(updated_at),
         config_hash: String::new(),
-        server_header: crate::api::server_header_settings::load(db).await.ok().map(|v| ServerHeaderConfig { mode: v.mode, value: v.value }),
+        server_header: crate::api::server_header_settings::load(db)
+            .await
+            .ok()
+            .map(|value| ServerHeaderConfig {
+                mode: value.mode,
+                value: value.value,
+            }),
     };
     config.config_hash = fingerprint(&config);
     Ok(config)
