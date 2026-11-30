@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.11] — 2026-12-01
+
 ### Fixed
 
 - **`http.cookie` in a rule expression now sees every `Cookie` field.** HTTP
