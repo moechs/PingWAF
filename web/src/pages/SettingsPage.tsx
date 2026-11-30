@@ -2253,17 +2253,20 @@ function ServerHeaderCard({ canWrite }: { canWrite: boolean }) {
   const settings = useQuery({ queryKey: settingsKeys.serverHeader(), queryFn: () => settingsApi.getServerHeader() })
   const [mode, setMode] = useState<'default' | 'custom' | 'hidden'>('default')
   const [value, setValue] = useState('')
+  const [dirty, setDirty] = useState(false)
   const [loaded, setLoaded] = useState<typeof settings.data | null>(null)
+  useRegisterUnsaved(dirty)
   if (settings.data && settings.data !== loaded) {
     setLoaded(settings.data)
     setMode(settings.data.mode)
     setValue(settings.data.value)
+    setDirty(false)
   }
   const save = useMutation({
     mutationFn: () => settingsApi.saveServerHeader({ mode, value }),
     onSuccess: (row) => {
       queryClient.setQueryData(settingsKeys.serverHeader(), row)
-      setLoaded(row); setMode(row.mode); setValue(row.value)
+      setLoaded(row); setMode(row.mode); setValue(row.value); setDirty(false)
       toast.success(t('pages.settings.serverHeaderSaved'))
     },
     onError: (error) => toast.error(errorMessage(error)),
@@ -2280,14 +2283,14 @@ function ServerHeaderCard({ canWrite }: { canWrite: boolean }) {
           <>
             <div className="grid gap-3 sm:grid-cols-3">
               {([['default', t('pages.settings.serverHeaderDefault')], ['custom', t('pages.settings.serverHeaderCustom')], ['hidden', t('pages.settings.serverHeaderHidden')]] as const).map(([option, label]) => (
-                <button key={option} type="button" disabled={!canWrite || save.isPending} onClick={() => setMode(option)} className={cn('rounded-lg border px-3 py-3 text-sm text-left transition-colors', mode === option ? 'border-brand bg-brand-soft text-fg-brand-strong' : 'border-line text-fg-subtle hover:border-fill')}>
+                <button key={option} type="button" disabled={!canWrite || save.isPending} onClick={() => { setMode(option); setDirty(true) }} className={cn('rounded-lg border px-3 py-3 text-sm text-left transition-colors', mode === option ? 'border-brand bg-brand-soft text-fg-brand-strong' : 'border-line text-fg-subtle hover:border-fill')}>
                   <span className="font-medium">{label}</span>
                 </button>
               ))}
             </div>
-            {mode === 'custom' && <Input label={t('pages.settings.serverHeaderValue')} value={value} disabled={!canWrite || save.isPending} maxLength={256} onChange={(e) => setValue(e.target.value)} hint={t('pages.settings.serverHeaderValueHint')} />}
+            {mode === 'custom' && <Input label={t('pages.settings.serverHeaderValue')} value={value} disabled={!canWrite || save.isPending} maxLength={256} onChange={(e) => { setValue(e.target.value); setDirty(true) }} hint={t('pages.settings.serverHeaderValueHint')} />}
             <p className="text-xs leading-relaxed text-fg-subtle">{t('pages.settings.serverHeaderScopeHint')}</p>
-            <div className="flex justify-end"><Button onClick={() => save.mutate()} disabled={!canWrite || save.isPending || (mode === 'custom' && !value.trim())} loading={save.isPending}>{t('common.save')}</Button></div>
+            <div className="flex justify-end"><Button onClick={() => save.mutate()} disabled={!canWrite || save.isPending || !dirty || (mode === 'custom' && !value.trim())} loading={save.isPending}>{t('common.save')}</Button></div>
           </>
         )}
       </CardBody>
