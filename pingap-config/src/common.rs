@@ -1436,7 +1436,9 @@ impl ServerConf {
                 }) =>
             {
                 return Err(Error::Invalid {
-                    message: "server_header contains an invalid HTTP header value".to_string(),
+                    message:
+                        "server_header contains an invalid HTTP header value"
+                            .to_string(),
                 });
             },
             _ => {},
@@ -2351,7 +2353,8 @@ impl PingapConfig {
 #[cfg(test)]
 mod tests {
     use super::{
-        BasicConf, LocationConf, PluginCategory, ServerConf, UpstreamConf,
+        BasicConf, LocationConf, PluginCategory, ServerConf, ServerHeader,
+        UpstreamConf,
     };
     use super::{CATEGORY_BASIC, CATEGORY_UPSTREAM, convert_pingap_config};
     use super::{
@@ -2365,6 +2368,29 @@ mod tests {
     use serde::{Deserialize, Serialize};
     use std::str::FromStr;
     use std::time::Duration;
+
+    #[test]
+    fn server_header_accepts_a_value_and_false_only() {
+        let mut conf = ServerConf {
+            addr: "127.0.0.1:8080".to_string(),
+            ..Default::default()
+        };
+        // Unset keeps the default identity stamp.
+        assert!(conf.validate().is_ok());
+        // A plain value is accepted.
+        conf.server_header = Some(ServerHeader::Value("edge-1".to_string()));
+        assert!(conf.validate().is_ok());
+        // `false` hides the header; `true` is meaningless and rejected.
+        conf.server_header = Some(ServerHeader::Disabled(false));
+        assert!(conf.validate().is_ok());
+        conf.server_header = Some(ServerHeader::Disabled(true));
+        assert!(conf.validate().is_err());
+        // Control characters would be a response-splitting vector.
+        for bad in ["a\r\nb", "a\0b", "a\u{7f}b"] {
+            conf.server_header = Some(ServerHeader::Value(bad.to_string()));
+            assert!(conf.validate().is_err(), "must reject {bad:?}");
+        }
+    }
 
     #[test]
     fn test_plugin_step() {

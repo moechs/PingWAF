@@ -17,9 +17,9 @@ use pingwaf_proto::control_plane::{
     GlobalCacheSettings, HealthCheckConfig, IpAccessRule, LogSettings,
     OidcAccessRule, OidcConfig, OidcHeaderClaim, PathException, PathMatchType,
     RateLimitRule, ResponseReplaceConfig, ResponseReplaceRule,
-    RewriteOperation, RewriteRule, RouteConfig, RuleBundle, RuleOverride, Site,
-    ServerHeaderConfig, SiteCacheSettings, SiteConfig, SitePolicy, SslConfig,
-    UpstreamConfig, UpstreamPeer, WafConfig, WafRule,
+    RewriteOperation, RewriteRule, RouteConfig, RuleBundle, RuleOverride,
+    ServerHeaderConfig, Site, SiteCacheSettings, SiteConfig, SitePolicy,
+    SslConfig, UpstreamConfig, UpstreamPeer, WafConfig, WafRule,
 };
 use prost::Message;
 use prost_types::Timestamp;

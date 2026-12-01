@@ -1748,9 +1748,7 @@ fn convert_cached_rules(
         Some(ServerHeaderPolicy::Custom(value)) => {
             Some(ServerHeader::Value(value.clone()))
         },
-        Some(ServerHeaderPolicy::Hidden) => {
-            Some(ServerHeader::Disabled(false))
-        },
+        Some(ServerHeaderPolicy::Hidden) => Some(ServerHeader::Disabled(false)),
         None => None,
     };
     let mut servers: HashMap<String, PingapServerConf> = HashMap::new();
@@ -4759,6 +4757,50 @@ mod tests {
             respect_origin_headers: true,
             stale_while_revalidate_seconds: 0,
             enabled,
+        }
+    }
+
+    /// The global Server header policy reaches both generated listeners, and
+    /// the three modes map onto the config's tri-state.
+    #[test]
+    fn server_header_policy_reaches_both_listeners() {
+        let build = |policy: Option<ServerHeaderPolicy>| {
+            let mut site = site_rules("site1", "a.example.com");
+            let mut default_pool = pool("pool1", vec![peer("10.0.0.1:8080")]);
+            default_pool.is_default = true;
+            site.upstreams = vec![default_pool];
+            let mut cached = one_site_cache(site);
+            cached.server_header = policy;
+            cached_rules_to_pingap_config(&cached, Path::new("/tmp/cache"))
+                .expect("config should build")
+        };
+
+        let config =
+            build(Some(ServerHeaderPolicy::Custom("edge-1".to_string())));
+        for name in ["pingwaf", "pingwaf_tls"] {
+            let server = config.servers.get(name).expect("listener");
+            assert_eq!(
+                Some(ServerHeader::Value("edge-1".to_string())),
+                server.server_header,
+                "listener {name}"
+            );
+        }
+
+        let config = build(Some(ServerHeaderPolicy::Hidden));
+        for name in ["pingwaf", "pingwaf_tls"] {
+            let server = config.servers.get(name).expect("listener");
+            assert_eq!(
+                Some(ServerHeader::Disabled(false)),
+                server.server_header,
+                "listener {name}"
+            );
+        }
+
+        // Unset keeps the historical `server: pingwaf` stamp.
+        let config = build(None);
+        for name in ["pingwaf", "pingwaf_tls"] {
+            let server = config.servers.get(name).expect("listener");
+            assert_eq!(None, server.server_header, "listener {name}");
         }
     }
 

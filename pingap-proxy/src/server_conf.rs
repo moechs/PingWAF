@@ -351,9 +351,11 @@ pub fn parse_from_conf(conf: PingapConfig) -> Vec<ServerConf> {
             tls_min_version: item.tls_min_version.clone(),
             tls_max_version: item.tls_max_version.clone(),
             addr: item.addr,
-            server_header: item.server_header.as_ref().map(|setting| match setting {
-                ServerHeader::Value(value) => Some(value.clone()),
-                ServerHeader::Disabled(_) => None,
+            server_header: item.server_header.as_ref().map(|setting| {
+                match setting {
+                    ServerHeader::Value(value) => Some(value.clone()),
+                    ServerHeader::Disabled(_) => None,
+                }
             }),
             access_log: item.access_log,
             locations: item.locations.unwrap_or_default(),

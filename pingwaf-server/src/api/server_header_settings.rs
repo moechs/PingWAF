@@ -10,7 +10,6 @@ use axum::Router;
 use chrono::Utc;
 use sea_orm::{ActiveModelTrait, EntityTrait, Set};
 use serde::{Deserialize, Serialize};
-use std::str::FromStr;
 
 use crate::api::error::ApiError;
 use crate::api::state::AppState;
@@ -30,7 +29,10 @@ pub struct ServerHeaderSetting {
 
 impl Default for ServerHeaderSetting {
     fn default() -> Self {
-        Self { mode: "default".to_string(), value: String::new() }
+        Self {
+            mode: "default".to_string(),
+            value: String::new(),
+        }
     }
 }
 
@@ -89,10 +91,8 @@ async fn update(
 
     let row = load_row(&state.db).await?;
     let mut active: instance_setting::ActiveModel = row.into();
-    active.value = Set(
-        serde_json::to_string(&setting)
-            .map_err(|error| ApiError::Internal(error.to_string()))?,
-    );
+    active.value = Set(serde_json::to_string(&setting)
+        .map_err(|error| ApiError::Internal(error.to_string()))?);
     active.updated_at = Set(Utc::now());
     active.update(&state.db).await?;
 
@@ -118,10 +118,8 @@ async fn load_row(
     use sea_orm::sea_query::OnConflict;
     let insert = instance_setting::ActiveModel {
         key: Set(SETTINGS_KEY.to_string()),
-        value: Set(
-            serde_json::to_string(&ServerHeaderSetting::default())
-                .map_err(|error| ApiError::Internal(error.to_string()))?,
-        ),
+        value: Set(serde_json::to_string(&ServerHeaderSetting::default())
+            .map_err(|error| ApiError::Internal(error.to_string()))?),
         updated_at: Set(Utc::now()),
     };
     let conflict = OnConflict::column(instance_setting::Column::Key)
