@@ -12042,6 +12042,90 @@ inspect_body = true"###,
         }
     }
 
+    #[tokio::test]
+    async fn rate_limit_named_ip_group_exception_skips_counting() {
+        let mut rule = rate_rule(
+            "rl-ip-group-exception",
+            vec![proto::RateLimitCharacteristics::RateLimitCharIp],
+            "",
+            1,
+            proto::WafAction::Block,
+            60,
+        );
+        rule.exception_expression =
+            r#"ip.src in ip.src.group("trusted_networks")"#.to_string();
+        rule.ip_groups.push(proto::RateLimitIpGroup {
+            group_key: "trusted_networks".to_string(),
+            ip_ranges: vec!["203.0.113.0/24".to_string()],
+        });
+        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
+        let plugin = WafPlugin::new(
+            &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
+        )
+        .unwrap();
+
+        // Members of the exception group never consume the rule's counter.
+        for _ in 0..3 {
+            assert_eq!(
+                RequestPluginResult::Continue,
+                run_rate_request(&plugin, "203.0.113.9", "/", None).await
+            );
+        }
+
+        // A non-member is still subject to the rate limit.
+        assert_eq!(
+            RequestPluginResult::Continue,
+            run_rate_request(&plugin, "198.51.100.7", "/", None).await
+        );
+        let RequestPluginResult::Respond(response) =
+            run_rate_request(&plugin, "198.51.100.7", "/", None).await
+        else {
+            panic!("non-member should be rate limited");
+        };
+        assert_eq!(http::StatusCode::TOO_MANY_REQUESTS, response.status);
+    }
+
+    #[tokio::test]
+    async fn rate_limit_not_in_named_ip_group_supports_ipv6() {
+        let mut rule = rate_rule(
+            "rl-ip-group-not-in-v6",
+            vec![proto::RateLimitCharacteristics::RateLimitCharIp],
+            r#"ip.src not in ip.src.group("blocked_ipv6")"#,
+            1,
+            proto::WafAction::Block,
+            60,
+        );
+        rule.ip_groups.push(proto::RateLimitIpGroup {
+            group_key: "blocked_ipv6".to_string(),
+            ip_ranges: vec!["2001:db8::/32".to_string()],
+        });
+        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
+        let plugin = WafPlugin::new(
+            &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
+        )
+        .unwrap();
+
+        // IPv6 addresses inside the group are excluded by "not in".
+        for _ in 0..3 {
+            assert_eq!(
+                RequestPluginResult::Continue,
+                run_rate_request(&plugin, "2001:db8::1", "/", None).await
+            );
+        }
+
+        // An IPv6 address outside the group is counted and rate limited.
+        assert_eq!(
+            RequestPluginResult::Continue,
+            run_rate_request(&plugin, "2001:4860:4860::8888", "/", None).await
+        );
+        let RequestPluginResult::Respond(response) =
+            run_rate_request(&plugin, "2001:4860:4860::8888", "/", None).await
+        else {
+            panic!("IPv6 non-member should be rate limited");
+        };
+        assert_eq!(http::StatusCode::TOO_MANY_REQUESTS, response.status);
+    }
+
     /// A block action answers the third request over the threshold with 429
     /// while other IPs keep their own counters.
     #[tokio::test]
