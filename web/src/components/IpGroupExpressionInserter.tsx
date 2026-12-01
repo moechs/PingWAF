@@ -1,0 +1,99 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { ipGroupsApi } from '@/api/ipGroups'
+import type { IpGroupResponse } from '@/api/types'
+import { Button } from '@/components/ui/Button'
+import { Select } from '@/components/ui/Select'
+
+interface IpGroupExpressionInserterProps {
+  siteId: string
+  value: string
+  onChange: (expression: string) => void
+  targets: { key: string; label: string }[]
+}
+
+export function IpGroupExpressionInserter({
+  siteId,
+  value,
+  onChange,
+  targets,
+}: IpGroupExpressionInserterProps) {
+  const { t } = useTranslation()
+  const [selectedKey, setSelectedKey] = useState('')
+
+  // Only enabled global groups and enabled groups explicitly linked to this site.
+  const groupsQuery = useQuery({
+    queryKey: ['sites', siteId, 'expression-ip-groups'],
+    queryFn: async () => {
+      const page = await ipGroupsApi.list({ enabled: true, page_size: 200 })
+      const groups = page.items.filter((group) => group.enabled)
+      const siteGroups = groups.filter((group) => !group.is_global)
+      const linked = await Promise.all(
+        siteGroups.map(async (group) => ({
+          id: group.id,
+          sites: await ipGroupsApi.listSites(group.id),
+        })),
+      )
+      const applicableIds = new Set(
+        linked
+          .filter(({ sites }) => sites.some((site) => site.id === siteId))
+          .map(({ id }) => id),
+      )
+      return groups.filter((group) => group.is_global || applicableIds.has(group.id))
+    },
+    enabled: Boolean(siteId),
+  })
+
+  const groups: IpGroupResponse[] = groupsQuery.data ?? []
+  const insert = () => {
+    const group = groups.find((item) => item.group_key === selectedKey)
+    if (!group) return
+    const expression = `ip.src in ip.src.group("${group.group_key}")`
+    const existing = value.trim()
+    onChange(existing ? `(${existing}) and ${expression}` : expression)
+  }
+
+  return (
+    <div className="rounded-lg border border-line bg-recessed/40 p-3">
+      <p className="mb-2 text-xs font-medium text-fg-strong">
+        {t('pages.rateLimiting.namedIpGroups')}
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Select
+            value={selectedKey}
+            onChange={(event) => setSelectedKey(event.target.value)}
+            options={[
+              { value: '', label: t('pages.rateLimiting.selectIpGroup') },
+              ...groups.map((group) => ({
+                value: group.group_key,
+                label: `${group.name} · ${group.is_global ? t('pages.ipGroups.scopeGlobal') : t('pages.ipGroups.scopeSite')}`,
+              })),
+            ]}
+            disabled={groupsQuery.isPending || groups.length === 0}
+            aria-label={t('pages.rateLimiting.namedIpGroups')}
+          />
+        </div>
+        {targets.map((target) => (
+          <Button
+            key={target.key}
+            size="sm"
+            variant="secondary"
+            disabled={!selectedKey}
+            onClick={insert}
+          >
+            {target.label}
+          </Button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-fg-subtle">
+        {groupsQuery.isError
+          ? t('pages.rateLimiting.ipGroupsLoadFailed')
+          : groups.length === 0 && !groupsQuery.isPending
+            ? t('pages.rateLimiting.noApplicableIpGroups')
+            : t('pages.rateLimiting.ipGroupsHint')}
+      </p>
+    </div>
+  )
+}
