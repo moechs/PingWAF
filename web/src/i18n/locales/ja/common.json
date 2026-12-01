@@ -805,7 +805,14 @@
       "unitHour": "時間",
       "exceptionExpression": "除外式",
       "exceptionExpressionHint": "任意 — 一致するリクエストはこのルールでカウント・制限されません。上の式は包含フィルターのままです。",
-      "exceptionShort": "除外:"
+      "exceptionShort": "除外:",
+      "namedIpGroups": "名前付き IP グループ",
+      "selectIpGroup": "有効な IP グループを選択",
+      "insertInclusion": "フィルターに挿入",
+      "insertException": "例外に挿入",
+      "ipGroupsHint": "再利用可能な IP グループ参照を式に挿入します。挿入後に式を編集できます。",
+      "noApplicableIpGroups": "グローバルまたはこのサイトに割り当てられた有効な IP グループはありません。",
+      "ipGroupsLoadFailed": "このサイトの IP グループを読み込めませんでした。"
     },
     "bot": {
       "title": "Bot 防御",
