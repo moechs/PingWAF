@@ -3188,6 +3188,7 @@ mod tests {
         let group = ip_groups::Model {
             id: group_id,
             name: "internal".into(),
+            group_key: "internal-test".into(),
             description: None,
             ip_ranges: vec!["10.0.0.0/8".into(), "192.168.0.0/16".into()],
             action: "allow".into(),
@@ -3285,6 +3286,7 @@ mod tests {
         ip_groups::Model {
             id,
             name: "group".into(),
+            group_key: "group-test".into(),
             description: None,
             ip_ranges: ranges.iter().map(|r| r.to_string()).collect(),
             action: "allow".into(),
