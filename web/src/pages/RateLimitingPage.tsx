@@ -11,6 +11,7 @@ import {
   Lightning,
 } from '@phosphor-icons/react'
 import { PageHeader } from '@/components/PageHeader'
+import { IpGroupExpressionInserter } from '@/components/IpGroupExpressionInserter'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -26,7 +27,6 @@ import { PillMultiSelect } from '@/components/ui/MultiSelect'
 import { useToast } from '@/components/ui/Toast'
 import { ErrorState } from '@/components/ErrorState'
 import { rateLimitApi, rateLimitKeys } from '@/api/rateLimiting'
-import { ipGroupsApi } from '@/api/ipGroups'
 import { formatPeriodSeconds } from '@/lib/rateLimitPeriod'
 import {
   parseResponseStatusCodes,
@@ -43,7 +43,6 @@ import {
   type CreateRateLimitRequest,
   type RateLimitCountingMode,
   type RateLimitRule,
-  type IpGroupResponse,
 } from '@/api/types'
 
 const ACTION_TONE: Record<string, 'danger' | 'warning' | 'info' | 'success' | 'neutral'> = {
@@ -125,7 +124,6 @@ export function RateLimitingPage() {
   const [charDraft, setCharDraft] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<RateLimitRule | null>(null)
-  const [selectedIpGroupKey, setSelectedIpGroupKey] = useState('')
 
   const rulesQuery = useQuery({
     queryKey: rateLimitKeys.list(siteId),
@@ -141,45 +139,6 @@ export function RateLimitingPage() {
     [rulesQuery.data],
   )
 
-  // Only offer enabled groups that are global or explicitly linked to this site.
-  const ipGroupsQuery = useQuery({
-    queryKey: ['sites', siteId, 'rate-limit-ip-groups'],
-    queryFn: async () => {
-      const page = await ipGroupsApi.list({ enabled: true, page_size: 200 })
-      const groups = page.items.filter((group) => group.enabled)
-      const siteGroups = groups.filter((group) => !group.is_global)
-      const linked = await Promise.all(
-        siteGroups.map(async (group) => ({
-          id: group.id,
-          sites: await ipGroupsApi.listSites(group.id),
-        })),
-      )
-      const applicableIds = new Set(
-        linked
-          .filter(({ sites }) => sites.some((site) => site.id === siteId))
-          .map(({ id }) => id),
-      )
-      return groups.filter((group) => group.is_global || applicableIds.has(group.id))
-    },
-    enabled: Boolean(siteId),
-  })
-
-  const availableIpGroups: IpGroupResponse[] = ipGroupsQuery.data ?? []
-
-  const insertIpGroupExpression = (target: 'expression' | 'exception_expression') => {
-    const group = availableIpGroups.find((item) => item.group_key === selectedIpGroupKey)
-    if (!group) return
-    const groupExpression = `ip.src in ip.src.group("${group.group_key}")`
-    setForm((current) => {
-      const existing = current[target].trim()
-      return {
-        ...current,
-        [target]: existing
-          ? `(${existing}) and ${groupExpression}`
-          : groupExpression,
-      }
-    })
-  }
 
   // Deep link from the log console: /sites/:siteId/security/rate-limiting?rule=<id>
   // opens that rule's dialog once the list has loaded; the param is stripped
@@ -211,7 +170,6 @@ export function RateLimitingPage() {
     if (dialogOpen) {
       setError(null)
       setCharDraft('')
-      setSelectedIpGroupKey('')
       setForm(editing ? formFromRule(editing) : emptyForm())
     }
   }
@@ -256,7 +214,6 @@ export function RateLimitingPage() {
     setEditing(null)
     setForm(emptyForm())
     setCharDraft('')
-    setSelectedIpGroupKey('')
     setError(null)
     if (searchParams.has('rule')) {
       const next = new URLSearchParams(searchParams)
@@ -643,51 +600,23 @@ export function RateLimitingPage() {
             }
           />
 
-          <div className="rounded-lg border border-line bg-recessed/40 p-3">
-            <p className="mb-2 text-xs font-medium text-fg-strong">
-              {t('pages.rateLimiting.namedIpGroups')}
-            </p>
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-0 flex-1">
-                <Select
-                  value={selectedIpGroupKey}
-                  onChange={(e) => setSelectedIpGroupKey(e.target.value)}
-                  options={[
-                    { value: '', label: t('pages.rateLimiting.selectIpGroup') },
-                    ...availableIpGroups.map((group) => ({
-                      value: group.group_key,
-                      label: `${group.name} · ${group.is_global ? t('pages.ipGroups.scopeGlobal') : t('pages.ipGroups.scopeSite')}`,
-                    })),
-                  ]}
-                  disabled={ipGroupsQuery.isPending || availableIpGroups.length === 0}
-                  aria-label={t('pages.rateLimiting.namedIpGroups')}
-                />
-              </div>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!selectedIpGroupKey}
-                onClick={() => insertIpGroupExpression('expression')}
-              >
-                {t('pages.rateLimiting.insertInclusion')}
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!selectedIpGroupKey}
-                onClick={() => insertIpGroupExpression('exception_expression')}
-              >
-                {t('pages.rateLimiting.insertException')}
-              </Button>
-            </div>
-            <p className="mt-2 text-xs text-fg-subtle">
-              {ipGroupsQuery.isError
-                ? t('pages.rateLimiting.ipGroupsLoadFailed')
-                : availableIpGroups.length === 0 && !ipGroupsQuery.isPending
-                  ? t('pages.rateLimiting.noApplicableIpGroups')
-                  : t('pages.rateLimiting.ipGroupsHint')}
-            </p>
-          </div>
+          <IpGroupExpressionInserter
+            siteId={siteId}
+            targets={[
+              {
+                key: 'inclusion',
+                label: t('pages.rateLimiting.insertInclusion'),
+                value: form.expression,
+                onChange: (expression) => setForm((current) => ({ ...current, expression })),
+              },
+              {
+                key: 'exception',
+                label: t('pages.rateLimiting.insertException'),
+                value: form.exception_expression,
+                onChange: (exception_expression) => setForm((current) => ({ ...current, exception_expression })),
+              },
+            ]}
+          />
 
           <PillMultiSelect
             label={t('pages.rateLimiting.characteristics')}
