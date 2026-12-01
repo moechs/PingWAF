@@ -74,6 +74,27 @@ fn create_private_dir(dir: &Path) -> std::io::Result<()> {
 // Serializable cache types (local mirrors of proto types)
 // ─────────────────────────────────────────────────────────────
 
+/// Deployment-wide response Server header policy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ServerHeaderPolicy {
+    Custom(String),
+    Hidden,
+}
+
+fn server_header_policy(
+    value: Option<&proto::ServerHeaderConfig>,
+) -> Option<ServerHeaderPolicy> {
+    match value {
+        Some(config) if config.mode == "custom" => {
+            Some(ServerHeaderPolicy::Custom(config.value.clone()))
+        },
+        Some(config) if config.mode == "hidden" => {
+            Some(ServerHeaderPolicy::Hidden)
+        },
+        _ => None,
+    }
+}
+
 /// Top-level cached state that is swapped atomically.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CachedRules {
@@ -118,6 +139,9 @@ pub struct CachedRules {
     /// rather than switching every HTTPS origin to strict validation.
     #[serde(default)]
     pub origin_verify_cert: Option<bool>,
+    /// Deployment-wide response Server header policy; None writes pingwaf.
+    #[serde(default)]
+    pub server_header: Option<ServerHeaderPolicy>,
     /// Deployment-wide static-asset access-log filtering; `None` when the
     /// server never sent it (old control plane) — nothing is then skipped.
     #[serde(default)]
@@ -157,6 +181,7 @@ impl Default for CachedRules {
             global_fail_open: None,
             global_cache: None,
             origin_verify_cert: None,
+            server_header: None,
             tunnels: Arc::new(Vec::new()),
             tunnel_settings: None,
             log_settings: None,
@@ -1896,6 +1921,7 @@ impl RuleCache {
             .global_cache
             .as_ref()
             .map(|gc| Arc::new(Self::convert_global_cache(gc)));
+        let server_header = server_header_policy(bundle.server_header.as_ref());
 
         // Swap in updated rules
         self.inner.rcu(|current| {
@@ -1950,6 +1976,8 @@ impl RuleCache {
             if let Some(origin_verify_cert) = bundle.origin_verify_cert {
                 updated.origin_verify_cert = Some(origin_verify_cert);
             }
+            // New control planes send an explicit mode, including default.
+            updated.server_header = server_header.clone();
             // Log settings are sticky: a bundle without `log_settings` (an
             // old control plane, or a server that failed to read its
             // retention row) keeps the last known value instead of clearing
@@ -2049,6 +2077,10 @@ impl RuleCache {
         let mut global_fail_open = None;
         let mut global_cache = None;
         let mut origin_verify_cert = None;
+        let mut server_header = config
+            .server_header
+            .as_ref()
+            .and_then(|value| server_header_policy(Some(value)));
         let mut log_settings = None;
         // The tunnel policy rides in every bundle exactly like the failover
         // registry, but it used to be merged only by `update_from_bundle`.
@@ -2077,6 +2109,9 @@ impl RuleCache {
                     .as_ref()
                     .map(|gc| Arc::new(Self::convert_global_cache(gc)));
                 origin_verify_cert = bundle.origin_verify_cert;
+                if config.server_header.is_none() {
+                    server_header = server_header_policy(bundle.server_header.as_ref());
+                }
                 log_settings = bundle
                     .log_settings
                     .as_ref()
@@ -2150,6 +2185,9 @@ impl RuleCache {
             }
             if let Some(cache) = &global_cache {
                 updated.global_cache = Some(Arc::clone(cache));
+            }
+            if config.server_header.is_some() || !config.sites.is_empty() {
+                updated.server_header = server_header.clone();
             }
             if let Some(verify_cert) = origin_verify_cert {
                 updated.origin_verify_cert = Some(verify_cert);

@@ -41,7 +41,7 @@ use crate::upstreams::{new_upstream_provider, try_init_upstreams};
 use pingap_acme::new_lets_encrypt_service;
 use pingap_config::{
     BasicConf, CertificateConf, LocationConf, PingapConfig, PingapTomlConfig,
-    PluginConf, ServerConf as PingapServerConf, UpstreamConf,
+    PluginConf, ServerConf as PingapServerConf, ServerHeader, UpstreamConf,
     normalize_dns_provider,
 };
 use pingap_core::BackgroundTaskService;
@@ -54,7 +54,7 @@ use pingora::server::configuration::Opt;
 use pingora::services::background::background_service;
 use pingwaf_agent::cache::{
     CachedRules, CustomErrorPage, HealthCheckConfig, OidcConfig,
-    ResponseReplaceConfig, RuleCache, SslConfig,
+    ResponseReplaceConfig, RuleCache, ServerHeaderPolicy, SslConfig,
 };
 use pingwaf_agent::config::AgentConfig;
 #[cfg(not(feature = "edge"))]
@@ -1744,10 +1744,20 @@ fn convert_cached_rules(
         "PINGWAF_ANALYSIS_HTTPS_ADDR",
         443,
     );
+    let server_header = match &cached.server_header {
+        Some(ServerHeaderPolicy::Custom(value)) => {
+            Some(ServerHeader::Value(value.clone()))
+        },
+        Some(ServerHeaderPolicy::Hidden) => {
+            Some(ServerHeader::Disabled(false))
+        },
+        None => None,
+    };
     let mut servers: HashMap<String, PingapServerConf> = HashMap::new();
     servers.insert(
         "pingwaf".to_string(),
         PingapServerConf {
+            server_header: server_header.clone(),
             ipv6_only: all_addrs_ipv6(&public_http_addr).then_some(false),
             addr: public_http_addr,
             locations: Some(location_names.clone()),
@@ -1758,6 +1768,7 @@ fn convert_cached_rules(
     servers.insert(
         "pingwaf_tls".to_string(),
         PingapServerConf {
+            server_header,
             ipv6_only: all_addrs_ipv6(&public_https_addr).then_some(false),
             addr: public_https_addr,
             locations: Some(location_names),
