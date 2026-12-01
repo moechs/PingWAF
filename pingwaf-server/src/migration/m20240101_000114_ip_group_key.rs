@@ -16,7 +16,11 @@ impl MigrationTrait for Migration {
             .alter_table(
                 Table::alter()
                     .table(IpGroups::Table)
-                    .add_column(ColumnDef::new(IpGroups::GroupKey).string_len(120).null())
+                    .add_column(
+                        ColumnDef::new(IpGroups::GroupKey)
+                            .string_len(120)
+                            .null(),
+                    )
                     .to_owned(),
             )
             .await?;
@@ -26,16 +30,24 @@ impl MigrationTrait for Migration {
         manager
             .get_connection()
             .execute_unprepared(
-                "UPDATE ip_groups \\
-                 SET group_key = \\
-                     COALESCE( \\
-                         NULLIF( \\
-                             trim(both '_' from lower(regexp_replace(btrim(name), '[^a-zA-Z0-9]+', '_', 'g'))), \\
-                             '' \\
-                         ), \\
-                         'ip_group' \\
-                     ) || '-' || substr(replace(id::text, '-', ''), 1, 8) \\
-                 WHERE group_key IS NULL",
+                r#"UPDATE ip_groups
+                   SET group_key =
+                       left(
+                           COALESCE(
+                               NULLIF(
+                                   trim(both '_' from lower(regexp_replace(
+                                       btrim(name),
+                                       '[^a-zA-Z0-9]+',
+                                       '_',
+                                       'g'
+                                   ))),
+                                   ''
+                               ),
+                               'ip_group'
+                           ),
+                           100
+                       ) || '-' || substr(replace(id::text, '-', ''), 1, 8)
+                   WHERE group_key IS NULL"#,
             )
             .await?;
 
@@ -57,9 +69,7 @@ impl MigrationTrait for Migration {
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         manager
             .get_connection()
-            .execute_unprepared(
-                "DROP INDEX IF EXISTS idx_ip_groups_group_key",
-            )
+            .execute_unprepared("DROP INDEX IF EXISTS idx_ip_groups_group_key")
             .await?;
         manager
             .alter_table(
