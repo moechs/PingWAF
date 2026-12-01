@@ -1629,6 +1629,7 @@ purge_ip_list = ["192.168.1.1"]
             downstream_timeout_secs: 60,
             waf_config: None,
             rate_limit_rules: vec![],
+            ip_groups: vec![],
             ip_access_rules: vec![],
             geo_config: None,
             cache_rules,
