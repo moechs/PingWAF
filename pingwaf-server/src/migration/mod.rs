@@ -125,6 +125,7 @@ mod m20240101_000110_certificate_issuer_agent;
 mod m20240101_000111_site_image_optimization;
 mod m20240101_000112_rate_limit_response_counting;
 mod m20240101_000113_rewrite_condition_expr_not_null;
+mod m20240101_000114_ip_group_key;
 
 use sea_orm_migration::prelude::*;
 
@@ -260,6 +261,7 @@ impl MigratorTrait for Migrator {
             Box::new(
                 m20240101_000113_rewrite_condition_expr_not_null::Migration,
             ),
+            Box::new(m20240101_000114_ip_group_key::Migration),
         ]
     }
 }
@@ -271,7 +273,7 @@ mod tests {
     #[test]
     fn migrations_are_ordered_and_unique() {
         let migrations = Migrator::migrations();
-        assert_eq!(migrations.len(), 113);
+        assert_eq!(migrations.len(), 114);
         let names: Vec<String> =
             migrations.iter().map(|m| m.name().to_owned()).collect();
         let mut sorted = names.clone();
