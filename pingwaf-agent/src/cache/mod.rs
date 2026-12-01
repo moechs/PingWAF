@@ -5038,6 +5038,7 @@ mod tests {
                 status: SiteStatus::Active,
                 downstream_timeout_secs: 60,
                 waf_config: None,
+                ip_groups: Vec::new(),
                 rate_limit_rules: Vec::new(),
                 ip_access_rules: Vec::new(),
                 geo_config: None,
