@@ -16,7 +16,7 @@ use pingwaf_proto::control_plane::{
     ChallengeConfig, CustomErrorPage, FailoverMode, GeoConfig,
     GlobalCacheSettings, HealthCheckConfig, IpAccessRule, LogSettings,
     OidcAccessRule, OidcConfig, OidcHeaderClaim, PathException, PathMatchType,
-    RateLimitIpGroup, RateLimitRule, ResponseReplaceConfig, ResponseReplaceRule,
+    IpGroupSnapshot, RateLimitRule, ResponseReplaceConfig, ResponseReplaceRule,
     RewriteOperation, RewriteRule, RouteConfig, RuleBundle, RuleOverride, Site,
     SiteCacheSettings, SiteConfig, SitePolicy, SslConfig, UpstreamConfig,
     UpstreamPeer, WafConfig, WafRule,
@@ -546,7 +546,6 @@ pub fn rule_to_proto(row: &rule::Model) -> WafRule {
 
 fn rate_limit_to_proto(
     row: &rate_limit_rules::Model,
-    ip_groups: &[ip_groups::Model],
 ) -> RateLimitRule {
     let counting_mode = match row.counting_mode.as_str() {
         "request" => 0,
@@ -582,13 +581,6 @@ fn rate_limit_to_proto(
         counting_mode,
         response_status_codes,
         response_enabled: row.enabled && valid_response_rule,
-        ip_groups: ip_groups
-            .iter()
-            .map(|group| RateLimitIpGroup {
-                group_key: group.group_key.clone(),
-                ip_ranges: group.ip_ranges.clone(),
-            })
-            .collect(),
         id: row.id.to_string(),
         name: row.name.clone(),
         expression: row.expression.clone(),
@@ -1918,7 +1910,14 @@ pub async fn build_rule_bundle(
         )),
         rate_limit_rules: rate_limits
             .iter()
-            .map(|row| rate_limit_to_proto(row, &ip_groups))
+            .map(rate_limit_to_proto)
+            .collect(),
+        ip_groups: ip_groups
+            .iter()
+            .map(|group| IpGroupSnapshot {
+                group_key: group.group_key.clone(),
+                ip_ranges: group.ip_ranges.clone(),
+            })
             .collect(),
         ip_access_rules: ip_rules
             .iter()
@@ -3617,7 +3616,7 @@ mod response_rate_proto_tests {
     #[test]
     fn response_rule_is_disabled_for_legacy_agents() {
         let row = fixture();
-        let rule = rate_limit_to_proto(&row, &[]);
+        let rule = rate_limit_to_proto(&row);
 
         assert_eq!(rule.counting_mode, 1);
         assert!(!rule.enabled);
