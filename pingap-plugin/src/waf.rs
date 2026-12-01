@@ -7132,9 +7132,9 @@ ml_threshold = 0.75
         let query =
             r#"tpl=${"freemarker.template.utility.Execute"?new()("id")}"#;
         let plain =
-            build_site_engine(&cache_waf_config(false, Vec::new(), Vec::new()));
+            build_site_engine(&cache_waf_config(false, Vec::new(), Vec::new()), &HashMap::new());
         let advanced =
-            build_site_engine(&cache_waf_config(true, Vec::new(), Vec::new()));
+            build_site_engine(&cache_waf_config(true, Vec::new(), Vec::new()), &HashMap::new());
         assert_ne!(
             plain.inspect(&probe(query)).action,
             WafAction::Block,
@@ -7159,7 +7159,7 @@ ml_threshold = 0.75
         let mut cfg = cache_waf_config(false, Vec::new(), Vec::new());
         cfg.monitor_managed_rules =
             vec!["PINGWAF-1010".into(), "not-a-rule".into()];
-        let downgraded = build_site_engine(&cfg);
+        let downgraded = build_site_engine(&cfg, &HashMap::new());
         let v = downgraded.inspect(&r);
         assert_eq!(v.action, WafAction::Monitor, "details: {}", v.details);
         assert!(v.matched_rules.contains(&"PINGWAF-1010".to_string()));
@@ -7402,7 +7402,7 @@ ml_threshold = 0.75
             false,
             vec!["sqli".into()],
             Vec::new(),
-        ));
+        ), &HashMap::new());
         let v = engine.inspect(&probe("id=1' OR 1=1 --"));
         assert_eq!(v.action, WafAction::Monitor, "details: {}", v.details);
     }
@@ -10756,6 +10756,17 @@ inspect_body = true"###,
         Arc<PingWafAgent>,
         tempfile::TempDir,
     ) {
+        install_rate_agent_with_groups(rules, Vec::new()).await
+    }
+
+    async fn install_rate_agent_with_groups(
+        rules: Vec<proto::RateLimitRule>,
+        ip_groups: Vec<proto::IpGroupSnapshot>,
+    ) -> (
+        tokio::sync::MutexGuard<'static, ()>,
+        Arc<PingWafAgent>,
+        tempfile::TempDir,
+    ) {
         let installed = install_test_agent().await;
         installed
             .1
@@ -10775,6 +10786,7 @@ inspect_body = true"###,
                             ..Default::default()
                         }),
                         rate_limit_rules: rules,
+                        ip_groups,
                         ..Default::default()
                     }),
                     trust_proxy_headers: false,
@@ -11119,7 +11131,7 @@ inspect_body = true"###,
         rule.exception_expression =
             r#"http.request.uri.path eq "/excluded""#.to_string();
 
-        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
+        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
 
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
@@ -11201,7 +11213,7 @@ inspect_body = true"###,
     }
 
     fn response_fingerprint(rule: &CacheRateLimitRule) -> String {
-        CompiledRateRule::build(rule)
+        CompiledRateRule::build(rule, &HashMap::new())
             .unwrap()
             .response_config_fingerprint
             .unwrap()
@@ -11278,7 +11290,7 @@ inspect_body = true"###,
         rule.response_enabled = false;
         rule.response_status_codes.clear();
 
-        let compiled = CompiledRateRule::build(&rule).unwrap();
+        let compiled = CompiledRateRule::build(&rule, &HashMap::new()).unwrap();
 
         assert!(compiled.response_config_fingerprint.is_none());
     }
@@ -11501,7 +11513,6 @@ inspect_body = true"###,
     fn rate_rule_build_filters_unenforceable_rules() {
         let build = |rule: proto::RateLimitRule| {
             CompiledRateRule::build(&CacheRateLimitRule {
-                ip_groups: Vec::new(),
                 response_enabled: false,
                 counting_mode: 0,
                 response_status_codes: Vec::new(),
@@ -12029,10 +12040,10 @@ inspect_body = true"###,
             proto::WafAction::Block,
             60,
         );
-        rule.ip_groups.push(proto::RateLimitIpGroup {
+        let ip_groups = vec![proto::IpGroupSnapshot {
             group_key: "trusted_networks".to_string(),
             ip_ranges: vec!["203.0.113.0/24".to_string()],
-        });
+        }];
         let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
@@ -12071,10 +12082,10 @@ inspect_body = true"###,
         );
         rule.exception_expression =
             r#"ip.src in ip.src.group("trusted_networks")"#.to_string();
-        rule.ip_groups.push(proto::RateLimitIpGroup {
+        let ip_groups = vec![proto::IpGroupSnapshot {
             group_key: "trusted_networks".to_string(),
             ip_ranges: vec!["203.0.113.0/24".to_string()],
-        });
+        }];
         let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
@@ -12112,10 +12123,10 @@ inspect_body = true"###,
             proto::WafAction::Block,
             60,
         );
-        rule.ip_groups.push(proto::RateLimitIpGroup {
+        let ip_groups = vec![proto::IpGroupSnapshot {
             group_key: "blocked_ipv6".to_string(),
             ip_ranges: vec!["2001:db8::/32".to_string()],
-        });
+        }];
         let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
