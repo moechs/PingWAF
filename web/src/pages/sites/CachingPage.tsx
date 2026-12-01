@@ -16,6 +16,7 @@ import {
   Trash,
 } from '@phosphor-icons/react'
 import { PageHeader } from '@/components/PageHeader'
+import { IpGroupExpressionInserter } from '@/components/IpGroupExpressionInserter'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Badge } from '@/components/ui/Badge'
@@ -1808,6 +1809,17 @@ export function CachingPage() {
             placeholder='http.request.uri.path starts_with "/static"'
             hint={t('pages.caching.matchExpressionHint')}
             onChange={(e) => setForm((f) => ({ ...f, match_expression: e.target.value }))}
+          />
+          <IpGroupExpressionInserter
+            siteId={siteId}
+            targets={[
+              {
+                key: 'match',
+                label: t('pages.rateLimiting.insertInclusion'),
+                value: form.match_expression,
+                onChange: (match_expression) => setForm((current) => ({ ...current, match_expression })),
+              },
+            ]}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input
