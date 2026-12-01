@@ -188,6 +188,8 @@ pub enum Value {
     Set(Vec<String>),
     /// Set of CIDRs, produced when an `in {...}` value is bound to an IP field.
     CidrSet(Vec<IpNet>),
+    /// Stable key of a named IP group, resolved against the active config at evaluation time.
+    IpGroup(String),
     /// Compiled regex plus the original pattern (kept for Debug / logging).
     Regex(Box<Regex>, String),
 }
@@ -200,6 +202,7 @@ impl fmt::Debug for Value {
             Value::Bool(b) => write!(f, "Bool({})", b),
             Value::Set(v) => f.debug_tuple("Set").field(v).finish(),
             Value::CidrSet(v) => f.debug_tuple("CidrSet").field(v).finish(),
+            Value::IpGroup(key) => f.debug_tuple("IpGroup").field(key).finish(),
             Value::Regex(_, p) => write!(f, "Regex({:?})", p),
         }
     }
@@ -546,6 +549,32 @@ impl Parser {
     }
 
     fn parse_value(&mut self, kind: &FieldKind, op: Operator) -> Result<Value> {
+        // Named IP groups are only valid as the RHS of an IP-source membership
+        // comparison. Keep the key as an AST value; the evaluator resolves it
+        // against the request's active IP-group configuration.
+        if let Token::Ident(name) = self.peek().clone() {
+            if name.eq_ignore_ascii_case("ip.src.group") {
+                if !matches!(kind, FieldKind::IpSrc)
+                    || !matches!(op, Operator::In | Operator::NotIn)
+                {
+                    bail!("ip.src.group() is only valid with 'ip.src in' or 'ip.src not in'");
+                }
+                self.next();
+                if self.next() != Token::LParen {
+                    bail!("expected '(' after ip.src.group");
+                }
+                let key = match self.next() {
+                    Token::Str(key) if !key.trim().is_empty() => key,
+                    Token::Str(_) => bail!("IP group key must not be empty"),
+                    other => bail!("expected a quoted IP group key, got {:?}", other),
+                };
+                if self.next() != Token::RParen {
+                    bail!("expected ')' after IP group key");
+                }
+                return Ok(Value::IpGroup(key));
+            }
+        }
+
         match self.next() {
             Token::Str(s) => finish_scalar(kind, op, Value::Str(s)),
             Token::Num(n) => finish_scalar(kind, op, Value::Num(n)),
@@ -1093,6 +1122,55 @@ mod tests {
     fn parses_cidr_set() {
         assert_eval("ip.src in {192.168.0.0/16 10.0.0.0/8}", true);
     }
+
+    #[test]
+    fn parses_named_ip_group_reference() {
+        let expr = parse_expression(
+            r#"ip.src in ip.src.group("trusted_networks")"#,
+        )
+        .unwrap();
+        match expr {
+            Expression::Field {
+                field,
+                operator: Operator::In,
+                value: Value::IpGroup(key),
+            } => {
+                assert_eq!(field.kind, FieldKind::IpSrc);
+                assert_eq!(key, "trusted_networks");
+            },
+            other => panic!("unexpected AST for named IP group: {other:?}"),
+        }
+
+        let negated = parse_expression(
+            r#"ip.src not in ip.src.group("blocked_ranges")"#,
+        )
+        .unwrap();
+        assert!(matches!(
+            negated,
+            Expression::Field {
+                operator: Operator::NotIn,
+                value: Value::IpGroup(ref key),
+                ..
+            } if key == "blocked_ranges"
+        ));
+    }
+
+    #[test]
+    fn rejects_malformed_or_misplaced_ip_group_references() {
+        for expression in [
+            r#"ip.src in ip.src.group()"#,
+            r#"ip.src in ip.src.group("   ")"#,
+            r#"ip.src in ip.src.group("trusted_networks""#,
+            r#"http.host in ip.src.group("trusted_networks")"#,
+            r#"ip.src eq ip.src.group("trusted_networks")"#,
+        ] {
+            assert!(
+                parse_expression(expression).is_err(),
+                "should reject {expression}"
+            );
+        }
+    }
+
 
     #[test]
     fn parses_header_lookup() {
