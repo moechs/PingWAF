@@ -10728,7 +10728,6 @@ inspect_body = true"###,
         mitigation: u32,
     ) -> proto::RateLimitRule {
         proto::RateLimitRule {
-            ip_groups: Vec::new(),
             response_enabled: false,
             counting_mode: 0,
             response_status_codes: Vec::new(),
@@ -11174,7 +11173,7 @@ inspect_body = true"###,
 
         rule.response_enabled = false;
 
-        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
+        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
 
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
