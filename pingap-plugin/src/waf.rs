@@ -785,10 +785,7 @@ struct SiteContext {
 }
 
 impl SiteContext {
-    fn build(
-        site_rules: &CacheSiteRules,
-        ip_groups: &HashMap<String, Vec<String>>,
-    ) -> Self {
+    fn build(site_rules: &CacheSiteRules) -> Self {
         let waf_cfg = site_rules.waf_config.as_ref();
         let ip_groups = site_ip_group_map(site_rules);
         let rate_limits = RateLimitPolicy::build(site_rules, &ip_groups);
@@ -2187,7 +2184,10 @@ struct RateLimitPolicy {
 }
 
 impl RateLimitPolicy {
-    fn build(site_rules: &CacheSiteRules) -> Self {
+    fn build(
+        site_rules: &CacheSiteRules,
+        ip_groups: &HashMap<String, Vec<String>>,
+    ) -> Self {
         Self {
             rules: site_rules
                 .rate_limit_rules
