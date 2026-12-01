@@ -544,7 +544,10 @@ pub fn rule_to_proto(row: &rule::Model) -> WafRule {
     }
 }
 
-fn rate_limit_to_proto(row: &rate_limit_rules::Model) -> RateLimitRule {
+fn rate_limit_to_proto(
+    row: &rate_limit_rules::Model,
+    ip_groups: &[ip_groups::Model],
+) -> RateLimitRule {
     let counting_mode = match row.counting_mode.as_str() {
         "request" => 0,
         "response" => 1,
@@ -579,6 +582,13 @@ fn rate_limit_to_proto(row: &rate_limit_rules::Model) -> RateLimitRule {
         counting_mode,
         response_status_codes,
         response_enabled: row.enabled && valid_response_rule,
+        ip_groups: ip_groups
+            .iter()
+            .map(|group| crate::grpc::RateLimitIpGroup {
+                group_key: group.group_key.clone(),
+                ip_ranges: group.ip_ranges.clone(),
+            })
+            .collect(),
         id: row.id.to_string(),
         name: row.name.clone(),
         expression: row.expression.clone(),
@@ -1906,7 +1916,10 @@ pub async fn build_rule_bundle(
             &groups,
             waf_settings.as_ref(),
         )),
-        rate_limit_rules: rate_limits.iter().map(rate_limit_to_proto).collect(),
+        rate_limit_rules: rate_limits
+            .iter()
+            .map(|row| rate_limit_to_proto(row, &ip_groups))
+            .collect(),
         ip_access_rules: ip_rules
             .iter()
             .filter_map(|row| ip_access_rule_to_proto(row, &referenced_groups))
