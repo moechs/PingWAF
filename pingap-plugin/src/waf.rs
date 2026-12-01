@@ -7207,7 +7207,7 @@ ml_threshold = 0.75
             custom_rule("rule-monitor", CacheWafMode::Monitor, "monmark"),
             custom_rule("rule-block", CacheWafMode::Block, "blkmark"),
         ];
-        let engine = build_site_engine(&cfg);
+        let engine = build_site_engine(&cfg, &HashMap::new());
 
         // Off rule: its payload must not match — no rule id in the verdict
         // and no enforcement outcome.
@@ -11131,7 +11131,7 @@ inspect_body = true"###,
         rule.exception_expression =
             r#"http.request.uri.path eq "/excluded""#.to_string();
 
-        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
+        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
 
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
@@ -11660,7 +11660,6 @@ inspect_body = true"###,
     fn rate_rule_build_accepts_parameterized_characteristics() {
         let build = |characteristics: &[&str], params: &[&str]| {
             CompiledRateRule::build(&CacheRateLimitRule {
-                ip_groups: Vec::new(),
                 response_enabled: false,
                 counting_mode: 0,
                 response_status_codes: Vec::new(),
@@ -12044,7 +12043,7 @@ inspect_body = true"###,
             group_key: "trusted_networks".to_string(),
             ip_ranges: vec!["203.0.113.0/24".to_string()],
         }];
-        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
+        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )
@@ -12127,7 +12126,7 @@ inspect_body = true"###,
             group_key: "blocked_ipv6".to_string(),
             ip_ranges: vec!["2001:db8::/32".to_string()],
         }];
-        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
+        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )
