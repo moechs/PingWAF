@@ -164,6 +164,30 @@ fn validate_ip_ranges(ranges: &[String]) -> Result<Vec<String>, ApiError> {
     Ok(out)
 }
 
+/// Builds a stable, readable key. The UUID suffix prevents collisions between
+/// groups with identical (or slug-equivalent) display names.
+fn make_group_key(name: &str, id: Uuid) -> String {
+    let mut slug = String::new();
+    let mut separator = false;
+    for ch in name.chars() {
+        if ch.is_ascii_alphanumeric() {
+            if separator && !slug.is_empty() {
+                slug.push('_');
+            }
+            slug.push(ch.to_ascii_lowercase());
+            separator = false;
+        } else {
+            separator = true;
+        }
+    }
+    if slug.is_empty() {
+        slug.push_str("ip_group");
+    }
+    slug.truncate(100);
+    let suffix = id.simple().to_string();
+    format!("{slug}-{}", &suffix[..8])
+}
+
 fn validate_name(name: &str) -> Result<(), ApiError> {
     if name.trim().is_empty() || name.len() > 200 {
         return Err(ApiError::BadRequest(
@@ -285,6 +309,7 @@ async fn create(
     }
 
     let timestamp = chrono::Utc::now();
+    let id = Uuid::new_v4();
     // Groups created through the API are manual or URL subscriptions; the
     // `builtin` kind is reserved for the seeder's snapshot-backed groups.
     let subscription_kind = if source_url.is_some() {
@@ -293,8 +318,9 @@ async fn create(
         None
     };
     let model = ip_groups::ActiveModel {
-        id: Set(Uuid::new_v4()),
+        id: Set(id),
         name: Set(payload.name.trim().to_string()),
+        group_key: Set(make_group_key(&payload.name, id)),
         description: Set(non_empty(&payload.description)),
         ip_ranges: Set(ip_ranges),
         action: Set(payload.action),
@@ -881,6 +907,7 @@ pub async fn seed_builtin_groups(
         ip_groups::ActiveModel {
             id: Set(snapshot.group_id),
             name: Set(snapshot.name.to_string()),
+            group_key: Set(make_group_key(snapshot.name, snapshot.group_id)),
             description: Set(Some(snapshot.description.to_string())),
             ip_ranges: Set(snapshot
                 .ranges
