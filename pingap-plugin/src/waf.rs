@@ -11560,7 +11560,7 @@ inspect_body = true"###,
                 mitigation_timeout_seconds: rule.mitigation_timeout_seconds,
                 enabled: rule.enabled,
                 priority: rule.priority,
-            })
+            }, &HashMap::new())
         };
 
         // Zero threshold or period would never trip (or trip everything).
@@ -11701,7 +11701,7 @@ inspect_body = true"###,
                 mitigation_timeout_seconds: 0,
                 enabled: true,
                 priority: 0,
-            })
+            }, &HashMap::new())
         };
 
         // Header names are matched case-insensitively, so the stored name is
