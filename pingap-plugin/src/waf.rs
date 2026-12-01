@@ -12063,7 +12063,7 @@ inspect_body = true"###,
             group_key: "trusted_networks".to_string(),
             ip_ranges: vec!["203.0.113.0/24".to_string()],
         }];
-        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
+        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )
@@ -12105,7 +12105,7 @@ inspect_body = true"###,
             group_key: "trusted_networks".to_string(),
             ip_ranges: vec!["203.0.113.0/24".to_string()],
         }];
-        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
+        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )
