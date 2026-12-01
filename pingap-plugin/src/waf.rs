@@ -1611,10 +1611,18 @@ impl CompiledRateRule {
             };
             chars.push(kind);
         }
+        let ip_groups: std::collections::HashMap<String, Vec<String>> =
+            rule.ip_groups
+                .iter()
+                .map(|group| (group.group_key.clone(), group.ip_ranges.clone()))
+                .collect();
         let expression = if rule.expression.trim().is_empty() {
             None
         } else {
-            match parse_expression(&rule.expression) {
+            match parse_expression(&rule.expression).and_then(|mut expr| {
+                expr.resolve_ip_groups(&ip_groups)?;
+                Ok(expr)
+            }) {
                 Ok(expr) => Some(expr),
                 Err(e) => {
                     debug!(
@@ -1629,7 +1637,10 @@ impl CompiledRateRule {
         let exception = if rule.exception_expression.trim().is_empty() {
             None
         } else {
-            match parse_expression(&rule.exception_expression) {
+            match parse_expression(&rule.exception_expression).and_then(|mut expr| {
+                expr.resolve_ip_groups(&ip_groups)?;
+                Ok(expr)
+            }) {
                 Ok(expr) => Some(expr),
                 Err(e) => {
                     debug!(
