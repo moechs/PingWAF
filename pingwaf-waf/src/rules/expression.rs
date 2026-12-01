@@ -1197,6 +1197,35 @@ mod tests {
     }
 
     #[test]
+    fn resolves_named_ip_groups_and_rejects_missing_groups() {
+        let mut expression = parse_expression(
+            r#"ip.src in ip.src.group("trusted_networks")"#,
+        )
+        .unwrap();
+        let groups = HashMap::from([(
+            "trusted_networks".to_string(),
+            vec![
+                "192.0.2.0/24".to_string(),
+                "2001:db8::/32".to_string(),
+            ],
+        )]);
+        expression.resolve_ip_groups(&groups).unwrap();
+        assert!(matches!(
+            expression,
+            Expression::Field {
+                value: Value::CidrSet(ref ranges),
+                ..
+            } if ranges.len() == 2
+        ));
+
+        let mut missing = parse_expression(
+            r#"ip.src not in ip.src.group("disabled_group")"#,
+        )
+        .unwrap();
+        assert!(missing.resolve_ip_groups(&groups).is_err());
+    }
+
+    #[test]
     fn rejects_malformed_or_misplaced_ip_group_references() {
         for expression in [
             r#"ip.src in ip.src.group()"#,
