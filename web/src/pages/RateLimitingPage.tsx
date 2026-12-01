@@ -169,8 +169,16 @@ export function RateLimitingPage() {
   const insertIpGroupExpression = (target: 'expression' | 'exception_expression') => {
     const group = availableIpGroups.find((item) => item.group_key === selectedIpGroupKey)
     if (!group) return
-    const expression = `ip.src in ip.src.group("${group.group_key}")`
-    setForm((current) => ({ ...current, [target]: expression }))
+    const groupExpression = `ip.src in ip.src.group("${group.group_key}")`
+    setForm((current) => {
+      const existing = current[target].trim()
+      return {
+        ...current,
+        [target]: existing
+          ? `(${existing}) and ${groupExpression}`
+          : groupExpression,
+      }
+    })
   }
 
   // Deep link from the log console: /sites/:siteId/security/rate-limiting?rule=<id>
