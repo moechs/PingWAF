@@ -216,6 +216,9 @@ pub struct SiteRules {
     #[serde(default = "default_downstream_timeout_secs")]
     pub downstream_timeout_secs: u32,
     pub waf_config: Option<WafConfig>,
+    /// Enabled named IP groups shared by all site expression consumers.
+    #[serde(default)]
+    pub ip_groups: Vec<SiteIpGroup>,
     pub rate_limit_rules: Vec<RateLimitRule>,
     pub ip_access_rules: Vec<IpAccessRule>,
     pub geo_config: Option<GeoConfig>,
@@ -704,7 +707,7 @@ pub struct RuleOverride {
 // ─── Rate Limiting ──────────────────────────────────────────
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct RateLimitIpGroup {
+pub struct SiteIpGroup {
     pub group_key: String,
     #[serde(default)]
     pub ip_ranges: Vec<String>,
@@ -712,9 +715,6 @@ pub struct RateLimitIpGroup {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RateLimitRule {
-    /// Enabled IP groups applicable to the site when this bundle was built.
-    #[serde(default)]
-    pub ip_groups: Vec<RateLimitIpGroup>,
     /// Zero = request counting; one = response counting.
     #[serde(default)]
     pub counting_mode: i32,
@@ -3243,6 +3243,10 @@ impl RuleCache {
             status: default_site_status(),
             downstream_timeout_secs: default_downstream_timeout_secs(),
             waf_config: bundle.waf.as_ref().map(Self::convert_waf_config),
+            ip_groups: bundle.ip_groups.iter().map(|group| SiteIpGroup {
+                group_key: group.group_key.clone(),
+                ip_ranges: group.ip_ranges.clone(),
+            }).collect(),
             rate_limit_rules: bundle
                 .rate_limit_rules
                 .iter()
@@ -3456,14 +3460,6 @@ impl RuleCache {
 
     fn convert_rate_limit_rule(r: &proto::RateLimitRule) -> RateLimitRule {
         RateLimitRule {
-            ip_groups: r
-                .ip_groups
-                .iter()
-                .map(|group| RateLimitIpGroup {
-                    group_key: group.group_key.clone(),
-                    ip_ranges: group.ip_ranges.clone(),
-                })
-                .collect(),
             counting_mode: r.counting_mode,
             response_status_codes: r.response_status_codes.clone(),
             id: r.id.clone(),
@@ -4872,6 +4868,7 @@ mod tests {
                     status: SiteStatus::Paused,
                     downstream_timeout_secs: 60,
                     waf_config: None,
+                    ip_groups: Vec::new(),
                     rate_limit_rules: Vec::new(),
                     ip_access_rules: Vec::new(),
                     geo_config: None,
