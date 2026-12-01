@@ -7153,7 +7153,7 @@ ml_threshold = 0.75
             .retain(|(k, _)| !k.eq_ignore_ascii_case("User-Agent"));
         r.headers.push(("User-Agent".into(), "sqlmap/1.7".into()));
         let enforcing =
-            build_site_engine(&cache_waf_config(false, Vec::new(), Vec::new()));
+            build_site_engine(&cache_waf_config(false, Vec::new(), Vec::new()), &HashMap::new());
         assert_eq!(enforcing.inspect(&r).action, WafAction::Block);
 
         let mut cfg = cache_waf_config(false, Vec::new(), Vec::new());
@@ -7194,7 +7194,7 @@ ml_threshold = 0.75
             allow,
             custom_rule("block-same", CacheWafMode::Block, "allowmark"),
         ];
-        let engine = build_site_engine(&cfg);
+        let engine = build_site_engine(&cfg, &HashMap::new());
         let verdict = engine.inspect(&probe("?q=allowmark"));
         assert_eq!(verdict.action, WafAction::Pass);
     }
@@ -11174,7 +11174,7 @@ inspect_body = true"###,
 
         rule.response_enabled = false;
 
-        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
+        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
 
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
