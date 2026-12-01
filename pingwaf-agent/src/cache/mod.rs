@@ -703,8 +703,18 @@ pub struct RuleOverride {
 
 // ─── Rate Limiting ──────────────────────────────────────────
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct RateLimitIpGroup {
+    pub group_key: String,
+    #[serde(default)]
+    pub ip_ranges: Vec<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RateLimitRule {
+    /// Enabled IP groups applicable to the site when this bundle was built.
+    #[serde(default)]
+    pub ip_groups: Vec<RateLimitIpGroup>,
     /// Zero = request counting; one = response counting.
     #[serde(default)]
     pub counting_mode: i32,
@@ -3446,6 +3456,14 @@ impl RuleCache {
 
     fn convert_rate_limit_rule(r: &proto::RateLimitRule) -> RateLimitRule {
         RateLimitRule {
+            ip_groups: r
+                .ip_groups
+                .iter()
+                .map(|group| RateLimitIpGroup {
+                    group_key: group.group_key.clone(),
+                    ip_ranges: group.ip_ranges.clone(),
+                })
+                .collect(),
             counting_mode: r.counting_mode,
             response_status_codes: r.response_status_codes.clone(),
             id: r.id.clone(),
