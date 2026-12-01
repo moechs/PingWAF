@@ -3617,7 +3617,7 @@ mod response_rate_proto_tests {
     #[test]
     fn response_rule_is_disabled_for_legacy_agents() {
         let row = fixture();
-        let rule = rate_limit_to_proto(&row);
+        let rule = rate_limit_to_proto(&row, &[]);
 
         assert_eq!(rule.counting_mode, 1);
         assert!(!rule.enabled);
@@ -3631,7 +3631,7 @@ mod response_rate_proto_tests {
         let mut row = fixture();
         row.enabled = false;
 
-        let rule = rate_limit_to_proto(&row);
+        let rule = rate_limit_to_proto(&row, &[]);
 
         assert!(!rule.enabled);
         assert!(!rule.response_enabled);
@@ -3642,7 +3642,7 @@ mod response_rate_proto_tests {
         let mut row = fixture();
         row.counting_mode = "request".to_string();
 
-        let rule = rate_limit_to_proto(&row);
+        let rule = rate_limit_to_proto(&row, &[]);
 
         assert_eq!(rule.counting_mode, 0);
         assert!(rule.enabled);
@@ -3656,7 +3656,7 @@ mod response_rate_proto_tests {
         row.counting_mode = "request".to_string();
         row.enabled = false;
 
-        let rule = rate_limit_to_proto(&row);
+        let rule = rate_limit_to_proto(&row, &[]);
 
         assert!(!rule.enabled);
         assert!(!rule.response_enabled);
@@ -3667,7 +3667,7 @@ mod response_rate_proto_tests {
         let mut row = fixture();
         row.counting_mode = "unknown".to_string();
 
-        let rule = rate_limit_to_proto(&row);
+        let rule = rate_limit_to_proto(&row, &[]);
 
         assert!(!rule.enabled);
         assert!(!rule.response_enabled);
@@ -3686,7 +3686,7 @@ mod response_rate_proto_tests {
             let mut row = fixture();
             row.response_status_codes = statuses;
 
-            let rule = rate_limit_to_proto(&row);
+            let rule = rate_limit_to_proto(&row, &[]);
 
             assert!(!rule.enabled);
             assert!(!rule.response_enabled);
@@ -3699,7 +3699,7 @@ mod response_rate_proto_tests {
             let mut row = fixture();
             row.action = action.to_string();
 
-            let rule = rate_limit_to_proto(&row);
+            let rule = rate_limit_to_proto(&row, &[]);
 
             assert!(!rule.enabled);
             assert!(!rule.response_enabled);
@@ -3712,7 +3712,7 @@ mod response_rate_proto_tests {
             let mut row = fixture();
             row.action = action.to_string();
 
-            let rule = rate_limit_to_proto(&row);
+            let rule = rate_limit_to_proto(&row, &[]);
 
             assert!(!rule.enabled);
             assert!(rule.response_enabled);
@@ -3723,14 +3723,14 @@ mod response_rate_proto_tests {
     fn invalid_counter_parameters_are_disabled() {
         let mut row = fixture();
         row.period_seconds = 0;
-        assert!(!rate_limit_to_proto(&row).response_enabled);
+        assert!(!rate_limit_to_proto(&row, &[]).response_enabled);
 
         let mut row = fixture();
         row.threshold = 0;
-        assert!(!rate_limit_to_proto(&row).response_enabled);
+        assert!(!rate_limit_to_proto(&row, &[]).response_enabled);
 
         let mut row = fixture();
         row.mitigation_timeout_seconds = -1;
-        assert!(!rate_limit_to_proto(&row).response_enabled);
+        assert!(!rate_limit_to_proto(&row, &[]).response_enabled);
     }
 }
