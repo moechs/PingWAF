@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.13] — 2026-12-01
+
 ### Fixed
 
 - **The global `Server` header setting now applies without a restart.** It is a
