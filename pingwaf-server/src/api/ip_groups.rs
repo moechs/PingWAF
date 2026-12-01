@@ -980,4 +980,28 @@ mod tests {
         // Valid entries still pass.
         assert!(validate_ip_ranges(&["10.0.0.0/32".to_string()]).is_ok());
     }
+
+    #[test]
+    fn group_keys_are_readable_stable_and_unique() {
+        let first_id =
+            Uuid::parse_str("12345678-1234-5678-9abc-def012345678").unwrap();
+        let second_id =
+            Uuid::parse_str("87654321-4321-8765-cba9-876543210fed").unwrap();
+
+        assert_eq!(
+            make_group_key("Trusted Networks", first_id),
+            "trusted_networks-12345678"
+        );
+        assert_ne!(
+            make_group_key("Trusted Networks", first_id),
+            make_group_key("Trusted Networks", second_id)
+        );
+        assert!(
+            make_group_key(&"A".repeat(200), first_id).len() <= 109
+        );
+        assert_eq!(
+            make_group_key("東京", first_id),
+            "ip_group-12345678"
+        );
+    }
 }
