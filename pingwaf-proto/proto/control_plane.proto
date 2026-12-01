@@ -859,6 +859,17 @@ message RateLimitRule {
   // legacy agents cannot interpret them as request-mode rules.
   // Agents supporting response counting use this flag instead.
   bool response_enabled = 15;
+
+  // Enabled IP groups applicable to this site. The edge resolves named
+  // references locally while compiling this rule; no DB lookup is needed
+  // on the request path.
+  repeated RateLimitIpGroup ip_groups = 16;
+}
+
+// Snapshot of one enabled, site-applicable named IP group.
+message RateLimitIpGroup {
+  string group_key = 1;
+  repeated string ip_ranges = 2;
 }
 
 enum RateLimitCharacteristics {
