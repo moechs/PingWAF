@@ -2513,7 +2513,7 @@
       "serverHeaderHidden": "Hide header",
       "serverHeaderValue": "Server header value",
       "serverHeaderValueHint": "1–256 characters. Do not include the header name.",
-      "serverHeaderScopeHint": "Applies globally to HTTP and HTTPS listeners on all connected agents. Saving pushes the change immediately; no agent restart is required.",
+      "serverHeaderScopeHint": "Applies globally to the HTTP and HTTPS listeners of every connected agent. Saving pushes the policy to all agents immediately; because it is a listener setting, it takes effect on the next data-plane restart.",
       "serverHeaderSaved": "Server header setting saved"
     },
     "geo": {

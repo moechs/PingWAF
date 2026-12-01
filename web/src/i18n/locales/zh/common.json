@@ -2513,7 +2513,7 @@
       "serverHeaderHidden": "隐藏该头",
       "serverHeaderValue": "Server 头取值",
       "serverHeaderValueHint": "1–256 个字符，不要包含头名称。",
-      "serverHeaderScopeHint": "全局作用于所有在线 agent 的 HTTP 与 HTTPS 监听器。保存后立即推送，无需重启 agent。",
+      "serverHeaderScopeHint": "全局作用于所有在线 agent 的 HTTP 与 HTTPS 监听器。保存后策略立即推送到所有 agent；由于它是监听器级设置，将在下一次数据面重启后生效。",
       "serverHeaderSaved": "Server 头设置已保存"
     },
     "geo": {
