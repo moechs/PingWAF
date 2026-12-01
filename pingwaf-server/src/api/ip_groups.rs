@@ -166,7 +166,7 @@ fn validate_ip_ranges(ranges: &[String]) -> Result<Vec<String>, ApiError> {
 
 /// Builds a stable, readable key. The UUID suffix prevents collisions between
 /// groups with identical (or slug-equivalent) display names.
-fn make_group_key(name: &str, id: Uuid) -> String {
+pub(crate) fn make_group_key(name: &str, id: Uuid) -> String {
     let mut slug = String::new();
     let mut separator = false;
     for ch in name.chars() {
