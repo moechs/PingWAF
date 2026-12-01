@@ -16,7 +16,7 @@ use pingwaf_proto::control_plane::{
     ChallengeConfig, CustomErrorPage, FailoverMode, GeoConfig,
     GlobalCacheSettings, HealthCheckConfig, IpAccessRule, LogSettings,
     OidcAccessRule, OidcConfig, OidcHeaderClaim, PathException, PathMatchType,
-    RateLimitRule, ResponseReplaceConfig, ResponseReplaceRule,
+    RateLimitIpGroup, RateLimitRule, ResponseReplaceConfig, ResponseReplaceRule,
     RewriteOperation, RewriteRule, RouteConfig, RuleBundle, RuleOverride, Site,
     SiteCacheSettings, SiteConfig, SitePolicy, SslConfig, UpstreamConfig,
     UpstreamPeer, WafConfig, WafRule,
@@ -584,7 +584,7 @@ fn rate_limit_to_proto(
         response_enabled: row.enabled && valid_response_rule,
         ip_groups: ip_groups
             .iter()
-            .map(|group| crate::grpc::RateLimitIpGroup {
+            .map(|group| RateLimitIpGroup {
                 group_key: group.group_key.clone(),
                 ip_ranges: group.ip_ranges.clone(),
             })
