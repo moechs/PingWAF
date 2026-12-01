@@ -8,15 +8,11 @@ import { Select } from '@/components/ui/Select'
 
 interface IpGroupExpressionInserterProps {
   siteId: string
-  value: string
-  onChange: (expression: string) => void
-  targets: { key: string; label: string }[]
+  targets: { key: string; label: string; value: string; onChange: (expression: string) => void }[]
 }
 
 export function IpGroupExpressionInserter({
   siteId,
-  value,
-  onChange,
   targets,
 }: IpGroupExpressionInserterProps) {
   const { t } = useTranslation()
@@ -46,12 +42,12 @@ export function IpGroupExpressionInserter({
   })
 
   const groups: IpGroupResponse[] = groupsQuery.data ?? []
-  const insert = () => {
+  const insert = (target: (typeof targets)[number]) => {
     const group = groups.find((item) => item.group_key === selectedKey)
     if (!group) return
     const expression = `ip.src in ip.src.group("${group.group_key}")`
-    const existing = value.trim()
-    onChange(existing ? `(${existing}) and ${expression}` : expression)
+    const existing = target.value.trim()
+    target.onChange(existing ? `(${existing}) and ${expression}` : expression)
   }
 
   return (
@@ -81,7 +77,7 @@ export function IpGroupExpressionInserter({
             size="sm"
             variant="secondary"
             disabled={!selectedKey}
-            onClick={insert}
+            onClick={() => insert(target)}
           >
             {target.label}
           </Button>
