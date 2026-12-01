@@ -10,6 +10,21 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.12] — 2026-12-01
+
+### Added
+
+- **Global `Server` response header setting** (PR #129, contributed by
+  @spradeep). A deployment-wide setting under **Settings → Response Server
+  header** chooses what every edge listener advertises: the default `pingwaf`,
+  a custom value, or no header at all. It is stored in `instance_settings` (no
+  migration), shipped in the rule bundle and in the site config (so an agent
+  with zero sites still receives it), and applied after the response plugins on
+  both the HTTP and the HTTPS listener. A custom value is validated (1-256
+  bytes, valid header characters; `true` is rejected, only `false` hides) and
+  the config layer additionally rejects control characters. Unset keeps the
+  historical `Server: pingwaf`.
+
 ## [PingWAF 0.33.11] — 2026-12-01
 
 ### Fixed
