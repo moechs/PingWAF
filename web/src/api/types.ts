@@ -2696,6 +2696,8 @@ export const IP_GROUP_ACTIONS: IpGroupAction[] = ['block', 'allow']
 
 export interface IpGroup {
   id: string
+  /** Stable identifier used by rate-limit expressions. */
+  group_key: string
   name: string
   description: string | null
   ip_ranges: string[]
