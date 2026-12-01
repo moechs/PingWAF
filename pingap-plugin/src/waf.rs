@@ -11632,6 +11632,7 @@ inspect_body = true"###,
     fn rate_rule_build_accepts_parameterized_characteristics() {
         let build = |characteristics: &[&str], params: &[&str]| {
             CompiledRateRule::build(&CacheRateLimitRule {
+                ip_groups: Vec::new(),
                 response_enabled: false,
                 counting_mode: 0,
                 response_status_codes: Vec::new(),
