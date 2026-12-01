@@ -12002,6 +12002,46 @@ inspect_body = true"###,
         );
     }
 
+    #[tokio::test]
+    async fn rate_limit_expression_matches_named_ip_group() {
+        let mut rule = rate_rule(
+            "rl-ip-group",
+            vec![proto::RateLimitCharacteristics::RateLimitCharIp],
+            r#"ip.src in ip.src.group("trusted_networks")"#,
+            1,
+            proto::WafAction::Block,
+            60,
+        );
+        rule.ip_groups.push(proto::RateLimitIpGroup {
+            group_key: "trusted_networks".to_string(),
+            ip_ranges: vec!["203.0.113.0/24".to_string()],
+        });
+        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
+        let plugin = WafPlugin::new(
+            &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
+        )
+        .unwrap();
+
+        assert!(
+            run_rate_request(&plugin, "203.0.113.9", "/", None).await
+                == RequestPluginResult::Continue
+        );
+        let RequestPluginResult::Respond(response) =
+            run_rate_request(&plugin, "203.0.113.9", "/", None).await
+        else {
+            panic!("trusted group member should be rate limited");
+        };
+        assert_eq!(http::StatusCode::TOO_MANY_REQUESTS, response.status);
+
+        // An address outside the group must not be counted by this rule.
+        for _ in 0..3 {
+            assert!(
+                run_rate_request(&plugin, "198.51.100.7", "/", None).await
+                    == RequestPluginResult::Continue
+            );
+        }
+    }
+
     /// A block action answers the third request over the threshold with 429
     /// while other IPs keep their own counters.
     #[tokio::test]
