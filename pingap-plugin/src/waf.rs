@@ -10711,6 +10711,7 @@ inspect_body = true"###,
         mitigation: u32,
     ) -> proto::RateLimitRule {
         proto::RateLimitRule {
+            ip_groups: Vec::new(),
             response_enabled: false,
             counting_mode: 0,
             response_status_codes: Vec::new(),
@@ -11483,6 +11484,7 @@ inspect_body = true"###,
     fn rate_rule_build_filters_unenforceable_rules() {
         let build = |rule: proto::RateLimitRule| {
             CompiledRateRule::build(&CacheRateLimitRule {
+                ip_groups: Vec::new(),
                 response_enabled: false,
                 counting_mode: 0,
                 response_status_codes: Vec::new(),
