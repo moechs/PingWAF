@@ -77,7 +77,7 @@ use pingwaf_waf::{
     WafVerdict,
 };
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicU64;
@@ -785,9 +785,13 @@ struct SiteContext {
 }
 
 impl SiteContext {
-    fn build(site_rules: &CacheSiteRules) -> Self {
+    fn build(
+        site_rules: &CacheSiteRules,
+        ip_groups: &HashMap<String, Vec<String>>,
+    ) -> Self {
         let waf_cfg = site_rules.waf_config.as_ref();
-        let rate_limits = RateLimitPolicy::build(site_rules);
+        let ip_groups = site_ip_group_map(site_rules);
+        let rate_limits = RateLimitPolicy::build(site_rules, &ip_groups);
         let basic_auth = site_rules
             .basic_auth
             .as_ref()
@@ -805,7 +809,7 @@ impl SiteContext {
             // also return Disabled so it cannot fall back to the base engine.
             engine: waf_cfg
                 .filter(|cfg| cfg.enabled && cfg.mode != CacheWafMode::Off)
-                .map(|cfg| Arc::new(build_site_engine(cfg))),
+                .map(|cfg| Arc::new(build_site_engine(cfg, &ip_groups))),
             policy: AccessPolicy::build(site_rules),
             bot: site_rules
                 .bot_protection
@@ -1541,7 +1545,10 @@ impl CompiledRateRule {
     /// Compiles one control-plane rule; `None` when disabled, unenforceable
     /// (zero threshold or period, unsupported characteristic, allow action)
     /// or carrying an expression that fails to parse.
-    fn build(rule: &CacheRateLimitRule) -> Option<Self> {
+    fn build(
+        rule: &CacheRateLimitRule,
+        ip_groups: &HashMap<String, Vec<String>>,
+    ) -> Option<Self> {
         if !rule.is_enabled() || rule.threshold == 0 || rule.period_seconds == 0
         {
             return None;
@@ -1611,16 +1618,11 @@ impl CompiledRateRule {
             };
             chars.push(kind);
         }
-        let ip_groups: std::collections::HashMap<String, Vec<String>> =
-            rule.ip_groups
-                .iter()
-                .map(|group| (group.group_key.clone(), group.ip_ranges.clone()))
-                .collect();
         let expression = if rule.expression.trim().is_empty() {
             None
         } else {
             match parse_expression(&rule.expression).and_then(|mut expr| {
-                expr.resolve_ip_groups(&ip_groups)?;
+                expr.resolve_ip_groups(ip_groups)?;
                 Ok(expr)
             }) {
                 Ok(expr) => Some(expr),
@@ -1638,7 +1640,7 @@ impl CompiledRateRule {
             None
         } else {
             match parse_expression(&rule.exception_expression).and_then(|mut expr| {
-                expr.resolve_ip_groups(&ip_groups)?;
+                expr.resolve_ip_groups(ip_groups)?;
                 Ok(expr)
             }) {
                 Ok(expr) => Some(expr),
@@ -2190,7 +2192,7 @@ impl RateLimitPolicy {
             rules: site_rules
                 .rate_limit_rules
                 .iter()
-                .filter_map(CompiledRateRule::build)
+                .filter_map(|rule| CompiledRateRule::build(rule, ip_groups))
                 .collect(),
             last_gc_sweep: AtomicU64::new(0),
         }
@@ -3985,8 +3987,22 @@ fn parse_monitor_managed_rules(names: &[String]) -> HashSet<String> {
         .collect()
 }
 
+/// Build the immutable named-IP-group lookup for one site configuration.
+fn site_ip_group_map(
+    site_rules: &CacheSiteRules,
+) -> HashMap<String, Vec<String>> {
+    site_rules
+        .ip_groups
+        .iter()
+        .map(|group| (group.group_key.clone(), group.ip_ranges.clone()))
+        .collect()
+}
+
 /// Build a [`WafEngine`] from control-plane site WAF config.
-fn build_site_engine(cfg: &CacheWafConfig) -> WafEngine {
+fn build_site_engine(
+    cfg: &CacheWafConfig,
+    ip_groups: &HashMap<String, Vec<String>>,
+) -> WafEngine {
     let mode = match cfg.mode {
         CacheWafMode::Off => WafMode::Off,
         CacheWafMode::Monitor => WafMode::Monitor,
@@ -4043,13 +4059,14 @@ fn build_site_engine(cfg: &CacheWafConfig) -> WafEngine {
                     return None;
                 },
             };
-            match CompiledRule::compile(
+            match CompiledRule::compile_with_ip_groups(
                 Arc::clone(&r.id),
                 Arc::clone(&r.name),
                 &r.expression,
                 action,
                 r.severity as u8,
                 r.tags.clone(),
+                ip_groups,
             ) {
                 Ok(rule) => Some(rule),
                 Err(err) => {
