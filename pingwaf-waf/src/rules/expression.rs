@@ -52,6 +52,47 @@ pub enum Expression {
 }
 
 impl Expression {
+    /// Resolve named IP group references using the enabled groups supplied by
+    /// the caller. A missing key is an error so stale/disabled references
+    /// cannot silently change the meaning of a rate-limit rule.
+    pub fn resolve_ip_groups(
+        &mut self,
+        groups: &HashMap<String, Vec<String>>,
+    ) -> Result<()> {
+        fn resolve(
+            expression: &mut Expression,
+            groups: &HashMap<String, Vec<String>>,
+        ) -> Result<()> {
+            match expression {
+                Expression::Field { value, .. } => {
+                    if let Value::IpGroup(key) = value {
+                        let ranges = groups.get(key).ok_or_else(|| {
+                            anyhow!("referenced IP group {:?} is unavailable", key)
+                        })?;
+                        let mut nets = Vec::with_capacity(ranges.len());
+                        for range in ranges {
+                            let net = IpNet::from_str(range).or_else(|_| {
+                                IpAddr::from_str(range).map(IpNet::from)
+                            }).map_err(|_| {
+                                anyhow!("IP group {:?} contains invalid range {:?}", key, range)
+                            })?;
+                            nets.push(net);
+                        }
+                        *value = Value::CidrSet(nets);
+                    }
+                },
+                Expression::And(left, right) | Expression::Or(left, right) => {
+                    resolve(left, groups)?;
+                    resolve(right, groups)?;
+                },
+                Expression::Not(inner) => resolve(inner, groups)?,
+            }
+            Ok(())
+        }
+
+        resolve(self, groups)
+    }
+
     /// Names of the referenced fields that no request provides.
     ///
     /// Parsing accepts them so the data plane keeps loading rules stored
