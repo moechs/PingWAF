@@ -2513,7 +2513,7 @@
       "serverHeaderHidden": "ヘッダーを隠す",
       "serverHeaderValue": "Server ヘッダーの値",
       "serverHeaderValueHint": "1〜256 文字。ヘッダー名は含めないでください。",
-      "serverHeaderScopeHint": "接続中のすべての agent の HTTP / HTTPS リスナーにグローバルに適用されます。保存するとポリシーは即座にすべての agent へ配信されますが、リスナー設定のため、反映は次回のデータプレーン再起動時になります。",
+      "serverHeaderScopeHint": "接続中のすべての agent の HTTP / HTTPS リスナーにグローバルに適用されます。保存するとポリシーは即座に配信され、次のリクエストから反映されます。agent の再起動は不要です。",
       "serverHeaderSaved": "Server ヘッダー設定を保存しました"
     },
     "geo": {

@@ -89,6 +89,7 @@ use std::io::{ErrorKind, Read};
 use std::net::IpAddr;
 use std::sync::Arc;
 use std::sync::LazyLock;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc::Sender;
@@ -1593,16 +1594,57 @@ const MAX_GZIP_DECODE_BYTES: usize = 8 * 1024 * 1024;
 /// bounded pieces instead of one oversized allocation.
 const GZIP_DECODE_CHUNK: usize = 64 * 1024;
 
-/// Applies the listener's configured Server response header policy.
-/// The default remains the PingWAF identity stamp; an explicit disabled
-/// setting removes any value supplied by the origin.
+/// The identity stamp every response carries unless a policy says otherwise.
+pub const DEFAULT_SERVER_HEADER: &str = "pingwaf";
+
+/// Runtime source of the deployment-wide Server header policy.
+///
+/// The value is a listener-level setting, but the WAF control plane can change
+/// it at any time. A provider registered here is consulted per response, so a
+/// change applies on the next request instead of waiting for a data-plane
+/// restart; a static per-listener value stays as the fallback for the plain
+/// pingap mode, where the setting comes from the configuration file.
+type ServerHeaderProvider =
+    Arc<dyn Fn() -> Option<Option<String>> + Send + Sync>;
+
+static SERVER_HEADER_PROVIDER: OnceLock<ServerHeaderProvider> = OnceLock::new();
+
+/// Installs the runtime policy source. Idempotent: the first registration
+/// wins, which keeps a reload from swapping the source under a request.
+pub fn set_server_header_provider(provider: ServerHeaderProvider) {
+    let _ = SERVER_HEADER_PROVIDER.set(provider);
+}
+
+/// Applies the effective Server response header policy.
+///
+/// `static_value` is the listener's configured value (the plain pingap path);
+/// a registered provider takes precedence and is evaluated per response.
 fn apply_server_header(
     headers: &mut ResponseHeader,
-    server_header: &Option<Option<String>>,
+    static_value: &Option<Option<String>>,
 ) {
-    match server_header {
+    // A provider that answers is authoritative (the WAF data plane); without
+    // one the listener's configured value applies (plain pingap mode). The
+    // clone only happens when the provider has no opinion.
+    let policy = SERVER_HEADER_PROVIDER
+        .get()
+        .and_then(|provider| provider())
+        .or_else(|| static_value.clone());
+    apply_server_header_policy(headers, &policy);
+}
+
+/// The policy itself, split out so it can be tested without the process-wide
+/// provider.
+fn apply_server_header_policy(
+    headers: &mut ResponseHeader,
+    policy: &Option<Option<String>>,
+) {
+    match policy {
         None => {
-            if headers.insert_header("server", "pingwaf").is_err() {
+            if headers
+                .insert_header("server", DEFAULT_SERVER_HEADER)
+                .is_err()
+            {
                 headers.remove_header("server");
             }
         },
@@ -2900,6 +2942,47 @@ impl ProxyHttp for Server {
 
 #[cfg(test)]
 mod tests {
+    /// The three Server header policies, independent of the process-wide
+    /// provider (which the data plane registers once).
+    #[test]
+    fn server_header_policy_applies_each_mode() {
+        use super::{DEFAULT_SERVER_HEADER, apply_server_header_policy};
+        use pingora::http::ResponseHeader;
+
+        let build = || {
+            let mut header = ResponseHeader::build(200, None).unwrap();
+            header.insert_header("server", "origin-value").unwrap();
+            header
+        };
+
+        let mut header = build();
+        apply_server_header_policy(&mut header, &None);
+        assert_eq!(
+            DEFAULT_SERVER_HEADER,
+            header.headers.get("server").unwrap()
+        );
+
+        let mut header = build();
+        apply_server_header_policy(
+            &mut header,
+            &Some(Some("edge-1".to_string())),
+        );
+        assert_eq!("edge-1", header.headers.get("server").unwrap());
+
+        let mut header = build();
+        apply_server_header_policy(&mut header, &Some(None));
+        assert!(header.headers.get("server").is_none());
+
+        // An invalid value never reaches the wire: the header is removed
+        // rather than shipped malformed.
+        let mut header = build();
+        apply_server_header_policy(
+            &mut header,
+            &Some(Some("bad\r\nvalue".to_string())),
+        );
+        assert!(header.headers.get("server").is_none());
+    }
+
     use super::*;
     use crate::server_conf::parse_from_conf;
     use ahash::AHashMap;

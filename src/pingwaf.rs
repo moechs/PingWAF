@@ -1828,6 +1828,21 @@ fn build_reload_config(rule_cache: &RuleCache) -> PingapConfig {
     convert_cached_rules(&rule_cache.all_sites(), rule_cache.cache_dir())
 }
 
+/// The Server header policy as the proxy's runtime provider expects it.
+///
+/// Always authoritative: `default` is spelled out as the identity stamp rather
+/// than "no opinion", because the listener's static value is the one captured
+/// at startup and would otherwise win after switching back to `default`.
+fn server_header_policy_for_provider(
+    policy: Option<ServerHeaderPolicy>,
+) -> Option<String> {
+    match policy {
+        Some(ServerHeaderPolicy::Custom(value)) => Some(value),
+        Some(ServerHeaderPolicy::Hidden) => None,
+        None => Some(pingap_proxy::DEFAULT_SERVER_HEADER.to_string()),
+    }
+}
+
 fn site_certificate_conf(
     ssl: &SslConfig,
     domains: String,
@@ -2069,6 +2084,17 @@ fn merge_config_state(new_toml: &str, prev_toml: &str) -> String {
 pub async fn start_data_plane(
     rule_cache: Arc<RuleCache>,
 ) -> anyhow::Result<()> {
+    // The deployment-wide Server header is a listener-level setting, but the
+    // control plane can change it at any time. The proxy consults this
+    // provider per response, so a bundle update applies on the next request
+    // instead of waiting for a data-plane restart.
+    let header_cache = Arc::clone(&rule_cache);
+    pingap_proxy::set_server_header_provider(std::sync::Arc::new(move || {
+        Some(server_header_policy_for_provider(
+            header_cache.server_header(),
+        ))
+    }));
+
     // Wait for the agent to receive initial config from the control plane
     for i in 0..30 {
         let cached = rule_cache.all_sites();
@@ -4762,6 +4788,27 @@ mod tests {
 
     /// The global Server header policy reaches both generated listeners, and
     /// the three modes map onto the config's tri-state.
+    /// The runtime provider must spell `default` out as the identity stamp:
+    /// returning "no opinion" would let the value captured at startup win
+    /// after switching back from custom.
+    #[test]
+    fn server_header_provider_policy_is_authoritative() {
+        assert_eq!(
+            Some(pingap_proxy::DEFAULT_SERVER_HEADER.to_string()),
+            server_header_policy_for_provider(None)
+        );
+        assert_eq!(
+            Some("edge-1".to_string()),
+            server_header_policy_for_provider(Some(
+                ServerHeaderPolicy::Custom("edge-1".to_string())
+            ))
+        );
+        assert_eq!(
+            None,
+            server_header_policy_for_provider(Some(ServerHeaderPolicy::Hidden))
+        );
+    }
+
     #[test]
     fn server_header_policy_reaches_both_listeners() {
         let build = |policy: Option<ServerHeaderPolicy>| {

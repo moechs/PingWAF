@@ -12,11 +12,14 @@ verbatim for reference and attribution, and is not maintained here.
 
 ### Fixed
 
-- The global `Server` header setting is listener-level: it propagates to the
-  agents immediately but a running data plane keeps the value it booted with,
-  so it takes effect on the next restart. The console hint and `docs/api.md`
-  now say so instead of claiming a restart-free change; verified on a 0.33.12
-  deployment (custom value appeared only after the data plane restarted).
+- **The global `Server` header setting now applies without a restart.** It is a
+  listener-level value, and a running data plane used to keep the value it
+  booted with (verified on a 0.33.12 deployment: a custom value appeared only
+  after the data plane restarted). The proxy now consults a runtime provider
+  registered by the data plane, which reads the agent's rule cache per
+  response, so `default` / `custom` / `hidden` apply to the next request on
+  both the HTTP and the HTTPS listener. The plain pingap mode keeps using the
+  per-listener configuration value.
 
 ## [PingWAF 0.33.12] — 2026-12-01
 

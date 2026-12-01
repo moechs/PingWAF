@@ -2307,6 +2307,13 @@ impl RuleCache {
         self.inner.load_full()
     }
 
+    /// Current deployment-wide Server header policy; `None` means the
+    /// built-in `pingwaf` stamp. Read per response by the data plane, so a
+    /// bundle update applies without a restart.
+    pub fn server_header(&self) -> Option<ServerHeaderPolicy> {
+        self.inner.load().server_header.clone()
+    }
+
     /// Get current config hash for delta sync. Cheap: clones the `Arc`, not
     /// the string.
     pub fn config_hash(&self) -> Arc<str> {

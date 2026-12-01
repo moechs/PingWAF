@@ -5179,10 +5179,9 @@ degrades to `default`.
 ### PUT /settings/server-header
 
 Set the global `Server` header policy. Administrators only. A successful write
-pushes fresh bundles to the agents immediately, but the header is a
-**listener-level** setting: a running data plane keeps the value it started
-with, so the new policy takes effect on the next data-plane restart (the value
-is persisted in the bundle and applied at boot).
+pushes fresh bundles to the agents immediately; the data plane reads the policy
+per response, so the new value applies to the next request on both listeners —
+no restart, no per-listener edit.
 
 **Request:**
 ```json
@@ -5200,7 +5199,7 @@ is persisted in the bundle and applied at boot).
 `custom` values are applied after the response plugins, so neither the origin
 nor a plugin can override them; switching back to `default` restores
 `Server: pingwaf`, and `hidden` removes any value the origin sent. All three
-modes take effect on the next data-plane restart.
+modes take effect on the next request.
 
 **Response (200):** the updated setting, same shape as `GET`.
 
