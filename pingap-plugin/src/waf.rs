@@ -7186,6 +7186,26 @@ ml_threshold = 0.75
     /// Old agents or restored backups can still carry `allow + off`; dropping
     /// it would silently turn the whitelist back into a block.
     #[test]
+    fn site_custom_waf_rule_can_reference_named_ip_group() {
+        let mut cfg = cache_waf_config(false, Vec::new(), Vec::new());
+        let mut rule = custom_rule("trusted-only", CacheWafMode::Block, "unused");
+        rule.expression =
+            r#"ip.src in ip.src.group("trusted_networks")"#.to_string();
+        cfg.custom_rules = vec![rule];
+        let groups = HashMap::from([(
+            "trusted_networks".to_string(),
+            vec!["203.0.113.0/24".to_string()],
+        )]);
+
+        let engine = build_site_engine(&cfg, &groups);
+        assert_eq!(
+            engine.inspect(&probe("/")).action,
+            WafAction::Block,
+            "the custom WAF rule should match a member of the named group"
+        );
+    }
+
+    #[test]
     fn legacy_allow_off_still_whitelists() {
         let mut cfg = cache_waf_config(false, Vec::new(), Vec::new());
         let mut allow =
