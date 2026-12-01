@@ -7070,6 +7070,7 @@ ml_threshold = 0.75
             status: pingwaf_agent::cache::SiteStatus::Active,
             downstream_timeout_secs: 60,
             waf_config: waf,
+            ip_groups: Vec::new(),
             rate_limit_rules: Vec::new(),
             ip_access_rules: Vec::new(),
             geo_config: None,
@@ -12042,7 +12043,7 @@ inspect_body = true"###,
             group_key: "trusted_networks".to_string(),
             ip_ranges: vec!["203.0.113.0/24".to_string()],
         }];
-        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
+        let (_guard, _agent, _dir) = install_rate_agent(vec![rule]).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )
