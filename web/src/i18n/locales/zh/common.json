@@ -805,7 +805,14 @@
       "unitHour": "小时",
       "exceptionExpression": "例外表达式",
       "exceptionExpressionHint": "可选排除条件 — 匹配的请求不计入本规则，也不会被本规则限速或质询。上方表达式仍是包含过滤条件。",
-      "exceptionShort": "例外："
+      "exceptionShort": "例外：",
+      "namedIpGroups": "命名 IP 组",
+      "selectIpGroup": "选择已启用的 IP 组",
+      "insertInclusion": "插入到筛选条件",
+      "insertException": "插入到例外条件",
+      "ipGroupsHint": "插入时会使用 AND 连接现有表达式和 IP 组条件。使用前请将所有代理升级到支持命名 IP 组的版本。",
+      "noApplicableIpGroups": "没有可全局使用或分配给此站点的已启用 IP 组。",
+      "ipGroupsLoadFailed": "无法加载此站点的 IP 组。"
     },
     "bot": {
       "title": "Bot 防护",
@@ -1088,6 +1095,7 @@
       }
     },
     "caching": {
+      "insertIpGroup": "插入到匹配表达式",
       "title": "缓存",
       "description": "配置边缘缓存规则并清除缓存内容。",
       "purgeAll": "全部清除",

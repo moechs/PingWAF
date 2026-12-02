@@ -13,7 +13,7 @@ use pingwaf_proto::control_plane::server_command::Payload as CommandPayload;
 use pingwaf_proto::control_plane::{PurgeCacheCommand, ServerCommand};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, EntityTrait, PaginatorTrait,
-    QueryFilter, QueryOrder, Set,
+    QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -203,6 +203,13 @@ async fn create(
         payload.browser_ttl_seconds,
     )?;
 
+    let txn = state.db.begin().await?;
+    super::ip_groups::validate_expression_groups(
+        &txn,
+        id,
+        &[&payload.match_expression],
+    )
+    .await?;
     let model = cache_rules::ActiveModel {
         id: Set(Uuid::new_v4()),
         site_id: Set(id),
@@ -218,8 +225,9 @@ async fn create(
         enabled: Set(payload.enabled),
         created_at: Set(chrono::Utc::now()),
     }
-    .insert(&state.db)
+    .insert(&txn)
     .await?;
+    txn.commit().await?;
 
     tracing::info!(site_id = %id, rule_id = %model.id, "cache rule created");
     touch_site(&state, id).await?;
@@ -288,7 +296,15 @@ async fn update(
         active.enabled = Set(enabled);
     }
 
-    let updated = active.update(&state.db).await?;
+    let txn = state.db.begin().await?;
+    super::ip_groups::validate_expression_groups(
+        &txn,
+        id,
+        &[&effective_expression],
+    )
+    .await?;
+    let updated = active.update(&txn).await?;
+    txn.commit().await?;
     tracing::info!(site_id = %id, rule_id = %target, "cache rule updated");
     touch_site(&state, id).await?;
     notify_config_changed(&state, id, Some(&current.email)).await;

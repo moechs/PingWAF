@@ -805,7 +805,14 @@
       "unitHour": "時間",
       "exceptionExpression": "除外式",
       "exceptionExpressionHint": "任意 — 一致するリクエストはこのルールでカウント・制限されません。上の式は包含フィルターのままです。",
-      "exceptionShort": "除外:"
+      "exceptionShort": "除外:",
+      "namedIpGroups": "名前付き IP グループ",
+      "selectIpGroup": "有効な IP グループを選択",
+      "insertInclusion": "フィルターに挿入",
+      "insertException": "例外に挿入",
+      "ipGroupsHint": "既存の式がある場合は、IP グループの条件を AND で追加します。利用前に、すべてのエージェントを名前付き IP グループに対応したバージョンに更新してください。",
+      "noApplicableIpGroups": "グローバルまたはこのサイトに割り当てられた有効な IP グループはありません。",
+      "ipGroupsLoadFailed": "このサイトの IP グループを読み込めませんでした。"
     },
     "bot": {
       "title": "Bot 防御",
@@ -1088,6 +1095,7 @@
       }
     },
     "caching": {
+      "insertIpGroup": "一致条件に挿入",
       "title": "キャッシュ",
       "description": "エッジキャッシュルールを設定し、キャッシュをパージします。",
       "purgeAll": "すべてパージ",

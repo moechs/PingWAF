@@ -8,7 +8,7 @@ use axum::Json;
 use axum::Router;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,
-    QueryOrder, Set,
+    QueryOrder, Set, TransactionTrait,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -315,6 +315,13 @@ async fn create(
     validate_optional_expression(&payload.exception_expression)?;
 
     let timestamp = chrono::Utc::now();
+    let txn = state.db.begin().await?;
+    super::ip_groups::validate_expression_groups(
+        &txn,
+        id,
+        &[&payload.expression, &payload.exception_expression],
+    )
+    .await?;
     let model = rate_limit_rules::ActiveModel {
         id: Set(Uuid::new_v4()),
         site_id: Set(id),
@@ -333,8 +340,9 @@ async fn create(
         created_at: Set(timestamp),
         updated_at: Set(timestamp),
     }
-    .insert(&state.db)
+    .insert(&txn)
     .await?;
+    txn.commit().await?;
 
     tracing::info!(site_id = %id, rule_id = %model.id, "rate limit rule created");
     touch_site(&state, id).await?;
@@ -451,7 +459,23 @@ async fn update(
     }
     active.updated_at = Set(chrono::Utc::now());
 
-    let updated = active.update(&state.db).await?;
+    let txn = state.db.begin().await?;
+    let expression = match &active.expression {
+        Set(expression) => expression.as_str(),
+        _ => "",
+    };
+    let exception = match &active.exception_expression {
+        Set(expression) => expression.as_str(),
+        _ => "",
+    };
+    super::ip_groups::validate_expression_groups(
+        &txn,
+        id,
+        &[expression, exception],
+    )
+    .await?;
+    let updated = active.update(&txn).await?;
+    txn.commit().await?;
     tracing::info!(site_id = %id, rule_id = %target, "rate limit rule updated");
     touch_site(&state, id).await?;
     notify_config_changed(&state, id, Some(&current.email)).await;

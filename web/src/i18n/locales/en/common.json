@@ -805,7 +805,14 @@
       "unitHour": "h",
       "exceptionExpression": "Exception expression",
       "exceptionExpressionHint": "Optional exclusion — requests matching this are not counted or mitigated by this rule. The field above remains an inclusion filter.",
-      "exceptionShort": "Except:"
+      "exceptionShort": "Except:",
+      "namedIpGroups": "Named IP groups",
+      "selectIpGroup": "Select an enabled IP group",
+      "insertInclusion": "Insert in filter",
+      "insertException": "Insert in exception",
+      "ipGroupsHint": "Insertion joins an existing expression and the IP group with AND. Upgrade all agents to a version that supports named IP groups before using them.",
+      "noApplicableIpGroups": "No enabled IP groups are available globally or assigned to this site.",
+      "ipGroupsLoadFailed": "Could not load IP groups for this site."
     },
     "bot": {
       "title": "Bot Protection",
@@ -1088,6 +1095,7 @@
       }
     },
     "caching": {
+      "insertIpGroup": "Insert in match expression",
       "title": "Caching",
       "description": "Configure edge caching rules and purge cached content.",
       "purgeAll": "Purge everything",

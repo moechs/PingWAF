@@ -8,7 +8,7 @@ use axum::Json;
 use axum::Router;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, EntityTrait, PaginatorTrait,
-    QueryFilter, QueryOrder, Set,
+    QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -510,6 +510,13 @@ async fn create_rule(
     };
 
     let timestamp = chrono::Utc::now();
+    let txn = state.db.begin().await?;
+    super::ip_groups::validate_expression_groups(
+        &txn,
+        id,
+        &[&payload.expression],
+    )
+    .await?;
     let model = rule::ActiveModel {
         id: Set(Uuid::new_v4()),
         group_id: Set(group_id),
@@ -530,8 +537,9 @@ async fn create_rule(
         created_at: Set(timestamp),
         updated_at: Set(timestamp),
     }
-    .insert(&state.db)
+    .insert(&txn)
     .await?;
+    txn.commit().await?;
 
     tracing::info!(site_id = %id, rule_id = %model.id, "rule created");
     touch_site(&state, id).await?;
@@ -648,7 +656,13 @@ async fn update_rule(
     }
     active.updated_at = Set(chrono::Utc::now());
 
-    let updated = active.update(&state.db).await?;
+    let txn = state.db.begin().await?;
+    if let Set(expression) = &active.expression {
+        super::ip_groups::validate_expression_groups(&txn, id, &[expression])
+            .await?;
+    }
+    let updated = active.update(&txn).await?;
+    txn.commit().await?;
     tracing::info!(site_id = %id, rule_id = %target, "rule updated");
     touch_site(&state, id).await?;
     notify_config_changed(&state, id, Some(&current.email)).await;
