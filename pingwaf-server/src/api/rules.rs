@@ -491,7 +491,6 @@ async fn create_rule(
 ) -> Result<Response, ApiError> {
     let id = parse_uuid(&site_id, "site id")?;
     load_site_write(&state.db, id, &current).await?;
-    let txn = state.db.begin().await?;
 
     validate_rule(
         &payload.name,
@@ -500,12 +499,6 @@ async fn create_rule(
         &payload.mode,
         payload.severity,
     )?;
-    super::ip_groups::validate_expression_groups(
-        &txn,
-        id,
-        &[&payload.expression],
-    )
-    .await?;
     let tags = normalise_tags(&payload.tags)?;
     let group_id = match non_empty(&payload.group_id) {
         Some(raw) => {
@@ -517,6 +510,13 @@ async fn create_rule(
     };
 
     let timestamp = chrono::Utc::now();
+    let txn = state.db.begin().await?;
+    super::ip_groups::validate_expression_groups(
+        &txn,
+        id,
+        &[&payload.expression],
+    )
+    .await?;
     let model = rule::ActiveModel {
         id: Set(Uuid::new_v4()),
         group_id: Set(group_id),
@@ -570,7 +570,6 @@ async fn update_rule(
     let id = parse_uuid(&site_id, "site id")?;
     let target = parse_uuid(&rule_id, "rule id")?;
     load_site_write(&state.db, id, &current).await?;
-    let txn = state.db.begin().await?;
 
     let row = find_rule(&state, id, target).await?;
     // A managed-linked seed row is now an override, not a custom rule: only
@@ -614,8 +613,6 @@ async fn update_rule(
         // plane, which used to let an update turn a working rule into a
         // silently disabled one (2026-10-19 audit, D04).
         validate_expression(&expression)?;
-        super::ip_groups::validate_expression_groups(&txn, id, &[&expression])
-            .await?;
         active.expression = Set(expression);
     }
     if let Some(rule_action) = non_empty(&payload.action) {
@@ -659,6 +656,11 @@ async fn update_rule(
     }
     active.updated_at = Set(chrono::Utc::now());
 
+    let txn = state.db.begin().await?;
+    if let Set(expression) = &active.expression {
+        super::ip_groups::validate_expression_groups(&txn, id, &[expression])
+            .await?;
+    }
     let updated = active.update(&txn).await?;
     txn.commit().await?;
     tracing::info!(site_id = %id, rule_id = %target, "rule updated");

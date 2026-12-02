@@ -292,7 +292,6 @@ async fn create(
 ) -> Result<Response, ApiError> {
     let id = parse_uuid(&site_id, "site id")?;
     load_site_write(&state.db, id, &current).await?;
-    let txn = state.db.begin().await?;
 
     validate(
         &payload.name,
@@ -314,14 +313,15 @@ async fn create(
     // the update path does (2026-10-19 audit, D05).
     validate_optional_expression(&payload.expression)?;
     validate_optional_expression(&payload.exception_expression)?;
+
+    let timestamp = chrono::Utc::now();
+    let txn = state.db.begin().await?;
     super::ip_groups::validate_expression_groups(
         &txn,
         id,
         &[&payload.expression, &payload.exception_expression],
     )
     .await?;
-
-    let timestamp = chrono::Utc::now();
     let model = rate_limit_rules::ActiveModel {
         id: Set(Uuid::new_v4()),
         site_id: Set(id),
@@ -361,7 +361,6 @@ async fn update(
     let id = parse_uuid(&site_id, "site id")?;
     let target = parse_uuid(&rule_id, "rate limit rule id")?;
     load_site_write(&state.db, id, &current).await?;
-    let txn = state.db.begin().await?;
 
     let row = find(&state, id, target).await?;
 
@@ -394,15 +393,6 @@ async fn update(
         &effective_action,
     )?;
 
-    super::ip_groups::validate_expression_groups(
-        &txn,
-        id,
-        &[
-            payload.expression.as_deref().unwrap_or_default(),
-            payload.exception_expression.as_deref().unwrap_or_default(),
-        ],
-    )
-    .await?;
     let mut active: rate_limit_rules::ActiveModel = row.into();
 
     active.counting_mode = Set(effective_mode);
@@ -469,6 +459,21 @@ async fn update(
     }
     active.updated_at = Set(chrono::Utc::now());
 
+    let txn = state.db.begin().await?;
+    let expression = match &active.expression {
+        Set(expression) => expression.as_str(),
+        _ => "",
+    };
+    let exception = match &active.exception_expression {
+        Set(expression) => expression.as_str(),
+        _ => "",
+    };
+    super::ip_groups::validate_expression_groups(
+        &txn,
+        id,
+        &[expression, exception],
+    )
+    .await?;
     let updated = active.update(&txn).await?;
     txn.commit().await?;
     tracing::info!(site_id = %id, rule_id = %target, "rate limit rule updated");

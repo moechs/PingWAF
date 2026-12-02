@@ -195,7 +195,6 @@ async fn create(
 ) -> Result<Response, ApiError> {
     let id = parse_uuid(&site_id, "site id")?;
     load_site_write(&state.db, id, &current).await?;
-    let txn = state.db.begin().await?;
 
     validate(
         &payload.name,
@@ -204,13 +203,13 @@ async fn create(
         payload.browser_ttl_seconds,
     )?;
 
+    let txn = state.db.begin().await?;
     super::ip_groups::validate_expression_groups(
         &txn,
         id,
         &[&payload.match_expression],
     )
     .await?;
-
     let model = cache_rules::ActiveModel {
         id: Set(Uuid::new_v4()),
         site_id: Set(id),
@@ -247,7 +246,6 @@ async fn update(
     let id = parse_uuid(&site_id, "site id")?;
     let target = parse_uuid(&rule_id, "cache rule id")?;
     load_site_write(&state.db, id, &current).await?;
-    let txn = state.db.begin().await?;
 
     let row = find(&state, id, target).await?;
     // Effective expression for this partial update: the payload's value when
@@ -259,12 +257,6 @@ async fn update(
         &row.match_expression,
     );
     validate_expression(&effective_expression)?;
-    super::ip_groups::validate_expression_groups(
-        &txn,
-        id,
-        &[&effective_expression],
-    )
-    .await?;
     let mut active: cache_rules::ActiveModel = row.into();
 
     if let Some(name) = non_empty(&payload.name) {
@@ -304,6 +296,13 @@ async fn update(
         active.enabled = Set(enabled);
     }
 
+    let txn = state.db.begin().await?;
+    super::ip_groups::validate_expression_groups(
+        &txn,
+        id,
+        &[&effective_expression],
+    )
+    .await?;
     let updated = active.update(&txn).await?;
     txn.commit().await?;
     tracing::info!(site_id = %id, rule_id = %target, "cache rule updated");
