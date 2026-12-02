@@ -300,6 +300,29 @@ Each rule defines a condition and an action:
 - `log` — Log only, do not block
 - `redirect` — Redirect to a URL
 
+**Named IP groups in a condition.** Instead of pasting ranges, a condition can
+reference an IP group by its stable key — the value shown on the IP Groups page,
+which survives a rename:
+
+```text
+ip.src in ip.src.group("trusted_networks-123456781234")
+ip.src not in ip.src.group("blocked_ranges-abcdef123456")
+```
+
+The reference is only valid on the right-hand side of `in` / `not in` with
+`ip.src` on the left, and the group must be enabled and either global or linked
+to this site. The rule editor's **Named IP groups** inserter fills it in, and
+the same syntax works in rate-limit filters/exceptions and cache match
+expressions. The control plane rejects a reference to a group that is missing,
+disabled or out of scope, and refuses to delete, disable or unlink a group a
+rule still uses. The edge resolves the group when it compiles the rule; a
+reference it cannot resolve skips the whole rule (a skipped block rule protects
+nothing) and `not in` never matches while the group is unresolved, so a missing
+group cannot widen access. Only agents at the first release containing this
+feature can evaluate it — older agents skip such rules, so upgrade them first.
+See the [API docs](api.md#ip-groups) for the group's `group_key` and the
+endpoint reference.
+
 ### Managed Rules
 
 PingWAF includes built-in protection against SQL injection, XSS, remote code execution, path traversal, command injection and protocol violations. The protection page splits this into two cards:
