@@ -25,7 +25,7 @@ use prost::Message;
 use prost_types::Timestamp;
 use sea_orm::{
     ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait,
-    QueryFilter, QueryOrder, QueryTrait,
+    QueryFilter, QueryOrder,
 };
 use uuid::Uuid;
 
