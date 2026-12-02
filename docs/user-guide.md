@@ -1259,6 +1259,37 @@ Leave it empty to keep the agent-level scope (the embedded all-in-one issuer
 and single-agent deployments need no designation). The designated agent must
 already be marked `acme_issuer=true` and serve the certificate's site.
 
+### Adding an edge node
+
+**Agents → Add node.** The dialog mints an agent key and builds the command
+that installs and starts the node:
+
+- **Name** — labels the key in the key list (defaults to a timestamp).
+- **Control-plane address** — the gRPC endpoint the node dials, pre-filled from
+  the dashboard address (`https://<dashboard-host>:9090`). Change it when agents
+  reach the control plane through a different host or port. It must be a bare
+  `http(s)://host[:port]`; anything else is refused before a command is built.
+
+The generated command adapts to the certificate the control plane serves on its
+gRPC port (the same certificate as the console listener):
+
+- **Self-signed** (the default until a certificate is uploaded): the command is
+  a multi-line block that first writes the trust anchor to
+  `/tmp/pingwaf-cp-ca.pem` and then passes `--server-ca-cert`, so it works on a
+  fresh host with no extra flags. The dialog also offers **Download CA
+  certificate** for a manual or scripted install.
+- **Uploaded**: treated as a publicly trusted chain, so the command stays a
+  one-liner and nothing is pinned (pinning an uploaded leaf would break the node
+  at renewal).
+- When the address is not one of the certificate's SANs, the command adds
+  `--server-tls-name <san>` automatically and the dialog says which name is
+  used. If the certificate names no DNS host at all, the dialog shows a warning
+  instead — upload a certificate covering the host, or dial a name it carries.
+
+Replace the control-plane certificate only with re-enrolment in mind: nodes pin
+the self-signed anchor, so a new pair (Settings → Control plane HTTPS) requires
+running the newly generated command on each node.
+
 ### Monitoring Agents
 
 The Agents page shows:

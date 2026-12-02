@@ -1384,6 +1384,12 @@ export interface AgentCommandResult {
 /** `api::agents::EnrollRequest` */
 export interface AgentEnrollRequest {
   name?: string
+  /**
+   * Control-plane address the agent dials. Omitted, the server derives it from
+   * the dashboard host; the dialog pre-fills it so the operator can correct a
+   * reverse-proxied or non-default gRPC endpoint.
+   */
+  server_url?: string
 }
 
 /** `api::agents::EnrollResponse` — the token is returned once and never stored. */
@@ -1392,7 +1398,22 @@ export interface AgentEnrollResponse {
   /** Already embedded in `install_command`; the console does not show it. */
   token: string
   server_url: string
+  /**
+   * Multi-line when the control plane serves a self-signed certificate: it
+   * writes the trust anchor before running the installer, so the pasted block
+   * works on a fresh host without extra flags.
+   */
   install_command: string
+  /** `self_signed`, `uploaded`, or `unknown` (no stored certificate). */
+  certificate_source: string
+  /** Subject alternative names of the served certificate. */
+  certificate_sans: string[]
+  /** Trust anchor to pin; present only for a self-signed certificate. */
+  server_ca_pem?: string
+  /** Verification name used when the dialled host is not a SAN. */
+  server_tls_name?: string
+  /** Operator-facing note when the command cannot work as-is. */
+  certificate_warning?: string
 }
 
 /* ── Elasticsearch settings ───────────────────────────────────────── */

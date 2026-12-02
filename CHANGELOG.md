@@ -10,6 +10,27 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The console's "Add node" command now connects on the first try.** The
+  generated installer was a one-liner carrying only `--server-url` and
+  `--api-key`, while the gRPC listener serves the console's certificate — a
+  self-signed pair (SANs `localhost`, `127.0.0.1`, `::1` and the container
+  hostname) until an operator uploads a real one. A fresh node therefore failed
+  both trust and hostname verification (`unknown issuer` / name mismatch) and
+  never registered. `POST /agents/enroll` now reads the served certificate: for
+  a self-signed pair the command is a multi-line block that writes the trust
+  anchor and passes `--server-ca-cert`, and when the dialled host is not one of
+  the SANs it adds `--server-tls-name`; an uploaded public chain keeps the
+  one-liner. The dialog gained an editable control-plane address (pre-filled
+  from the dashboard host), a certificate panel with the SANs, a "Download CA
+  certificate" action, and a warning when the certificate names no usable host.
+  The endpoint also accepts `server_url` (validated as a bare
+  `http(s)://host[:port]`, nothing shell-active) and returns
+  `certificate_source`, `certificate_sans`, `server_ca_pem`, `server_tls_name`
+  and `certificate_warning`. The API docs' stale "the key carries `agent` and
+  `read`" sentence is corrected — enrollment keys carry `agent` only.
+
 ## [PingWAF 0.33.15] — 2026-12-02
 
 ### Added
