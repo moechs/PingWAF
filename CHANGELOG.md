@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.15] — 2026-12-02
+
 ### Added
 
 - **Named IP groups in expressions (PR #130, contributed by @spradeep).** A
