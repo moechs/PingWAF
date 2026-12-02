@@ -4198,7 +4198,7 @@ unlinking a group from a site that uses it. If invalid configuration reaches an
 agent, it logs a compilation error and skips the whole rule, including rules
 that would otherwise block traffic. Before using the syntax, upgrade every
 affected agent to the first release containing this feature or later. Agents
-on 0.33.13 and older cannot parse it and skip the rule.
+on 0.33.14 and older cannot parse it and skip the rule.
 
 Subscription fetches refuse to contact non-public networks. Three layers apply
 (`pingwaf-server/src/subscription.rs`):

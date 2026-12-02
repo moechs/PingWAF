@@ -68,7 +68,7 @@ uniqueness. The control plane validates references on save and blocks
 deleting, disabling or unlinking a group while an affected rule uses it.
 
 Upgrade all affected agents to the first release containing this feature
-before using it. Agents on 0.33.13 and earlier skip rules with this syntax.
+before using it. Agents on 0.33.14 and earlier skip rules with this syntax.
 An agent also skips and logs the entire rule if it cannot compile a group
 reference. A skipped block rule provides no protection.
 
