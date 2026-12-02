@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.14] — 2026-12-02
+
 ### Fixed
 
 - **A site can no longer be pushed to the edge with HTTPS on and no certificate
