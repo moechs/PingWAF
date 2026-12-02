@@ -17,9 +17,9 @@ use pingwaf_proto::control_plane::{
     GlobalCacheSettings, HealthCheckConfig, IpAccessRule, LogSettings,
     OidcAccessRule, OidcConfig, OidcHeaderClaim, PathException, PathMatchType,
     IpGroupSnapshot, RateLimitRule, ResponseReplaceConfig, ResponseReplaceRule,
-    RewriteOperation, RewriteRule, RouteConfig, RuleBundle, RuleOverride, Site,
-    SiteCacheSettings, SiteConfig, SitePolicy, SslConfig, UpstreamConfig,
-    UpstreamPeer, WafConfig, WafRule,
+    RewriteOperation, RewriteRule, RouteConfig, RuleBundle, RuleOverride,
+    ServerHeaderConfig, Site, SiteCacheSettings, SiteConfig, SitePolicy,
+    SslConfig, UpstreamConfig, UpstreamPeer, WafConfig, WafRule,
 };
 use prost::Message;
 use prost_types::Timestamp;
@@ -1850,6 +1850,13 @@ pub async fn build_rule_bundle(
     // Deployment-wide access-log filtering. A read failure leaves the field
     // unset, which the agent reads as "never skip logging" (fail-open), the
     // same degradation an old server without the field produces.
+    let server_header = crate::api::server_header_settings::load(db)
+        .await
+        .ok()
+        .map(|setting| ServerHeaderConfig {
+            mode: setting.mode,
+            value: setting.value,
+        });
     let log_settings =
         crate::api::log_retention::load(db)
             .await
@@ -1967,6 +1974,7 @@ pub async fn build_rule_bundle(
         path_exceptions: path_exceptions_to_proto(&path_exceptions),
         tunnels,
         tunnel_settings: Some(tunnel_settings),
+        server_header,
     };
 
     bundle.config_hash = fingerprint(&bundle);
@@ -2180,6 +2188,13 @@ pub async fn build_site_config(
                 sites: Vec::new(),
                 updated_at: to_timestamp(Utc.timestamp_opt(0, 0).unwrap()),
                 config_hash: String::new(),
+                server_header: crate::api::server_header_settings::load(db)
+                    .await
+                    .ok()
+                    .map(|value| ServerHeaderConfig {
+                        mode: value.mode,
+                        value: value.value,
+                    }),
             };
             config.config_hash = fingerprint(&config);
             return Ok(config);
@@ -2242,6 +2257,13 @@ pub async fn build_site_config(
         sites,
         updated_at: to_timestamp(updated_at),
         config_hash: String::new(),
+        server_header: crate::api::server_header_settings::load(db)
+            .await
+            .ok()
+            .map(|value| ServerHeaderConfig {
+                mode: value.mode,
+                value: value.value,
+            }),
     };
     config.config_hash = fingerprint(&config);
     Ok(config)
@@ -3630,7 +3652,7 @@ mod response_rate_proto_tests {
         let mut row = fixture();
         row.enabled = false;
 
-        let rule = rate_limit_to_proto(&row, &[]);
+        let rule = rate_limit_to_proto(&row);
 
         assert!(!rule.enabled);
         assert!(!rule.response_enabled);
@@ -3641,7 +3663,7 @@ mod response_rate_proto_tests {
         let mut row = fixture();
         row.counting_mode = "request".to_string();
 
-        let rule = rate_limit_to_proto(&row, &[]);
+        let rule = rate_limit_to_proto(&row);
 
         assert_eq!(rule.counting_mode, 0);
         assert!(rule.enabled);
@@ -3655,7 +3677,7 @@ mod response_rate_proto_tests {
         row.counting_mode = "request".to_string();
         row.enabled = false;
 
-        let rule = rate_limit_to_proto(&row, &[]);
+        let rule = rate_limit_to_proto(&row);
 
         assert!(!rule.enabled);
         assert!(!rule.response_enabled);
@@ -3666,7 +3688,7 @@ mod response_rate_proto_tests {
         let mut row = fixture();
         row.counting_mode = "unknown".to_string();
 
-        let rule = rate_limit_to_proto(&row, &[]);
+        let rule = rate_limit_to_proto(&row);
 
         assert!(!rule.enabled);
         assert!(!rule.response_enabled);
@@ -3685,7 +3707,7 @@ mod response_rate_proto_tests {
             let mut row = fixture();
             row.response_status_codes = statuses;
 
-            let rule = rate_limit_to_proto(&row, &[]);
+            let rule = rate_limit_to_proto(&row);
 
             assert!(!rule.enabled);
             assert!(!rule.response_enabled);
@@ -3698,7 +3720,7 @@ mod response_rate_proto_tests {
             let mut row = fixture();
             row.action = action.to_string();
 
-            let rule = rate_limit_to_proto(&row, &[]);
+            let rule = rate_limit_to_proto(&row);
 
             assert!(!rule.enabled);
             assert!(!rule.response_enabled);
@@ -3711,7 +3733,7 @@ mod response_rate_proto_tests {
             let mut row = fixture();
             row.action = action.to_string();
 
-            let rule = rate_limit_to_proto(&row, &[]);
+            let rule = rate_limit_to_proto(&row);
 
             assert!(!rule.enabled);
             assert!(rule.response_enabled);
@@ -3722,14 +3744,14 @@ mod response_rate_proto_tests {
     fn invalid_counter_parameters_are_disabled() {
         let mut row = fixture();
         row.period_seconds = 0;
-        assert!(!rate_limit_to_proto(&row, &[]).response_enabled);
+        assert!(!rate_limit_to_proto(&row).response_enabled);
 
         let mut row = fixture();
         row.threshold = 0;
-        assert!(!rate_limit_to_proto(&row, &[]).response_enabled);
+        assert!(!rate_limit_to_proto(&row).response_enabled);
 
         let mut row = fixture();
         row.mitigation_timeout_seconds = -1;
-        assert!(!rate_limit_to_proto(&row, &[]).response_enabled);
+        assert!(!rate_limit_to_proto(&row).response_enabled);
     }
 }

@@ -2206,6 +2206,10 @@ export interface UpdateOriginSettingsRequest {
   verify_cert: boolean
 }
 
+export type ServerHeaderMode = 'default' | 'custom' | 'hidden'
+export interface ServerHeaderSettings { mode: ServerHeaderMode; value: string }
+export interface UpdateServerHeaderSettingsRequest { mode: ServerHeaderMode; value?: string }
+
 /**
  * `api::cache::CacheStatusView`. The `configured_*` figures come from the
  * database; the rest comes from agent heartbeats and stays zero until one

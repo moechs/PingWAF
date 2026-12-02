@@ -74,6 +74,27 @@ fn create_private_dir(dir: &Path) -> std::io::Result<()> {
 // Serializable cache types (local mirrors of proto types)
 // ─────────────────────────────────────────────────────────────
 
+/// Deployment-wide response Server header policy.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ServerHeaderPolicy {
+    Custom(String),
+    Hidden,
+}
+
+fn server_header_policy(
+    value: Option<&proto::ServerHeaderConfig>,
+) -> Option<ServerHeaderPolicy> {
+    match value {
+        Some(config) if config.mode == "custom" => {
+            Some(ServerHeaderPolicy::Custom(config.value.clone()))
+        },
+        Some(config) if config.mode == "hidden" => {
+            Some(ServerHeaderPolicy::Hidden)
+        },
+        _ => None,
+    }
+}
+
 /// Top-level cached state that is swapped atomically.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CachedRules {
@@ -118,6 +139,9 @@ pub struct CachedRules {
     /// rather than switching every HTTPS origin to strict validation.
     #[serde(default)]
     pub origin_verify_cert: Option<bool>,
+    /// Deployment-wide response Server header policy; None writes pingwaf.
+    #[serde(default)]
+    pub server_header: Option<ServerHeaderPolicy>,
     /// Deployment-wide static-asset access-log filtering; `None` when the
     /// server never sent it (old control plane) — nothing is then skipped.
     #[serde(default)]
@@ -157,6 +181,7 @@ impl Default for CachedRules {
             global_fail_open: None,
             global_cache: None,
             origin_verify_cert: None,
+            server_header: None,
             tunnels: Arc::new(Vec::new()),
             tunnel_settings: None,
             log_settings: None,
@@ -1906,6 +1931,7 @@ impl RuleCache {
             .global_cache
             .as_ref()
             .map(|gc| Arc::new(Self::convert_global_cache(gc)));
+        let server_header = server_header_policy(bundle.server_header.as_ref());
 
         // Swap in updated rules
         self.inner.rcu(|current| {
@@ -1960,6 +1986,8 @@ impl RuleCache {
             if let Some(origin_verify_cert) = bundle.origin_verify_cert {
                 updated.origin_verify_cert = Some(origin_verify_cert);
             }
+            // New control planes send an explicit mode, including default.
+            updated.server_header = server_header.clone();
             // Log settings are sticky: a bundle without `log_settings` (an
             // old control plane, or a server that failed to read its
             // retention row) keeps the last known value instead of clearing
@@ -2059,6 +2087,10 @@ impl RuleCache {
         let mut global_fail_open = None;
         let mut global_cache = None;
         let mut origin_verify_cert = None;
+        let mut server_header = config
+            .server_header
+            .as_ref()
+            .and_then(|value| server_header_policy(Some(value)));
         let mut log_settings = None;
         // The tunnel policy rides in every bundle exactly like the failover
         // registry, but it used to be merged only by `update_from_bundle`.
@@ -2087,6 +2119,10 @@ impl RuleCache {
                     .as_ref()
                     .map(|gc| Arc::new(Self::convert_global_cache(gc)));
                 origin_verify_cert = bundle.origin_verify_cert;
+                if config.server_header.is_none() {
+                    server_header =
+                        server_header_policy(bundle.server_header.as_ref());
+                }
                 log_settings = bundle
                     .log_settings
                     .as_ref()
@@ -2160,6 +2196,9 @@ impl RuleCache {
             }
             if let Some(cache) = &global_cache {
                 updated.global_cache = Some(Arc::clone(cache));
+            }
+            if config.server_header.is_some() || !config.sites.is_empty() {
+                updated.server_header = server_header.clone();
             }
             if let Some(verify_cert) = origin_verify_cert {
                 updated.origin_verify_cert = Some(verify_cert);
@@ -2276,6 +2315,13 @@ impl RuleCache {
     /// Get all cached site rules (snapshot).
     pub fn all_sites(&self) -> Arc<CachedRules> {
         self.inner.load_full()
+    }
+
+    /// Current deployment-wide Server header policy; `None` means the
+    /// built-in `pingwaf` stamp. Read per response by the data plane, so a
+    /// bundle update applies without a restart.
+    pub fn server_header(&self) -> Option<ServerHeaderPolicy> {
+        self.inner.load().server_header.clone()
     }
 
     /// Get current config hash for delta sync. Cheap: clones the `Arc`, not
@@ -3853,6 +3899,34 @@ impl RuleCache {
 mod tests {
     use super::*;
 
+    #[test]
+    fn server_header_policy_maps_the_control_plane_modes() {
+        use pingwaf_proto::control_plane::ServerHeaderConfig;
+        let config = |mode: &str, value: &str| ServerHeaderConfig {
+            mode: mode.to_string(),
+            value: value.to_string(),
+        };
+        assert_eq!(None, server_header_policy(None));
+        assert_eq!(
+            None,
+            server_header_policy(Some(&config("default", ""))),
+            "default must fall back to the built-in pingwaf stamp"
+        );
+        assert_eq!(
+            Some(ServerHeaderPolicy::Custom("edge-1".to_string())),
+            server_header_policy(Some(&config("custom", "edge-1")))
+        );
+        assert_eq!(
+            Some(ServerHeaderPolicy::Hidden),
+            server_header_policy(Some(&config("hidden", "ignored")))
+        );
+        assert_eq!(
+            None,
+            server_header_policy(Some(&config("unknown", "x"))),
+            "an unknown mode is ignored rather than guessed"
+        );
+    }
+
     /// A `sites.json` written before origin pools existed carries none of the
     /// new fields; it must still load.
     #[test]
@@ -3999,6 +4073,7 @@ mod tests {
     #[test]
     fn cached_rules_clone_shares_the_heavy_fields() {
         let rules = CachedRules {
+            server_header: None,
             tunnels: Arc::new(Vec::new()),
             tunnel_settings: None,
             sites: HashMap::new(),
@@ -4496,6 +4571,7 @@ mod tests {
                 .unwrap();
         cache
             .update_from_site_config(&proto::SiteConfig {
+                server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
                     name: "site".to_string(),
@@ -4547,6 +4623,7 @@ mod tests {
         // connector with `Unauthenticated` and never recover on its own.
         cache
             .update_from_site_config(&proto::SiteConfig {
+                server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
                     name: "site-1".to_string(),
@@ -4616,6 +4693,7 @@ mod tests {
         };
         cache
             .update_from_site_config(&proto::SiteConfig {
+                server_header: None,
                 sites: vec![
                     site("site-1", "a.example.com"),
                     site("site-2", "b.example.com"),
@@ -4631,6 +4709,7 @@ mod tests {
         // cached rules.
         cache
             .update_from_site_config(&proto::SiteConfig {
+                server_header: None,
                 sites: vec![site("site-1", "a.example.com")],
                 ..Default::default()
             })
@@ -4654,6 +4733,7 @@ mod tests {
         let hash_before = cache.config_hash();
         cache
             .update_from_site_config(&proto::SiteConfig {
+                server_header: None,
                 config_hash: "empty".to_string(),
                 ..Default::default()
             })
@@ -4673,6 +4753,7 @@ mod tests {
                 .unwrap();
         cache
             .update_from_site_config(&proto::SiteConfig {
+                server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
                     name: "example".to_string(),
@@ -4731,6 +4812,7 @@ mod tests {
         };
         cache
             .update_from_site_config(&proto::SiteConfig {
+                server_header: None,
                 sites: vec![site("site-a", "a.example.com")],
                 ..Default::default()
             })
@@ -4796,6 +4878,7 @@ mod tests {
         };
         cache
             .update_from_site_config(&proto::SiteConfig {
+                server_header: None,
                 sites: vec![
                     site("site-exact", "app.example.com"),
                     site("site-wild", "*.example.com"),
@@ -4857,6 +4940,7 @@ mod tests {
     #[test]
     fn new_format_roundtrips() {
         let cached = CachedRules {
+            server_header: None,
             tunnels: Arc::new(Vec::new()),
             tunnel_settings: None,
             sites: [(
@@ -5074,6 +5158,7 @@ mod tests {
         };
         let store = |global_space_mb: Option<u32>, quota_mb: u32| {
             cache.inner.store(Arc::new(CachedRules {
+                server_header: None,
                 tunnels: Arc::new(Vec::new()),
                 tunnel_settings: None,
                 sites: [(DOMAIN.into(), site(quota_mb))].into_iter().collect(),
