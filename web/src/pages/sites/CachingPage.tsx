@@ -1815,7 +1815,7 @@ export function CachingPage() {
             targets={[
               {
                 key: 'match',
-                label: t('pages.rateLimiting.insertInclusion'),
+                label: t('pages.caching.insertIpGroup'),
                 value: form.match_expression,
                 onChange: (match_expression) => setForm((current) => ({ ...current, match_expression })),
               },

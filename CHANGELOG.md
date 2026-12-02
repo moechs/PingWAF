@@ -10,6 +10,15 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Added
+
+- **Named IP groups in custom WAF, rate-limit and cache expressions.**
+  Use `ip.src in ip.src.group("key")` or the `not in` form to match an
+  enabled global or site-linked group. Migration 000114 backfills stable
+  group keys and adds a unique index. Upgrade agents to the first release
+  containing this feature before saving these expressions. Agents on 0.33.13
+  and earlier skip the affected rules.
+
 ## [PingWAF 0.33.13] — 2026-12-01
 
 ### Fixed

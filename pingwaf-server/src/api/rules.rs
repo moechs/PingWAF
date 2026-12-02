@@ -8,7 +8,7 @@ use axum::Json;
 use axum::Router;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, EntityTrait, PaginatorTrait,
-    QueryFilter, QueryOrder, Set,
+    QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -491,6 +491,7 @@ async fn create_rule(
 ) -> Result<Response, ApiError> {
     let id = parse_uuid(&site_id, "site id")?;
     load_site_write(&state.db, id, &current).await?;
+    let txn = state.db.begin().await?;
 
     validate_rule(
         &payload.name,
@@ -499,6 +500,12 @@ async fn create_rule(
         &payload.mode,
         payload.severity,
     )?;
+    super::ip_groups::validate_expression_groups(
+        &txn,
+        id,
+        &[&payload.expression],
+    )
+    .await?;
     let tags = normalise_tags(&payload.tags)?;
     let group_id = match non_empty(&payload.group_id) {
         Some(raw) => {
@@ -530,8 +537,9 @@ async fn create_rule(
         created_at: Set(timestamp),
         updated_at: Set(timestamp),
     }
-    .insert(&state.db)
+    .insert(&txn)
     .await?;
+    txn.commit().await?;
 
     tracing::info!(site_id = %id, rule_id = %model.id, "rule created");
     touch_site(&state, id).await?;
@@ -562,6 +570,7 @@ async fn update_rule(
     let id = parse_uuid(&site_id, "site id")?;
     let target = parse_uuid(&rule_id, "rule id")?;
     load_site_write(&state.db, id, &current).await?;
+    let txn = state.db.begin().await?;
 
     let row = find_rule(&state, id, target).await?;
     // A managed-linked seed row is now an override, not a custom rule: only
@@ -605,6 +614,8 @@ async fn update_rule(
         // plane, which used to let an update turn a working rule into a
         // silently disabled one (2026-10-19 audit, D04).
         validate_expression(&expression)?;
+        super::ip_groups::validate_expression_groups(&txn, id, &[&expression])
+            .await?;
         active.expression = Set(expression);
     }
     if let Some(rule_action) = non_empty(&payload.action) {
@@ -648,7 +659,8 @@ async fn update_rule(
     }
     active.updated_at = Set(chrono::Utc::now());
 
-    let updated = active.update(&state.db).await?;
+    let updated = active.update(&txn).await?;
+    txn.commit().await?;
     tracing::info!(site_id = %id, rule_id = %target, "rule updated");
     touch_site(&state, id).await?;
     notify_config_changed(&state, id, Some(&current.email)).await;

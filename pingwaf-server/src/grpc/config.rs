@@ -14,9 +14,9 @@ use pingwaf_proto::control_plane::{
     AiBotPolicy, AiCrawlConfig, BasicAuthConfig, BasicAuthCredential,
     BotProtectionConfig, CacheRule, CacheTypeCategory, CacheTypePolicy,
     ChallengeConfig, CustomErrorPage, FailoverMode, GeoConfig,
-    GlobalCacheSettings, HealthCheckConfig, IpAccessRule, LogSettings,
-    OidcAccessRule, OidcConfig, OidcHeaderClaim, PathException, PathMatchType,
-    IpGroupSnapshot, RateLimitRule, ResponseReplaceConfig, ResponseReplaceRule,
+    GlobalCacheSettings, HealthCheckConfig, IpAccessRule, IpGroupSnapshot,
+    LogSettings, OidcAccessRule, OidcConfig, OidcHeaderClaim, PathException,
+    PathMatchType, RateLimitRule, ResponseReplaceConfig, ResponseReplaceRule,
     RewriteOperation, RewriteRule, RouteConfig, RuleBundle, RuleOverride,
     ServerHeaderConfig, Site, SiteCacheSettings, SiteConfig, SitePolicy,
     SslConfig, UpstreamConfig, UpstreamPeer, WafConfig, WafRule,
@@ -25,7 +25,7 @@ use prost::Message;
 use prost_types::Timestamp;
 use sea_orm::{
     ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait,
-    QueryFilter, QueryOrder, QuerySelect, QueryTrait,
+    QueryFilter, QueryOrder, QueryTrait,
 };
 use uuid::Uuid;
 
@@ -41,7 +41,7 @@ use crate::api::waf_settings::{
 use crate::models::{
     acme_challenge, action, bot_protection, cache_rules, certificate_links,
     challenge_settings, characteristic, client_cert_status, defense_settings,
-    error_pages, geo_rules, ip_access_rules, ip_group_sites, ip_groups, mode,
+    error_pages, geo_rules, ip_access_rules, ip_groups, mode,
     mtls_client_certificate, oidc_provider, path_exceptions, rate_limit_rules,
     rewrite_rules, rule, rule_groups, site, site_basic_auth, site_certificates,
     site_oidc, site_oidc as site_oidc_model, site_routes, site_ssl,
@@ -357,30 +357,6 @@ async fn load_ip_access_rules(
         .await
 }
 
-/// Loads enabled IP groups that apply to a site: all global groups plus any
-/// non-global group explicitly linked to the site via `ip_group_sites`.
-async fn load_ip_groups(
-    db: &DatabaseConnection,
-    site_id: Uuid,
-) -> Result<Vec<ip_groups::Model>, sea_orm::DbErr> {
-    let linked_ids = ip_group_sites::Entity::find()
-        .filter(ip_group_sites::Column::SiteId.eq(site_id))
-        .select_only()
-        .column(ip_group_sites::Column::IpGroupId)
-        .into_query();
-
-    ip_groups::Entity::find()
-        .filter(ip_groups::Column::Enabled.eq(true))
-        .filter(
-            ip_groups::Column::IsGlobal
-                .eq(true)
-                .or(ip_groups::Column::Id.in_subquery(linked_ids)),
-        )
-        .order_by_asc(ip_groups::Column::Name)
-        .all(db)
-        .await
-}
-
 /// Loads the enabled IP groups referenced by the given access rules.
 ///
 /// Group-backed rules expand against these rows at bundle time, so a group
@@ -544,9 +520,7 @@ pub fn rule_to_proto(row: &rule::Model) -> WafRule {
     }
 }
 
-fn rate_limit_to_proto(
-    row: &rate_limit_rules::Model,
-) -> RateLimitRule {
+fn rate_limit_to_proto(row: &rate_limit_rules::Model) -> RateLimitRule {
     let counting_mode = match row.counting_mode.as_str() {
         "request" => 0,
         "response" => 1,
@@ -1781,7 +1755,9 @@ pub async fn build_rule_bundle(
     let route_groups = load_route_groups(db, &routes).await?;
     let ssl = load_ssl(db, site_row.id).await?;
     let ip_rules = load_ip_access_rules(db, site_row.id).await?;
-    let ip_groups = load_ip_groups(db, site_row.id).await?;
+    let ip_groups = crate::api::ip_groups::available_to_site(site_row.id)
+        .all(db)
+        .await?;
     let referenced_groups = load_referenced_groups(db, &ip_rules).await?;
     let geo = load_geo_rules(db, site_row.id).await?;
     let challenge = load_challenge_settings(db, site_row.id).await?;
@@ -1915,10 +1891,7 @@ pub async fn build_rule_bundle(
             &groups,
             waf_settings.as_ref(),
         )),
-        rate_limit_rules: rate_limits
-            .iter()
-            .map(rate_limit_to_proto)
-            .collect(),
+        rate_limit_rules: rate_limits.iter().map(rate_limit_to_proto).collect(),
         ip_groups: ip_groups
             .iter()
             .map(|group| IpGroupSnapshot {

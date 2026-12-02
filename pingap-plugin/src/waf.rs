@@ -1636,10 +1636,12 @@ impl CompiledRateRule {
         let exception = if rule.exception_expression.trim().is_empty() {
             None
         } else {
-            match parse_expression(&rule.exception_expression).and_then(|mut expr| {
-                expr.resolve_ip_groups(ip_groups)?;
-                Ok(expr)
-            }) {
+            match parse_expression(&rule.exception_expression).and_then(
+                |mut expr| {
+                    expr.resolve_ip_groups(ip_groups)?;
+                    Ok(expr)
+                },
+            ) {
                 Ok(expr) => Some(expr),
                 Err(e) => {
                     debug!(
@@ -7132,10 +7134,14 @@ ml_threshold = 0.75
         // on it proves the site switch reached the engine level knob.
         let query =
             r#"tpl=${"freemarker.template.utility.Execute"?new()("id")}"#;
-        let plain =
-            build_site_engine(&cache_waf_config(false, Vec::new(), Vec::new()), &HashMap::new());
-        let advanced =
-            build_site_engine(&cache_waf_config(true, Vec::new(), Vec::new()), &HashMap::new());
+        let plain = build_site_engine(
+            &cache_waf_config(false, Vec::new(), Vec::new()),
+            &HashMap::new(),
+        );
+        let advanced = build_site_engine(
+            &cache_waf_config(true, Vec::new(), Vec::new()),
+            &HashMap::new(),
+        );
         assert_ne!(
             plain.inspect(&probe(query)).action,
             WafAction::Block,
@@ -7153,8 +7159,10 @@ ml_threshold = 0.75
         r.headers
             .retain(|(k, _)| !k.eq_ignore_ascii_case("User-Agent"));
         r.headers.push(("User-Agent".into(), "sqlmap/1.7".into()));
-        let enforcing =
-            build_site_engine(&cache_waf_config(false, Vec::new(), Vec::new()), &HashMap::new());
+        let enforcing = build_site_engine(
+            &cache_waf_config(false, Vec::new(), Vec::new()),
+            &HashMap::new(),
+        );
         assert_eq!(enforcing.inspect(&r).action, WafAction::Block);
 
         let mut cfg = cache_waf_config(false, Vec::new(), Vec::new());
@@ -7188,7 +7196,8 @@ ml_threshold = 0.75
     #[test]
     fn site_custom_waf_rule_can_reference_named_ip_group() {
         let mut cfg = cache_waf_config(false, Vec::new(), Vec::new());
-        let mut rule = custom_rule("trusted-only", CacheWafMode::Block, "unused");
+        let mut rule =
+            custom_rule("trusted-only", CacheWafMode::Block, "unused");
         rule.expression =
             r#"ip.src in ip.src.group("trusted_networks")"#.to_string();
         cfg.custom_rules = vec![rule];
@@ -7419,11 +7428,10 @@ ml_threshold = 0.75
 
     #[test]
     fn site_engine_monitor_categories_downgrade_to_monitor() {
-        let engine = build_site_engine(&cache_waf_config(
-            false,
-            vec!["sqli".into()],
-            Vec::new(),
-        ), &HashMap::new());
+        let engine = build_site_engine(
+            &cache_waf_config(false, vec!["sqli".into()], Vec::new()),
+            &HashMap::new(),
+        );
         let v = engine.inspect(&probe("id=1' OR 1=1 --"));
         assert_eq!(v.action, WafAction::Monitor, "details: {}", v.details);
     }
@@ -11693,29 +11701,32 @@ inspect_body = true"###,
     #[test]
     fn rate_rule_build_accepts_parameterized_characteristics() {
         let build = |characteristics: &[&str], params: &[&str]| {
-            CompiledRateRule::build(&CacheRateLimitRule {
-                response_enabled: false,
-                counting_mode: 0,
-                response_status_codes: Vec::new(),
-                id: "p".to_string(),
-                name: "rule-p".to_string(),
-                expression: String::new(),
-                exception_expression: String::new(),
-                characteristics: characteristics
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect(),
-                characteristic_params: params
-                    .iter()
-                    .map(|s| s.to_string())
-                    .collect(),
-                period_seconds: 60,
-                threshold: 10,
-                action: CacheWafAction::Block,
-                mitigation_timeout_seconds: 0,
-                enabled: true,
-                priority: 0,
-            }, &HashMap::new())
+            CompiledRateRule::build(
+                &CacheRateLimitRule {
+                    response_enabled: false,
+                    counting_mode: 0,
+                    response_status_codes: Vec::new(),
+                    id: "p".to_string(),
+                    name: "rule-p".to_string(),
+                    expression: String::new(),
+                    exception_expression: String::new(),
+                    characteristics: characteristics
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect(),
+                    characteristic_params: params
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect(),
+                    period_seconds: 60,
+                    threshold: 10,
+                    action: CacheWafAction::Block,
+                    mitigation_timeout_seconds: 0,
+                    enabled: true,
+                    priority: 0,
+                },
+                &HashMap::new(),
+            )
         };
 
         // Header names are matched case-insensitively, so the stored name is
@@ -12065,7 +12076,7 @@ inspect_body = true"###,
 
     #[tokio::test]
     async fn rate_limit_expression_matches_named_ip_group() {
-        let mut rule = rate_rule(
+        let rule = rate_rule(
             "rl-ip-group",
             vec![proto::RateLimitCharacteristics::RateLimitCharIp],
             r#"ip.src in ip.src.group("trusted_networks")"#,
@@ -12077,7 +12088,8 @@ inspect_body = true"###,
             group_key: "trusted_networks".to_string(),
             ip_ranges: vec!["203.0.113.0/24".to_string()],
         }];
-        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
+        let (_guard, _agent, _dir) =
+            install_rate_agent_with_groups(vec![rule], ip_groups).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )
@@ -12119,7 +12131,8 @@ inspect_body = true"###,
             group_key: "trusted_networks".to_string(),
             ip_ranges: vec!["203.0.113.0/24".to_string()],
         }];
-        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
+        let (_guard, _agent, _dir) =
+            install_rate_agent_with_groups(vec![rule], ip_groups).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )
@@ -12148,7 +12161,7 @@ inspect_body = true"###,
 
     #[tokio::test]
     async fn rate_limit_not_in_named_ip_group_supports_ipv6() {
-        let mut rule = rate_rule(
+        let rule = rate_rule(
             "rl-ip-group-not-in-v6",
             vec![proto::RateLimitCharacteristics::RateLimitCharIp],
             r#"ip.src not in ip.src.group("blocked_ipv6")"#,
@@ -12160,7 +12173,8 @@ inspect_body = true"###,
             group_key: "blocked_ipv6".to_string(),
             ip_ranges: vec!["2001:db8::/32".to_string()],
         }];
-        let (_guard, _agent, _dir) = install_rate_agent_with_groups(vec![rule], ip_groups).await;
+        let (_guard, _agent, _dir) =
+            install_rate_agent_with_groups(vec![rule], ip_groups).await;
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )

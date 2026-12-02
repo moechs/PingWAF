@@ -810,7 +810,7 @@
       "selectIpGroup": "Select an enabled IP group",
       "insertInclusion": "Insert in filter",
       "insertException": "Insert in exception",
-      "ipGroupsHint": "Insert a reusable IP group reference into either expression. You can edit the expression after insertion.",
+      "ipGroupsHint": "Insertion joins an existing expression and the IP group with AND. Upgrade all agents to a version that supports named IP groups before using them.",
       "noApplicableIpGroups": "No enabled IP groups are available globally or assigned to this site.",
       "ipGroupsLoadFailed": "Could not load IP groups for this site."
     },
@@ -1095,6 +1095,7 @@
       }
     },
     "caching": {
+      "insertIpGroup": "Insert in match expression",
       "title": "Caching",
       "description": "Configure edge caching rules and purge cached content.",
       "purgeAll": "Purge everything",

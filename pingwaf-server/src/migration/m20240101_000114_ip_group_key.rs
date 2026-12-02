@@ -1,7 +1,7 @@
 //! Add stable, human-readable keys to IP groups.
 //!
-//! Keys are generated from the group name and a short UUID suffix. The suffix
-//! guarantees uniqueness even when names collide; once stored, the key does
+//! Keys are generated from the group name and a short UUID suffix. A unique
+//! index enforces distinct keys. Once stored, the key does
 //! not change when the display name is edited.
 
 use sea_orm_migration::prelude::*;
@@ -26,7 +26,7 @@ impl MigrationTrait for Migration {
             .await?;
 
         // Backfill without changing group IDs or any existing group data.
-        // The UUID suffix makes the result deterministic and collision-safe.
+        // Match the slug and UUID suffix in api::ip_groups::make_group_key.
         manager
             .get_connection()
             .execute_unprepared(
@@ -36,7 +36,7 @@ impl MigrationTrait for Migration {
                            COALESCE(
                                NULLIF(
                                    trim(both '_' from lower(regexp_replace(
-                                       btrim(name),
+                                       btrim(name) COLLATE "C",
                                        '[^a-zA-Z0-9]+',
                                        '_',
                                        'g'
@@ -46,7 +46,7 @@ impl MigrationTrait for Migration {
                                'ip_group'
                            ),
                            100
-                       ) || '-' || substr(replace(id::text, '-', ''), 1, 8)
+                       ) || '-' || substr(replace(id::text, '-', ''), 1, 12)
                    WHERE group_key IS NULL"#,
             )
             .await?;

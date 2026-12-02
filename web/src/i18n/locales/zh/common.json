@@ -810,7 +810,7 @@
       "selectIpGroup": "选择已启用的 IP 组",
       "insertInclusion": "插入到筛选条件",
       "insertException": "插入到例外条件",
-      "ipGroupsHint": "将可重复使用的 IP 组引用插入任一表达式。插入后仍可编辑表达式。",
+      "ipGroupsHint": "插入时会使用 AND 连接现有表达式和 IP 组条件。使用前请将所有代理升级到支持命名 IP 组的版本。",
       "noApplicableIpGroups": "没有可全局使用或分配给此站点的已启用 IP 组。",
       "ipGroupsLoadFailed": "无法加载此站点的 IP 组。"
     },
@@ -1095,6 +1095,7 @@
       }
     },
     "caching": {
+      "insertIpGroup": "插入到匹配表达式",
       "title": "缓存",
       "description": "配置边缘缓存规则并清除缓存内容。",
       "purgeAll": "全部清除",

@@ -810,7 +810,7 @@
       "selectIpGroup": "有効な IP グループを選択",
       "insertInclusion": "フィルターに挿入",
       "insertException": "例外に挿入",
-      "ipGroupsHint": "再利用可能な IP グループ参照を式に挿入します。挿入後に式を編集できます。",
+      "ipGroupsHint": "既存の式がある場合は、IP グループの条件を AND で追加します。利用前に、すべてのエージェントを名前付き IP グループに対応したバージョンに更新してください。",
       "noApplicableIpGroups": "グローバルまたはこのサイトに割り当てられた有効な IP グループはありません。",
       "ipGroupsLoadFailed": "このサイトの IP グループを読み込めませんでした。"
     },
@@ -1095,6 +1095,7 @@
       }
     },
     "caching": {
+      "insertIpGroup": "一致条件に挿入",
       "title": "キャッシュ",
       "description": "エッジキャッシュルールを設定し、キャッシュをパージします。",
       "purgeAll": "すべてパージ",

@@ -22,6 +22,11 @@ export const ipGroupsApi = {
       query: { page_size: 50, ...query },
     }),
 
+  listForSite: (siteId: string) =>
+    apiClient.get<Pick<IpGroup, 'name' | 'group_key' | 'is_global'>[]>(
+      `/sites/${siteId}/ip-groups`,
+    ),
+
   create: (data: CreateIpGroupRequest) =>
     apiClient.post<IpGroup>('/ip-groups', data),
 

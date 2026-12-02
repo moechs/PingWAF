@@ -3289,10 +3289,14 @@ impl RuleCache {
             status: default_site_status(),
             downstream_timeout_secs: default_downstream_timeout_secs(),
             waf_config: bundle.waf.as_ref().map(Self::convert_waf_config),
-            ip_groups: bundle.ip_groups.iter().map(|group| SiteIpGroup {
-                group_key: group.group_key.clone(),
-                ip_ranges: group.ip_ranges.clone(),
-            }).collect(),
+            ip_groups: bundle
+                .ip_groups
+                .iter()
+                .map(|group| SiteIpGroup {
+                    group_key: group.group_key.clone(),
+                    ip_ranges: group.ip_ranges.clone(),
+                })
+                .collect(),
             rate_limit_rules: bundle
                 .rate_limit_rules
                 .iter()

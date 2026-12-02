@@ -41,8 +41,7 @@ use pingora::http::ResponseHeader;
 use pingora::proxy::Session;
 use pingwaf_agent::PingWafAgent;
 use pingwaf_agent::cache::{
-    CacheRule as AgentCacheRule, CacheTypeCategory, SiteIpGroup,
-    SiteRules as AgentSiteRules,
+    CacheRule as AgentCacheRule, CacheTypeCategory, SiteRules as AgentSiteRules,
 };
 use pingwaf_waf::rules::{
     EvalContext, Expression, FieldKind, evaluate, parse_expression,
@@ -1724,7 +1723,7 @@ purge_ip_list = ["192.168.1.1"]
             r#"ip.src in ip.src.group("trusted_networks")"#,
             true,
         )]);
-        site.ip_groups.push(SiteIpGroup {
+        site.ip_groups.push(pingwaf_agent::cache::SiteIpGroup {
             group_key: "trusted_networks".to_string(),
             ip_ranges: vec!["203.0.113.0/24".to_string()],
         });

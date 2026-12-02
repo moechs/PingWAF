@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ipGroupsApi } from '@/api/ipGroups'
-import type { IpGroupResponse } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Select'
 
@@ -21,31 +20,16 @@ export function IpGroupExpressionInserter({
   // Only enabled global groups and enabled groups explicitly linked to this site.
   const groupsQuery = useQuery({
     queryKey: ['sites', siteId, 'expression-ip-groups'],
-    queryFn: async () => {
-      const page = await ipGroupsApi.list({ enabled: true, page_size: 200 })
-      const groups = page.items.filter((group) => group.enabled)
-      const siteGroups = groups.filter((group) => !group.is_global)
-      const linked = await Promise.all(
-        siteGroups.map(async (group) => ({
-          id: group.id,
-          sites: await ipGroupsApi.listSites(group.id),
-        })),
-      )
-      const applicableIds = new Set(
-        linked
-          .filter(({ sites }) => sites.some((site) => site.id === siteId))
-          .map(({ id }) => id),
-      )
-      return groups.filter((group) => group.is_global || applicableIds.has(group.id))
-    },
+    queryFn: () => ipGroupsApi.listForSite(siteId),
     enabled: Boolean(siteId),
   })
 
-  const groups: IpGroupResponse[] = groupsQuery.data ?? []
+  const groups = groupsQuery.data ?? []
+  const selectedGroup = groups.find((group) => group.group_key === selectedKey)
+  const validKey = selectedGroup && /^[a-z0-9_-]{1,120}$/.test(selectedGroup.group_key)
   const insert = (target: (typeof targets)[number]) => {
-    const group = groups.find((item) => item.group_key === selectedKey)
-    if (!group) return
-    const expression = `ip.src in ip.src.group("${group.group_key}")`
+    if (!validKey) return
+    const expression = `ip.src in ip.src.group(${JSON.stringify(selectedKey)})`
     const existing = target.value.trim()
     target.onChange(existing ? `(${existing}) and ${expression}` : expression)
   }
@@ -76,7 +60,7 @@ export function IpGroupExpressionInserter({
             key={target.key}
             size="sm"
             variant="secondary"
-            disabled={!selectedKey}
+            disabled={!validKey}
             onClick={() => insert(target)}
           >
             {target.label}
