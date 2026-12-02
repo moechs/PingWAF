@@ -255,6 +255,32 @@ pub struct SslSettingsResponse {
     pub always_use_https: bool,
     pub http1_enabled: bool,
     pub http2_enabled: bool,
+    /// Whether an ACME order for this site can run at all, and on which
+    /// agents. The console's certificate dialog renders its preflight from
+    /// this instead of guessing from the agent list (the visibility rules
+    /// live on the server, in `agent_visible_site_ids`).
+    pub acme: AcmeReadiness,
+}
+
+/// Whether an ACME order for a site can run, and on which agents.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct AcmeReadiness {
+    /// `false` when no agent serving the site may issue: the order would sit
+    /// pending forever and the site would keep its generated leaf.
+    pub ready: bool,
+    /// Agents that serve the site and are marked as ACME issuers.
+    pub issuer_agents: Vec<IssuerAgentRef>,
+    /// Agents that serve the site but may not issue. The console offers to
+    /// promote one of them right where the operator sees the blocker, instead
+    /// of sending them to another page to hunt for the toggle.
+    pub candidate_agents: Vec<IssuerAgentRef>,
+}
+
+/// One agent a certificate may be issued on, as the console names it.
+#[derive(Debug, Clone, Serialize)]
+pub struct IssuerAgentRef {
+    pub id: Uuid,
+    pub name: String,
 }
 
 impl From<TlsPosture> for SslSettingsResponse {
@@ -274,6 +300,10 @@ impl From<TlsPosture> for SslSettingsResponse {
             always_use_https: posture.always_use_https,
             http1_enabled: posture.http1_enabled,
             http2_enabled: posture.http2_enabled,
+            // The handlers attach the real readiness; the default is the
+            // conservative "no issuer" state so a forgotten override cannot
+            // tell the console an order will run.
+            acme: AcmeReadiness::default(),
         }
     }
 }
@@ -627,16 +657,25 @@ const ACME_UNISSUABLE_WARNING: &str =
 /// an issuer automatically, so this is normally `false` there. A remote agent
 /// starts as a consumer and has to be marked explicitly.
 async fn acme_issuance_unavailable(state: &AppState, site_id: Uuid) -> bool {
-    let Ok(agents) = agent::Entity::find().all(&state.db).await else {
-        // A failed read must not invent a warning; the site still serves.
-        return false;
-    };
+    acme_issuer_agents(state, site_id)
+        .await
+        .is_some_and(|agents| agents.is_empty())
+}
+
+/// Agents that serve `site_id`, issuers and consumers alike.
+///
+/// `None` when the agent inventory could not be read: a failed read must not
+/// invent the "no issuer" warning, exactly as [`acme_issuance_unavailable`]
+/// has always behaved. An empty `Some` means no agent serves the site at all.
+async fn agents_serving_site(
+    state: &AppState,
+    site_id: Uuid,
+) -> Option<Vec<agent::Model>> {
+    let agents = agent::Entity::find().all(&state.db).await.ok()?;
+    let mut serving = Vec::new();
     for row in agents {
-        if !row.acme_issuer {
-            continue;
-        }
         match crate::grpc::agent_visible_site_ids(&state.db, &row).await {
-            Ok(visible) if visible.contains(&site_id) => return false,
+            Ok(visible) if visible.contains(&site_id) => serving.push(row),
             Ok(_) => {},
             Err(err) => tracing::warn!(
                 agent_id = %row.id,
@@ -645,7 +684,62 @@ async fn acme_issuance_unavailable(state: &AppState, site_id: Uuid) -> bool {
             ),
         }
     }
-    true
+    Some(serving)
+}
+
+/// Agents that serve `site_id` and are allowed to run its ACME order.
+///
+/// An empty `Some` means the order can never run — `scope_acme_for_agent`
+/// strips the ACME material from every bundle in that case — which the
+/// console turns into a blocking preflight warning.
+async fn acme_issuer_agents(
+    state: &AppState,
+    site_id: Uuid,
+) -> Option<Vec<agent::Model>> {
+    Some(
+        agents_serving_site(state, site_id)
+            .await?
+            .into_iter()
+            .filter(|row| row.acme_issuer)
+            .collect(),
+    )
+}
+
+/// Whether an ACME order for `site_id` can run, on which agents, and which
+/// serving agents could be promoted to make it run.
+pub(crate) async fn acme_readiness(
+    state: &AppState,
+    site_id: Uuid,
+) -> AcmeReadiness {
+    let Some(agents) = agents_serving_site(state, site_id).await else {
+        // Unknown inventory: stay optimistic, as the list warning does.
+        return AcmeReadiness {
+            ready: true,
+            issuer_agents: Vec::new(),
+            candidate_agents: Vec::new(),
+        };
+    };
+    let mut issuer_agents = Vec::new();
+    let mut candidate_agents = Vec::new();
+    for row in agents {
+        let reference = IssuerAgentRef {
+            id: row.id,
+            name: row
+                .display_name
+                .filter(|name| !name.trim().is_empty())
+                .unwrap_or(row.hostname),
+        };
+        if row.acme_issuer {
+            issuer_agents.push(reference);
+        } else {
+            candidate_agents.push(reference);
+        }
+    }
+    AcmeReadiness {
+        ready: !issuer_agents.is_empty(),
+        issuer_agents,
+        candidate_agents,
+    }
 }
 
 /// Whether a certificate row is an ACME order still waiting for its material.
@@ -2075,7 +2169,9 @@ async fn get_ssl_settings(
     load_site_read(&state.db, id, &current).await?;
 
     let posture = load_tls_posture(&state, id).await?;
-    Ok(Json(posture.into()))
+    let mut response: SslSettingsResponse = posture.into();
+    response.acme = acme_readiness(&state, id).await;
+    Ok(Json(response))
 }
 
 /// `PUT /api/v1/sites/{site_id}/ssl-settings`
@@ -2099,7 +2195,9 @@ async fn update_ssl_settings(
     touch_site(&state, id).await?;
     notify_config_changed(&state, id, Some(&current.email)).await;
 
-    Ok(Json(posture.into()))
+    let mut response: SslSettingsResponse = posture.into();
+    response.acme = acme_readiness(&state, id).await;
+    Ok(Json(response))
 }
 
 /// Loads a certificate scoped to a site.
@@ -2128,6 +2226,11 @@ pub struct GlobalListQuery {
     /// Filter on the certificate status (`active`, `pending`, …).
     #[serde(default)]
     pub status: Option<String>,
+    /// Restrict the list to the certificates one agent is allowed to issue.
+    /// The agent page uses it to answer "which certificates depend on this
+    /// node"; consumers never appear here.
+    #[serde(default)]
+    pub issuer_agent_id: Option<String>,
     #[serde(flatten)]
     pub pagination: Pagination,
 }
@@ -2203,6 +2306,11 @@ async fn list_all_certificates(
             )));
         }
         condition = condition.add(site_certificates::Column::Status.eq(status));
+    }
+    if let Some(raw) = non_empty(&query.issuer_agent_id) {
+        let agent_id = parse_uuid(&raw, "issuer agent id")?;
+        condition = condition
+            .add(site_certificates::Column::AcmeIssuerAgentId.eq(agent_id));
     }
 
     let paginator = certificate_list_query()

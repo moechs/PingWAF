@@ -52,6 +52,11 @@ pub mod sites {
         /// Extra hostnames served by the same site, each with the same
         /// routing, WAF and cache configuration as `domain`.
         pub alternate_domains: Vec<String>,
+        /// Clusters (agent tags) this site is delivered to. Empty keeps the
+        /// legacy behaviour (the agent's own site scope decides); non-empty
+        /// makes the tag match authoritative, so the site's rules, TLS posture
+        /// and certificate follow every agent carrying one of these tags.
+        pub target_tags: Vec<String>,
         pub status: String,
         pub plan: String,
         /// Disk budget, in MiB, the agents may use for this site's cache.

@@ -20,8 +20,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::api::common::{
-    load_site_read, non_empty, parse_optional_datetime, parse_uuid,
-    require_write, scope_site, Page, Pagination, MAX_PURGE_URLS,
+    load_site_read, non_empty, normalise_tags, parse_optional_datetime,
+    parse_uuid, require_write, scope_site, Page, Pagination, MAX_PURGE_URLS,
 };
 use crate::api::error::ApiError;
 use crate::api::keys::mint_key;
@@ -78,6 +78,9 @@ pub struct AgentResponse {
     /// credentials. Consumer-only edges are false: they serve the PEM without
     /// ever seeing the provider token.
     pub acme_issuer: bool,
+    /// Operator-assigned cluster labels. A site whose `target_tags` intersect
+    /// these is delivered to this agent regardless of its site scope.
+    pub tags: Vec<String>,
     /// Sites assigned to a `selected` agent (empty for `all`).
     pub site_ids: Vec<Uuid>,
     /// Domains matching `site_ids`, in the same order.
@@ -240,6 +243,11 @@ pub struct UpdateAgentRequest {
     /// receiving `acme_dns_config` and stops opening orders.
     #[serde(default)]
     pub acme_issuer: Option<bool>,
+    /// Replaces the whole tag list; absent leaves it alone, `[]` clears it.
+    /// A change re-pushes the agent's bundle, because visibility (which sites
+    /// a tag-targeted site delivers to) changes with it.
+    #[serde(default)]
+    pub tags: Option<Vec<String>>,
 }
 
 /// Deserializes a present-but-nullable field into `Option<Option<T>>`.
@@ -956,6 +964,7 @@ async fn update(
         .map(normalise_ingress_addr)
         .transpose()?;
     let previous_issuer = row.acme_issuer;
+    let previous_tags = row.tags.clone();
     let mut active: agent::ActiveModel = row.into();
     let mut renamed = false;
     if let Some(display_name) = payload.display_name {
@@ -973,6 +982,12 @@ async fn update(
         issuer_changed = previous_issuer != acme_issuer;
         active.acme_issuer = Set(acme_issuer);
     }
+    let mut tags_changed = false;
+    if let Some(tags) = payload.tags {
+        let tags = normalise_tags(&tags)?;
+        tags_changed = previous_tags != tags;
+        active.tags = Set(tags);
+    }
     active.update(&state.db).await?;
 
     tracing::info!(
@@ -980,16 +995,22 @@ async fn update(
         renamed,
         ingress_changed,
         issuer_changed,
+        tags_changed,
         "agent updated"
     );
 
-    // The flag decides whether the next bundle carries the ACME credentials
-    // and the issuance task, so the agent has to receive the new scope now.
-    if issuer_changed {
+    // Both flags decide what the next bundle contains: the issuer scope picks
+    // the ACME material, and the tags pick which tag-targeted sites the agent
+    // may see. Either way the agent has to receive the new scope now.
+    if issuer_changed || tags_changed {
         if let Err(err) =
             crate::grpc::repush_agent_config(&state.db, &state.agents, id).await
         {
-            tracing::warn!(agent_id = %id, error = %err, "could not push the ACME issuer scope change");
+            tracing::warn!(
+                agent_id = %id,
+                error = %err,
+                "could not push the agent scope change"
+            );
         }
     }
 
@@ -1360,6 +1381,7 @@ async fn enrich(
             site_id: row.site_id,
             site_scope: row.site_scope.clone(),
             acme_issuer: row.acme_issuer,
+            tags: row.tags.clone(),
             site_ids,
             site_domains,
             name: row

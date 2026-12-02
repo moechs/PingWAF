@@ -49,6 +49,8 @@ export const agentsApi = {
       display_name?: string | null
       tunnel_ingress_addr?: string | null
       acme_issuer?: boolean
+      /** Replaces the whole list; an empty array clears it. */
+      tags?: string[]
     },
   ) => apiClient.patch<Agent>(`/agents/${id}`, data),
 

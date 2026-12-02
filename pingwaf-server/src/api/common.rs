@@ -449,6 +449,49 @@ pub(crate) async fn purge_target_agents(
     Ok(agent::Entity::find().filter(condition).all(db).await?)
 }
 
+/// Maximum number of tags one agent or site may carry.
+pub const MAX_TAGS: usize = 32;
+
+/// Longest single tag.
+pub const MAX_TAG_LEN: usize = 64;
+
+/// Normalises an operator-supplied tag list.
+///
+/// Lowercase, trimmed, deduplicated and bounded. The character set is what a
+/// cluster label needs (`region:hk`, `role:edge`, `tier-1`): a tag is a
+/// selector, not free text, so a typo has to fail loudly instead of silently
+/// never matching a node.
+pub fn normalise_tags(values: &[String]) -> Result<Vec<String>, ApiError> {
+    let mut out: Vec<String> = Vec::with_capacity(values.len());
+    for raw in values {
+        let tag = raw.trim().to_ascii_lowercase();
+        if tag.is_empty() {
+            continue;
+        }
+        if tag.len() > MAX_TAG_LEN {
+            return Err(ApiError::BadRequest(format!(
+                "invalid tag '{raw}': must be 1-{MAX_TAG_LEN} characters"
+            )));
+        }
+        if !tag.chars().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | ':')
+        }) {
+            return Err(ApiError::BadRequest(format!(
+                "invalid tag '{raw}': only letters, digits, '-', '_', '.' and ':' are allowed"
+            )));
+        }
+        if !out.contains(&tag) {
+            out.push(tag);
+        }
+    }
+    if out.len() > MAX_TAGS {
+        return Err(ApiError::BadRequest(format!(
+            "too many tags: at most {MAX_TAGS} are allowed"
+        )));
+    }
+    Ok(out)
+}
+
 /// Trims an optional filter string, turning blanks into `None`.
 pub fn non_empty(value: &Option<String>) -> Option<String> {
     value
@@ -756,6 +799,31 @@ pub fn map_domain_conflict(err: DbErr) -> ApiError {
 mod tests {
     use super::*;
 
+    /// Tags are selectors: a typo has to be rejected, not silently stored as
+    /// a cluster nobody belongs to.
+    #[test]
+    fn tags_are_normalised_and_validated() {
+        let tags = normalise_tags(&[
+            " Region:HK ".to_string(),
+            "region:hk".to_string(),
+            "".to_string(),
+            "Role_Edge".to_string(),
+        ])
+        .expect("valid tags");
+        assert_eq!(tags, vec!["region:hk", "role_edge"]);
+
+        assert!(normalise_tags(&["bad tag".to_string()]).is_err());
+        assert!(normalise_tags(&["a/b".to_string()]).is_err());
+        assert!(normalise_tags(&["x".repeat(MAX_TAG_LEN + 1)]).is_err());
+        let too_many: Vec<String> =
+            (0..=MAX_TAGS).map(|i| format!("t{i}")).collect();
+        assert!(normalise_tags(&too_many).is_err());
+        assert_eq!(
+            normalise_tags(&[]).expect("empty is valid"),
+            Vec::<String>::new()
+        );
+    }
+
     /// The `total_truncated` flag must be absent (not `false`) on exact
     /// counts, so the wire format of every existing list endpoint stays
     /// byte-identical, and present only when a listing really is capped.
@@ -928,6 +996,7 @@ mod tests {
             name: "shop".to_string(),
             domain: "*.example.com".to_string(),
             alternate_domains: Vec::new(),
+            target_tags: Vec::new(),
             status: "active".to_string(),
             plan: "free".to_string(),
             cache_quota_mb: 1024,

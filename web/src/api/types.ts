@@ -114,6 +114,16 @@ export interface UpdateProfileRequest {
 export type SiteStatus = 'active' | 'paused' | 'pending'
 
 /** `api::sites::SiteResponse` */
+/** `api::sites::SiteTlsSummary` — the list badge's source of truth. */
+export interface SiteTlsSummary {
+  https_enabled: boolean
+  /** True while the edge presents the generated self-signed leaf. */
+  serving_self_signed: boolean
+  /** Status of the selected certificate row; null for the generated leaf. */
+  certificate_status: string | null
+  expires_at: string | null
+}
+
 export interface Site {
   id: string
   name: string
@@ -121,6 +131,12 @@ export interface Site {
   domain: string
   /** Extra hostnames served by the same site configuration. */
   alternate_domains: string[]
+  /**
+   * Agent-tag clusters this site is delivered to. Empty = the agent's own
+   * site scope decides; non-empty = tag match is authoritative for the
+   * site's rules, TLS posture and certificate.
+   */
+  target_tags: string[]
   status: SiteStatus | string
   plan: string
   /** Disk budget, in MiB, the agents may use for this site's cache. */
@@ -136,6 +152,8 @@ export interface Site {
    * `cache_max_file_size_mb`.
    */
   cache_type_limits_mb?: Record<string, number> | null
+  /** TLS state for the list badge; null on responses that do not load it. */
+  tls?: SiteTlsSummary | null
   /** Site sits behind a CDN/proxy: derive the client IP from `trusted_header`. */
   trust_proxy_headers: boolean
   /** Forwarded header trusted when `trust_proxy_headers` is on. */
@@ -267,6 +285,13 @@ export interface SslConfig {
   min_tls_version: TlsVersion | string
   max_tls_version: TlsVersion | string | null
   self_signed: boolean
+  /**
+   * Whether the certificate the edge actually presents is the generated
+   * self-signed leaf — true in self-signed mode, and also while an ACME order
+   * or a selected certificate cannot serve yet (issue #132). Browsers reject
+   * it, so the console warns whenever this is true and HTTPS is on.
+   */
+  serving_self_signed: boolean
   certificate_id: string | null
   mtls_enabled: boolean
   has_mtls_client_ca: boolean
@@ -298,6 +323,8 @@ export interface CreateSiteRequest {
   domain: string
   /** Extra hostnames (wildcards allowed) the site also answers on. */
   alternate_domains?: string[]
+  /** Agent-tag clusters this site is delivered to. */
+  target_tags?: string[]
   /**
    * Origin the site proxies to — a CDN/WAF hostname or the application itself.
    * Required: a site without an origin cannot serve traffic.
@@ -325,6 +352,8 @@ export interface UpdateSiteRequest {
   domain?: string
   /** Replaces the whole list; an empty array clears it. */
   alternate_domains?: string[]
+  /** Replaces the tag list; an empty array restores the per-agent scope. */
+  target_tags?: string[]
   status?: string
   plan?: string
   /** Site sits behind a CDN/proxy: derive the client IP from `trusted_header`. */
@@ -1159,6 +1188,8 @@ export interface Agent {
    * credentials. Consumers serve the distributed PEM without seeing the token.
    */
   acme_issuer: boolean
+  /** Operator-assigned cluster labels; tag-targeted sites follow these. */
+  tags: string[]
   /** Sites assigned to a selected agent; empty for `all`. */
   site_ids: string[]
   /** Domains matching `site_ids`, in order. */
@@ -1823,6 +1854,8 @@ export interface CertificateSummary {
 export interface CertificateListQuery extends PaginationQuery {
   site_id?: string
   status?: string
+  /** Only the certificates one agent is allowed to issue. */
+  issuer_agent_id?: string
 }
 
 export interface CreateSslRequest {
@@ -1870,6 +1903,23 @@ export interface SslSettings {
   http1_enabled: boolean
   /** Serve HTTP/2; multiplexes requests over one connection (default true). */
   http2_enabled: boolean
+  /** Whether an ACME order for this site can run, and on which agents. */
+  acme: AcmeReadiness
+}
+
+/** `api::ssl::AcmeReadiness` — preflight for the certificate dialog. */
+export interface AcmeReadiness {
+  /** False when no agent serving the site may issue: the order never runs. */
+  ready: boolean
+  issuer_agents: IssuerAgentRef[]
+  /** Agents serving the site that may not issue — promotable in place. */
+  candidate_agents: IssuerAgentRef[]
+}
+
+/** `api::ssl::IssuerAgentRef` — one agent an ACME order may run on. */
+export interface IssuerAgentRef {
+  id: string
+  name: string
 }
 
 /** `api::sites::TlsPostureRequest` — the write side of `SslSettings`. */
@@ -3162,4 +3212,18 @@ export interface UpdateVisitorRequest {
   password?: string
   /** Replaces the whole grant list when present. */
   site_ids?: string[]
+}
+
+/** `api::tags::TagSummary` — one tag in the vocabulary. */
+export interface TagSummary {
+  tag: string
+  /** Agents carrying the tag, within the caller's visibility. */
+  agent_count: number
+  /** Sites targeting the tag, within the caller's visibility. */
+  site_count: number
+}
+
+/** `api::tags::TagList` */
+export interface TagList {
+  items: TagSummary[]
 }

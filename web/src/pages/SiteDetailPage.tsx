@@ -34,6 +34,7 @@ import { useCanWrite, useSiteDetail } from '@/hooks'
 import { useAnyUnsaved, useUnsavedGuard } from '@/hooks/useUnsavedGuard'
 import { useSiteStore } from '@/stores/siteStore'
 import { centeredTabScrollLeft } from './siteDetailTabs'
+import { shouldWarnSelfSigned } from './siteDetailBanners'
 import type { SiteStatus } from '@/api/types'
 
 const STATUS_TONE: Record<SiteStatus, 'success' | 'warning' | 'neutral'> = {
@@ -65,6 +66,10 @@ export function SiteDetailPage() {
   // The per-site detail bundles the SSL state: with a certificate the site is
   // safely reachable over HTTPS, otherwise fall back to plain HTTP.
   const hasCertificate = Boolean(detail.data?.ssl?.has_certificate)
+  // A generated self-signed leaf completes the handshake but no browser
+  // trusts it. Say so here — this is the page a site lands on right after
+  // creation — instead of leaving it to the SSL tab.
+  const warnsSelfSigned = shouldWarnSelfSigned(detail.data?.ssl)
   const visitTitle = hasCertificate
     ? t('pages.siteDetail.visitSite')
     : t('pages.siteDetail.visitSiteHttpHint')
@@ -298,6 +303,31 @@ export function SiteDetailPage() {
         <div className="mb-4 flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-fg">
           <Warning weight="duotone" className="mt-0.5 h-4 w-4 shrink-0 text-fg" />
           <p>{t('common.siteBanners.observationMode')}</p>
+        </div>
+      )}
+
+      {/* The edge presents a generated self-signed leaf: every browser warns
+          until ACME completes or a real certificate is uploaded/selected. */}
+      {!paused && warnsSelfSigned && (
+        <div className="mb-4 flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-fg">
+          <Warning weight="duotone" className="mt-0.5 h-4 w-4 shrink-0 text-fg" />
+          <div className="flex flex-col gap-1.5">
+            <p>{t('common.siteBanners.selfSignedCertificate')}</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                to={`/ssl?site=${siteId}&new=1&mode=acme`}
+                className="font-medium underline underline-offset-2"
+              >
+                {t('pages.siteDetail.applyCertificate')}
+              </Link>
+              <Link
+                to={`/sites/${siteId}/ssl`}
+                className="font-medium underline underline-offset-2"
+              >
+                {t('common.siteBanners.selfSignedCertificateAction')}
+              </Link>
+            </div>
+          </div>
         </div>
       )}
 

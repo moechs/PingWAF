@@ -553,6 +553,7 @@ A new site starts with HTTPS enabled and a **self-signed certificate** the contr
   "name": "My Site",
   "domain": "example.com",
   "alternate_domains": ["*.example.com"],
+  "target_tags": ["region:hk"],
   "upstream_address": "10.0.1.50:3000",
   "upstream_name": "origin",
   "upstream_tls": false,
@@ -561,7 +562,15 @@ A new site starts with HTTPS enabled and a **self-signed certificate** the contr
 }
 ```
 
-**Response (201):** Site object.
+`target_tags` names the agent-tag clusters the site is delivered to. When
+non-empty, the tag match outranks each agent's own site scope: every agent
+carrying **any** of the tags receives the site's whole bundle (rules, routes,
+TLS posture and certificate). Empty (the default) keeps the per-agent
+behaviour. Tags are normalised like the agent's (lowercase, `[a-z0-9._:-]`,
+max 64 chars, 32 per site); a change re-pushes the site to the agents that
+gained it and pushes a fresh bundle to the agents that lost it.
+
+**Response (201):** Site object (including `target_tags`).
 
 ### GET /sites/{site_id}
 
@@ -578,6 +587,8 @@ Update site fields, including the status that pauses and resumes a site:
 Only the fields present in the body are touched. `alternate_domains` replaces
 the whole list when present; `[]` clears it. Changing `domain` or
 `alternate_domains` re-runs the cross-site hostname checks above.
+`target_tags` likewise replaces the delivery clusters; `[]` restores the
+per-agent site scope.
 
 Reverse-proxy trust fields: set `trust_proxy_headers: true` when the site is
 behind a CDN/reverse proxy and `trusted_header` names the header the client IP
@@ -2089,12 +2100,14 @@ address, and/or the ACME issuer scope. Requires write access (non-viewer).
 {
   "display_name": "edge-01 (backup)",
   "tunnel_ingress_addr": "edge1.example.com:9443",
-  "acme_issuer": true
+  "acme_issuer": true,
+  "tags": ["region:hk", "role:edge"]
 }
 ```
 
 **Response (200):** the updated agent object (same shape as the list
-items), with `display_name` / `tunnel_ingress_addr` reflecting the new values.
+items), with `display_name` / `tunnel_ingress_addr` / `tags` reflecting the
+new values.
 
 Rules:
 
@@ -2117,6 +2130,11 @@ Rules:
   issuer is marked automatically. A remote agent that should issue must be
   marked here; a change takes effect immediately and is re-pushed to the node.
   The response carries `acme_issuer` on every agent read.
+- `tags` (array of strings) replaces the whole tag list; `[]` clears it and
+  an absent field leaves it alone. Tags are lowercased, trimmed and
+  deduplicated, limited to 64 characters from `[a-z0-9._:-]`, at most 32 per
+  agent. A change re-pushes the node's bundle: a site with matching
+  `target_tags` starts (or stops) reaching it.
 - At most `100` characters; control characters are rejected (`display_name
   must be at most 100 characters` / `display_name must not contain control
   characters`).
@@ -2227,6 +2245,26 @@ Semantics worth knowing before you reach for it:
   `log_batch_size` batch, so the flush never turns into an unbounded send
   loop. An entry is given up only when the control plane refuses it on its
   own while storing others from the same batch.
+
+### GET /tags
+
+The tag vocabulary with counts, for the agent and site editors. Requires
+authentication; an admin sees the whole deployment, a user only the agents of
+their API keys and their own sites.
+
+**Response (200):**
+```json
+{
+  "items": [
+    { "tag": "region:hk", "agent_count": 3, "site_count": 2 },
+    { "tag": "role:edge", "agent_count": 5, "site_count": 0 }
+  ]
+}
+```
+
+Tags are normalised on write (lowercase, `[a-z0-9._:-]`, 1–64 characters, at
+most 32 per agent or site). The endpoint only aggregates: renaming a tag is
+editing the rows that carry it.
 
 ---
 
