@@ -21,10 +21,12 @@ verbatim for reference and attribution, and is not maintained here.
   previously installed ring, which has no ML-KEM, so the rustls edge had no PQ
   at all. Origin pools pin their own policy (`inherit` follows the deployment
   setting) and the SSL page exposes the downstream mode. The site SSL page
-  now shows a TLS posture card (protocol, preferred key exchange, PQ state,
-  certificate key/signature, backend) and the origin pools' latest probe
-  state; the negotiated-group telemetry and the upstream probe follow in the
-  next phase.
+  now shows a TLS posture card (protocol, key exchange, PQ state, certificate
+  key/signature, backend). The negotiated group and TLS version come from the
+  edge: the OpenSSL handshake callback records them and the agent reports
+  them on the heartbeat, so the card shows the real `X25519MLKEM768` sample
+  once a handshake has happened (the configured preference is shown before
+  that). The upstream probe follows in the next phase.
 
 ## [PingWAF 0.33.20] — 2026-12-03
 

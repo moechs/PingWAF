@@ -1036,6 +1036,22 @@ impl ControlPlaneClient {
                                 .collect()
                         })
                         .unwrap_or_default(),
+                    // Negotiated downstream TLS posture per site, recorded by
+                    // the proxy on each new handshake.
+                    tls_posture: pingap_core::tls_posture_snapshot()
+                        .into_iter()
+                        .filter_map(|(location, sample)| {
+                            let site_id = location.strip_suffix("_loc")?;
+                            Some(proto::TlsPosture {
+                                site_id: site_id.to_string(),
+                                tls_version: sample
+                                    .tls_version
+                                    .unwrap_or_default(),
+                                kx_group: sample.kx_group.unwrap_or_default(),
+                                pq: sample.pq.unwrap_or(false),
+                            })
+                        })
+                        .collect(),
                 };
 
                 if hb_tx.send(hb).await.is_err() {

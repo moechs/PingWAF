@@ -322,8 +322,12 @@ export interface SslConfig {
   cert_key_type: string | null
   /** Signature algorithm of the certificate the edge presents. */
   cert_signature_algorithm: string | null
-  /** TLS 1.3 group the listener prefers (configured). */
+  /** Negotiated TLS 1.3 group, or the configured preference. */
   downstream_kx_group: string
+  /** `negotiated` when the value came from an agent sample. */
+  downstream_kx_source: string
+  /** Negotiated TLS version from the latest sample, when any. */
+  negotiated_tls_version: string | null
   /** `hybrid`, `classical` or `unavailable`. */
   downstream_pq: string
   /** Every origin pool's latest probe negotiated PQ; null = no probe yet. */

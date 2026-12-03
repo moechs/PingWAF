@@ -331,6 +331,14 @@ pub mod site_ssl {
         /// Downstream post-quantum key-exchange policy: `prefer` (default),
         /// `require` or `off`.
         pub pq_mode: String,
+        /// Negotiated TLS version from the latest agent heartbeat sample.
+        pub last_tls_version: Option<String>,
+        /// Negotiated key-exchange group from the latest sample.
+        pub last_kx_group: Option<String>,
+        /// Whether the latest sample negotiated a hybrid PQ group.
+        pub last_pq: Option<bool>,
+        /// When the latest sample arrived.
+        pub last_posture_at: Option<DateTimeUtc>,
         pub created_at: DateTimeUtc,
     }
 

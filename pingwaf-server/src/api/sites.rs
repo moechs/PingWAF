@@ -405,9 +405,14 @@ pub struct SslResponse {
     pub cert_key_type: Option<String>,
     /// Signature algorithm of the certificate the edge presents.
     pub cert_signature_algorithm: Option<String>,
-    /// The TLS 1.3 group the listener prefers (configured; a negotiated
-    /// sample requires the edge's handshake telemetry).
+    /// The TLS 1.3 group the listener negotiated, or the configured
+    /// preference when no handshake sample has arrived.
     pub downstream_kx_group: String,
+    /// `negotiated` when the value came from an agent handshake sample,
+    /// `configured` otherwise.
+    pub downstream_kx_source: String,
+    /// The negotiated TLS version from the latest sample, when any.
+    pub negotiated_tls_version: Option<String>,
     /// `hybrid`, `classical` or `unavailable`.
     pub downstream_pq: String,
     /// Whether the latest origin probe of every pool negotiated PQ; `None`
@@ -535,8 +540,21 @@ impl From<site_ssl::Model> for SslResponse {
                 .as_deref()
                 .and_then(cert_key_info)
                 .map(|(_, signature)| signature),
-            downstream_kx_group: configured_kx_group(&model.pq_mode),
-            downstream_pq: downstream_pq_label(&model.pq_mode),
+            downstream_kx_group: model
+                .last_kx_group
+                .clone()
+                .unwrap_or_else(|| configured_kx_group(&model.pq_mode)),
+            downstream_kx_source: if model.last_kx_group.is_some() {
+                "negotiated".to_string()
+            } else {
+                "configured".to_string()
+            },
+            negotiated_tls_version: model.last_tls_version.clone(),
+            downstream_pq: match model.last_pq {
+                Some(true) => "hybrid".to_string(),
+                Some(false) => "classical".to_string(),
+                None => downstream_pq_label(&model.pq_mode),
+            },
             upstream_pq: None,
             self_signed: model.self_signed,
             serving_self_signed,
@@ -1582,6 +1600,10 @@ pub(crate) async fn save_tls_posture<C: ConnectionTrait>(
                 min_tls_version: Set(tls_version::TLS_12.to_string()),
                 max_tls_version: Set(None),
                 pq_mode: Set(pq_mode::PREFER.to_string()),
+                last_tls_version: Set(None),
+                last_kx_group: Set(None),
+                last_pq: Set(None),
+                last_posture_at: Set(None),
                 self_signed: Set(false),
                 certificate_id: Set(None),
                 mtls_enabled: Set(false),
@@ -3733,6 +3755,10 @@ async fn upsert_ssl(
                 min_tls_version: Set(tls_version::TLS_12.to_string()),
                 max_tls_version: Set(None),
                 pq_mode: Set(pq_mode::PREFER.to_string()),
+                last_tls_version: Set(None),
+                last_kx_group: Set(None),
+                last_pq: Set(None),
+                last_posture_at: Set(None),
                 self_signed: Set(false),
                 certificate_id: Set(None),
                 mtls_enabled: Set(false),
@@ -4956,6 +4982,10 @@ mod tests {
             min_tls_version: tls_version::TLS_12.to_string(),
             max_tls_version: None,
             pq_mode: "prefer".to_string(),
+            last_tls_version: None,
+            last_kx_group: None,
+            last_pq: None,
+            last_posture_at: None,
             self_signed: false,
             certificate_id: None,
             mtls_enabled: false,
@@ -5002,6 +5032,10 @@ mod tests {
                 min_tls_version: tls_version::TLS_12.to_string(),
                 max_tls_version: None,
                 pq_mode: "prefer".to_string(),
+                last_tls_version: None,
+                last_kx_group: None,
+                last_pq: None,
+                last_posture_at: None,
                 self_signed,
                 certificate_id: None,
                 mtls_enabled: false,
@@ -5076,6 +5110,10 @@ mod tests {
                 min_tls_version: tls_version::TLS_12.to_string(),
                 max_tls_version: None,
                 pq_mode: "prefer".to_string(),
+                last_tls_version: None,
+                last_kx_group: None,
+                last_pq: None,
+                last_posture_at: None,
                 self_signed,
                 certificate_id,
                 mtls_enabled: false,

@@ -5002,6 +5002,7 @@ dependencies = [
  "ahash",
  "arc-swap",
  "async-trait",
+ "foreign-types",
  "nanoid",
  "pingap-config",
  "pingap-core",

@@ -1516,7 +1516,8 @@
       "postureUnknown": "不明",
       "pqHybrid": "ハイブリッド PQ",
       "pqClassical": "古典",
-      "pqUnavailable": "利用不可"
+      "pqUnavailable": "利用不可",
+      "postureConfigured": "設定値"
     },
     "traffic": {
       "aiBots": {

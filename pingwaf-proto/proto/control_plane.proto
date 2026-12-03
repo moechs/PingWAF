@@ -206,6 +206,21 @@ message AgentHeartbeat {
 
   // Connector sessions this agent currently holds, for the tunnel page.
   repeated TunnelSessionReport tunnel_sessions = 26;
+
+  // Latest downstream TLS posture observed per site (negotiated TLS version
+  // and key-exchange group). Absent on agents that predate the field.
+  repeated TlsPosture tls_posture = 27;
+}
+
+/// The downstream TLS posture the agent last observed for one site.
+message TlsPosture {
+  string site_id = 1;
+  /// Negotiated TLS version, e.g. `TLSv1.3`.
+  string tls_version = 2;
+  /// Negotiated key-exchange group, e.g. `X25519MLKEM768`.
+  string kx_group = 3;
+  /// Whether the group is a hybrid post-quantum one.
+  bool pq = 4;
 }
 
 // Backend health of one upstream, reported per heartbeat.

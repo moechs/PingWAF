@@ -1516,7 +1516,8 @@
       "postureUnknown": "Unknown",
       "pqHybrid": "Hybrid PQ",
       "pqClassical": "Classical",
-      "pqUnavailable": "Unavailable"
+      "pqUnavailable": "Unavailable",
+      "postureConfigured": "configured"
     },
     "traffic": {
       "aiBots": {

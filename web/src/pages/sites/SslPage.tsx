@@ -1746,14 +1746,22 @@ function TlsPostureCard({ siteId }: { siteId: string }) {
         ? t('pages.ssl.postureYes')
         : t('pages.ssl.postureNo')
 
+  const kx =
+    ssl.downstream_kx_source === 'negotiated'
+      ? ssl.downstream_kx_group
+      : `${ssl.downstream_kx_group} (${t('pages.ssl.postureConfigured')})`
   const rows: Array<[string, string]> = [
     [
       t('pages.ssl.postureProtocol'),
-      `${ssl.min_tls_version} – ${
-        ssl.max_tls_version ?? t('pages.ssl.postureNoUpperBound')
-      }`,
+      ssl.negotiated_tls_version
+        ? `${ssl.negotiated_tls_version} (${ssl.min_tls_version} – ${
+            ssl.max_tls_version ?? t('pages.ssl.postureNoUpperBound')
+          })`
+        : `${ssl.min_tls_version} – ${
+            ssl.max_tls_version ?? t('pages.ssl.postureNoUpperBound')
+          }`,
     ],
-    [t('pages.ssl.postureKx'), ssl.downstream_kx_group],
+    [t('pages.ssl.postureKx'), kx],
     [t('pages.ssl.posturePq'), pq],
     [t('pages.ssl.postureCert'), cert],
     [t('pages.ssl.postureBackend'), backend],

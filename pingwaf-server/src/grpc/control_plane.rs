@@ -61,7 +61,7 @@ use crate::models::{
     access_log, action, agent, agent_blocked_ip, agent_metric, agent_sites,
     agent_status, api_key, certificate_events, certificate_links, geo_rules,
     host_sample, ip_access_rules, path_exceptions, security_event, site,
-    site_basic_auth, site_certificates, site_oidc, tunnel_connector,
+    site_basic_auth, site_certificates, site_oidc, site_ssl, tunnel_connector,
     tunnel_session, tunnel_status,
 };
 
@@ -2100,6 +2100,41 @@ async fn persist_heartbeat(
         tracing::warn!(%agent_id, error = %err, "could not persist heartbeat");
     }
 
+    // Latest downstream TLS posture per site. Best-effort: a missing row
+    // (a site deleted between the handshake and the heartbeat) is skipped.
+    for posture in &message.tls_posture {
+        let Some(site_id) = parse_optional_uuid(&posture.site_id) else {
+            continue;
+        };
+        if posture.kx_group.is_empty() && posture.tls_version.is_empty() {
+            continue;
+        }
+        let Ok(Some(row)) = site_ssl::Entity::find()
+            .filter(site_ssl::Column::SiteId.eq(site_id))
+            .one(db)
+            .await
+        else {
+            continue;
+        };
+        let mut active: site_ssl::ActiveModel = row.into();
+        if !posture.tls_version.is_empty() {
+            active.last_tls_version = Set(Some(posture.tls_version.clone()));
+        }
+        if !posture.kx_group.is_empty() {
+            active.last_kx_group = Set(Some(posture.kx_group.clone()));
+        }
+        active.last_pq = Set(Some(posture.pq));
+        active.last_posture_at = Set(Some(Utc::now()));
+        if let Err(err) = active.update(db).await {
+            tracing::warn!(
+                %agent_id,
+                %site_id,
+                error = %err,
+                "could not persist the TLS posture sample"
+            );
+        }
+    }
+
     persist_site_certificates(db, &message.site_statuses).await;
 
     // This sweep scans for stale pending rows; it is not part of liveness and
@@ -4031,8 +4066,13 @@ fn filter_heartbeat_sites(heartbeat: &mut AgentHeartbeat, visible: &[Uuid]) {
     heartbeat
         .blocked_ips
         .retain(|blocked| site_stamp_is_visible(&blocked.site_id, visible));
+    let posture_before = heartbeat.tls_posture.len();
+    heartbeat
+        .tls_posture
+        .retain(|posture| site_stamp_is_visible(&posture.site_id, visible));
     let dropped = (statuses_before - heartbeat.site_statuses.len())
-        + (blocked_before - heartbeat.blocked_ips.len());
+        + (blocked_before - heartbeat.blocked_ips.len())
+        + (posture_before - heartbeat.tls_posture.len());
     if dropped > 0 {
         tracing::warn!(
             dropped,

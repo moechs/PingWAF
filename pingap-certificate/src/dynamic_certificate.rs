@@ -597,6 +597,49 @@ impl pingora::listeners::TlsAccept for GlobalCertificate {
             certificate.apply(ssl);
         }
     }
+
+    async fn handshake_complete_callback(
+        &self,
+        ssl: &SslRef,
+    ) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
+        let group = negotiated_group(ssl)?;
+        Some(Arc::new(pingap_core::TlsKxInfo {
+            pq: group.contains("MLKEM"),
+            group,
+            source: "negotiated",
+        }))
+    }
+}
+
+/// The TLS 1.3 key-exchange group OpenSSL negotiated for this connection.
+///
+/// `SSL_get_negotiated_group` is a 3.0+ API; a runtime without it cannot
+/// resolve the symbol, which matches the project's OpenSSL 3.x floor.
+#[cfg(feature = "openssl")]
+fn negotiated_group(ssl: &SslRef) -> Option<String> {
+    use foreign_types::ForeignTypeRef;
+    use pingora::tls::ssl_sys::{OBJ_nid2sn, SSL};
+    use std::ffi::CStr;
+    use std::os::raw::c_int;
+
+    unsafe extern "C" {
+        fn SSL_get_negotiated_group(ssl: *const SSL) -> c_int;
+    }
+
+    // SAFETY: `ssl` is a live SslRef for the duration of the callback.
+    let nid = unsafe { SSL_get_negotiated_group(ssl.as_ptr()) };
+    if nid <= 0 {
+        return None;
+    }
+    let name = unsafe { OBJ_nid2sn(nid) };
+    if name.is_null() {
+        return None;
+    }
+    Some(
+        unsafe { CStr::from_ptr(name) }
+            .to_string_lossy()
+            .into_owned(),
+    )
 }
 
 #[cfg(feature = "tls-rustls")]
