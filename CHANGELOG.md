@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.21] — 2026-12-04
+
 ### Added
 
 - **Post-quantum TLS key exchange (`X25519MLKEM768`).** Downstream and
@@ -33,6 +35,7 @@ verbatim for reference and attribution, and is not maintained here.
   supports PQ (unknown until the first probe completes). The agent also
   reports its own TLS backend and PQ capability, so the card describes the
   edge that serves the site, not the control plane's build.
+
 
 ## [PingWAF 0.33.20] — 2026-12-03
 
