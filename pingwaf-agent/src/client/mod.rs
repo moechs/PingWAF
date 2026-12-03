@@ -555,8 +555,17 @@ impl ControlPlaneClient {
                     info!("Disconnected from control plane, will reconnect");
                 },
                 Err(e) => {
+                    // `%e` prints only the outermost anyhow message, which is
+                    // just "transport error": the cause the operator needs
+                    // ("Connection refused", "timed out", the rustls reason)
+                    // lives deeper in the chain. Log the whole chain, the same
+                    // form `connection_hint` matches on, and name the endpoint
+                    // so the line stands on its own after the startup log has
+                    // scrolled away.
+                    let chain = format!("{e:#}");
                     warn!(
-                        error = %e,
+                        error = %chain,
+                        server_url = %self.config.server_url,
                         hint = connection_hint_field(
                             &e,
                             &self.config.server_url
@@ -2021,8 +2030,9 @@ fn connection_hint(
 ) -> Option<&'static str> {
     const PLAINTEXT: &str = "server_url uses http:// but the control plane's gRPC port serves TLS (symptom: h2 protocol error / FRAME_SIZE_ERROR); use https:// and set agent.server_ca_cert (or --server-ca-cert) to the control plane certificate";
     const UNKNOWN_ISSUER: &str = "the control plane certificate is not trusted; download it (Settings -> Control plane HTTPS) and set agent.server_ca_cert (or --server-ca-cert)";
+    const CLOCK_SKEW: &str = "the control plane certificate is not valid yet on this node's clock; sync the clock (timedatectl set-ntp true, or chrony/ntpd) — a node behind the control plane rejects the handshake until its clock catches up";
     const NAME_MISMATCH: &str = "the certificate does not name the host in server_url; set agent.server_tls_name to one of its SANs, or dial a name the certificate carries";
-    const UNREACHABLE: &str = "the control plane is unreachable; check server_url, that the gRPC port (9090) is open, and the firewall";
+    const UNREACHABLE: &str = "the control plane is unreachable; check server_url, that the gRPC port (9090 by default) is open, and the firewall. A refused connection also happens when the control plane binds gRPC to 127.0.0.1: publish it with --listen-public (installer) or PINGWAF_GRPC_BIND=0.0.0.0 (compose) and allow this node through";
 
     let chain = format!("{error:#}").to_ascii_lowercase();
     let h2_error = chain.contains("frame_size_error")
@@ -2038,6 +2048,13 @@ fn connection_hint(
         || chain.contains("unable to get local issuer")
     {
         return Some(UNKNOWN_ISSUER);
+    }
+    // A control plane certificate whose notBefore is still in the future: the
+    // node's clock is behind, so the handshake is rejected until it catches up.
+    // rustls's Display form is `certificate not valid yet: verification time
+    // …, but certificate is not valid before …`.
+    if chain.contains("not valid yet") || chain.contains("notvalidyet") {
+        return Some(CLOCK_SKEW);
     }
     // rustls's Display form is `certificate not valid for name "…"`; the
     // variant spellings are defensive against a different rustls wording.
@@ -3005,7 +3022,26 @@ mod tests {
             let hint =
                 connection_hint(&err, "https://waf.example.com:9090").unwrap();
             assert!(hint.contains("9090"), "{text}: {hint}");
+            // The control plane's own default (loopback) is the cause an
+            // operator cannot see from the node; the hint has to name it.
+            assert!(hint.contains("listen-public"), "{text}: {hint}");
+            assert!(hint.contains("PINGWAF_GRPC_BIND"), "{text}: {hint}");
         }
+    }
+
+    #[test]
+    fn certificate_not_valid_yet_points_at_the_clock() {
+        // rustls's wording when the node's clock is behind the control
+        // plane's, so the pinned certificate's notBefore is still in the
+        // future. Without this branch the hint field is empty.
+        let err = anyhow::anyhow!(
+            "transport error: invalid peer certificate: certificate not \
+             valid yet: verification time 1796341583 (UNIX), but certificate \
+             is not valid before 1796341931 (348 seconds in future)"
+        );
+        let hint =
+            connection_hint(&err, "https://waf.example.com:9090").unwrap();
+        assert!(hint.contains("timedatectl"), "{hint}");
     }
 
     #[test]

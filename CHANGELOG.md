@@ -10,6 +10,21 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An agent that cannot reach the control plane now says why, from the node
+  alone.** The reconnect warning logged only `error=transport error` — the
+  outermost anyhow message — while the hint was derived from the full error
+  chain, so `journalctl -u pingwaf-agent` never showed `Connection refused` and
+  an operator could not tell a refused port from a timeout or a TLS rejection.
+  The line now carries the whole chain (`transport error: tcp connect error:
+  Connection refused (os error 111)`), the `server_url` it dialled, and a hint
+  that names the cause the node cannot see: a control plane whose gRPC listener
+  is bound to `127.0.0.1` (`--listen-public` for the installer,
+  `PINGWAF_GRPC_BIND=0.0.0.0` for compose). A certificate whose `notBefore` is
+  still in the future — a node clock behind the control plane's — previously
+  produced an empty hint; it now points at clock synchronisation.
+
 ## [PingWAF 0.33.21] — 2026-12-04
 
 ### Added
