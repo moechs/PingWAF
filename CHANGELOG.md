@@ -10,6 +10,22 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.19] — 2026-12-03
+
+### Fixed
+
+- **Large IP groups no longer stop agents from syncing.** The control-plane
+  channel now carries a 64 MiB message limit and negotiates Zstd compression
+  instead of tonic's 4 MiB default. A deployment whose global IP group holds
+  100k+ CIDRs pushed the full-site bundle to ~10 MB; the agent rejected it
+  with `decoded message length too large`, kept serving its old `sites.json`
+  and never applied new sites or certificates. The Agents page now reports
+  **Configuration not applied** with the expected and reported config hashes
+  when a pushed bundle is not in effect, so the failure is visible instead of
+  only surfacing as TLS errors. Agents must be upgraded for the client-side
+  limit and compression.
+
+
 ## [PingWAF 0.33.18] — 2026-12-03
 
 ### Fixed
