@@ -26,7 +26,9 @@ verbatim for reference and attribution, and is not maintained here.
   edge: the OpenSSL handshake callback records them and the agent reports
   them on the heartbeat, so the card shows the real `X25519MLKEM768` sample
   once a handshake has happened (the configured preference is shown before
-  that). The upstream probe follows in the next phase.
+  that). The agent also probes each origin pool's TLS handshake and reports
+  the negotiated group, so the card's upstream row answers whether the origin
+  supports PQ (unknown until the first probe completes).
 
 ## [PingWAF 0.33.20] — 2026-12-03
 

@@ -61,8 +61,8 @@ use crate::models::{
     access_log, action, agent, agent_blocked_ip, agent_metric, agent_sites,
     agent_status, api_key, certificate_events, certificate_links, geo_rules,
     host_sample, ip_access_rules, path_exceptions, security_event, site,
-    site_basic_auth, site_certificates, site_oidc, site_ssl, tunnel_connector,
-    tunnel_session, tunnel_status,
+    site_basic_auth, site_certificates, site_oidc, site_ssl,
+    site_upstream_pools, tunnel_connector, tunnel_session, tunnel_status,
 };
 
 /// Stream type returned by the server-streaming RPCs.
@@ -687,7 +687,7 @@ impl ControlPlaneTrait for ControlPlaneService {
             if let Some(peer) = peer_ip {
                 persist_peer_ip(&db, agent_id, &peer).await;
             }
-            persist_heartbeat(&db, agent_id, &first, &registry).await;
+            persist_heartbeat(&db, agent_id, &first, &registry, &visible).await;
             reconcile_agent_config(&db, &registry, agent_id, &first).await;
             persist_host_samples(&db, agent_id, &first.host_samples).await;
             persist_blocked_ips(
@@ -717,7 +717,8 @@ impl ControlPlaneTrait for ControlPlaneService {
                 registry
                     .record_heartbeat(agent_id, heartbeat_metrics(&message))
                     .await;
-                persist_heartbeat(&db, agent_id, &message, &registry).await;
+                persist_heartbeat(&db, agent_id, &message, &registry, &visible)
+                    .await;
                 reconcile_agent_config(&db, &registry, agent_id, &message)
                     .await;
                 persist_host_samples(&db, agent_id, &message.host_samples)
@@ -2010,6 +2011,7 @@ async fn persist_heartbeat(
     agent_id: Uuid,
     message: &AgentHeartbeat,
     registry: &AgentRegistry,
+    visible: &[Uuid],
 ) {
     // Method attribution (see pingwaf-profiler): the timer books the `db`
     // module row as well.
@@ -2098,6 +2100,39 @@ async fn persist_heartbeat(
 
     if let Err(err) = active.update(db).await {
         tracing::warn!(%agent_id, error = %err, "could not persist heartbeat");
+    }
+
+    // Latest upstream TLS probe per pool, restricted to the pools of the
+    // sites this agent serves (the pool id alone must not let one tenant
+    // stamp another tenant's pool).
+    for posture in &message.upstream_tls_posture {
+        let Some(pool_id) = parse_optional_uuid(&posture.pool_id) else {
+            continue;
+        };
+        if posture.kx_group.is_empty() {
+            continue;
+        }
+        let Ok(Some(pool)) = site_upstream_pools::Entity::find_by_id(pool_id)
+            .one(db)
+            .await
+        else {
+            continue;
+        };
+        if !visible.contains(&pool.site_id) {
+            continue;
+        }
+        let mut active: site_upstream_pools::ActiveModel = pool.into();
+        active.last_kx_group = Set(Some(posture.kx_group.clone()));
+        active.last_pq = Set(Some(posture.pq));
+        active.last_probed_at = Set(Some(Utc::now()));
+        if let Err(err) = active.update(db).await {
+            tracing::warn!(
+                %agent_id,
+                %pool_id,
+                error = %err,
+                "could not persist the upstream TLS probe"
+            );
+        }
     }
 
     // Latest downstream TLS posture per site. Best-effort: a missing row

@@ -616,7 +616,7 @@ impl pingora::listeners::TlsAccept for GlobalCertificate {
 /// `SSL_get_negotiated_group` is a 3.0+ API; a runtime without it cannot
 /// resolve the symbol, which matches the project's OpenSSL 3.x floor.
 #[cfg(feature = "openssl")]
-fn negotiated_group(ssl: &SslRef) -> Option<String> {
+pub fn negotiated_group(ssl: &SslRef) -> Option<String> {
     use foreign_types::ForeignTypeRef;
     use pingora::tls::ssl_sys::{OBJ_nid2sn, SSL};
     use std::ffi::CStr;

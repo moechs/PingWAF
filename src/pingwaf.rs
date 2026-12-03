@@ -2906,6 +2906,89 @@ pub async fn run(mode: RunMode) -> anyhow::Result<()> {
 /// Shared by the `agent` run mode (all-in-one binary) and the agent-only
 /// `pingwaf-agent` binary, so the two builds cannot drift in how they start,
 /// report or shut the data plane down.
+/// Periodically probes every origin pool's TLS handshake and records the
+/// negotiated key-exchange group for the agent heartbeat.
+#[cfg(feature = "openssl")]
+fn spawn_tls_probe() {
+    tokio::spawn(async {
+        // Let the first configuration sync land before probing.
+        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        loop {
+            probe_origins().await;
+            tokio::time::sleep(std::time::Duration::from_secs(300)).await;
+        }
+    });
+}
+
+#[cfg(feature = "openssl")]
+async fn probe_origins() {
+    let Some(agent) = pingwaf_agent::PingWafAgent::instance() else {
+        return;
+    };
+    let cached = agent.rule_cache.all_sites();
+    let global = cached.upstream_pq_mode.clone();
+    for site in cached.sites.values() {
+        for pool in &site.upstreams {
+            let pool = pool.clone();
+            let global = global.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                probe_origin(&pool, &global)
+            })
+            .await;
+        }
+    }
+}
+
+/// One probe: connect to the pool's first origin with a PQ-preferring TLS
+/// client and record the negotiated group. Verification is off on purpose:
+/// the probe asks "what group does the origin negotiate", and a self-signed
+/// origin must still answer it.
+#[cfg(feature = "openssl")]
+fn probe_origin(
+    pool: &pingwaf_agent::cache::UpstreamConfig,
+    global: &str,
+) -> Option<()> {
+    use std::net::ToSocketAddrs;
+
+    if pool.sni.is_empty()
+        || pool.peers.is_empty()
+        || !pool.tunnel_id.is_empty()
+    {
+        return None;
+    }
+    let address = &pool.peers[0].address;
+    let address = if address.contains(':') {
+        address.clone()
+    } else {
+        format!("{address}:443")
+    };
+    let sock_addr = address.to_socket_addrs().ok()?.next()?;
+    let tcp = std::net::TcpStream::connect_timeout(
+        &sock_addr,
+        std::time::Duration::from_secs(3),
+    )
+    .ok()?;
+    tcp.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .ok()?;
+    let mut builder =
+        openssl::ssl::SslConnector::builder(openssl::ssl::SslMethod::tls())
+            .ok()?;
+    builder.set_verify(openssl::ssl::SslVerifyMode::NONE);
+    if let Some(curves) = pq_curves(&pool.pq_mode, global) {
+        builder.set_groups_list(&curves).ok()?;
+    }
+    let connector = builder.build();
+    let stream = connector.connect(&pool.sni, tcp).ok()?;
+    let group = pingap_certificate::negotiated_group(stream.ssl())?;
+    let pq = group.contains("MLKEM");
+    pingap_core::record_upstream_posture(pingap_core::UpstreamTlsPosture {
+        pool_id: pool.pool_id.clone(),
+        kx_group: Some(group),
+        pq: Some(pq),
+    });
+    Some(())
+}
+
 pub(crate) async fn run_agent(config: AgentConfig) -> anyhow::Result<()> {
     info!(target: LOG_TARGET,
         server_url = %config.server_url,
@@ -2919,6 +3002,8 @@ pub(crate) async fn run_agent(config: AgentConfig) -> anyhow::Result<()> {
         let _ = start_tunnel_listener(&addr, &config.cache_dir).await;
     }
     let agent = pingwaf_agent::start_agent(config).await?;
+    #[cfg(feature = "openssl")]
+    spawn_tls_probe();
     // Opt-in self-upgrade: follows the control plane's build, then re-execs
     // this process (see `pingwaf_agent::upgrade`).
     let upgrade = pingwaf_agent::upgrade::spawn(Arc::clone(&agent));

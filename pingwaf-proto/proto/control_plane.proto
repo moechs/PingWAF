@@ -210,6 +210,18 @@ message AgentHeartbeat {
   // Latest downstream TLS posture observed per site (negotiated TLS version
   // and key-exchange group). Absent on agents that predate the field.
   repeated TlsPosture tls_posture = 27;
+
+  // Latest upstream TLS probe per origin pool.
+  repeated UpstreamTlsPosture upstream_tls_posture = 28;
+}
+
+/// The TLS posture an origin probe observed for one pool.
+message UpstreamTlsPosture {
+  string pool_id = 1;
+  /// Negotiated key-exchange group, e.g. `X25519MLKEM768`.
+  string kx_group = 2;
+  /// Whether the group is a hybrid post-quantum one.
+  bool pq = 3;
 }
 
 /// The downstream TLS posture the agent last observed for one site.

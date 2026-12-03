@@ -1791,8 +1791,10 @@ uses the **aws-lc-rs** provider with `prefer-post-quantum`.
 The site's **SSL** page shows a **TLS posture** card: protocol, the
 negotiated key-exchange group (or the configured preference before the first
 handshake sample arrives), the PQ state, the served certificate's key and
-signature algorithm, and the TLS backend. The upstream row reflects the
-latest origin probe of the site's pools (unknown until a probe has run).
+signature algorithm, and the TLS backend. The agent probes each origin pool's
+TLS handshake every few minutes and reports the negotiated group, so the
+upstream row answers whether the origin supports PQ (unknown until the first
+probe completes).
 
 ### Global IP Groups
 

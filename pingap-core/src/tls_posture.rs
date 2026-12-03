@@ -49,3 +49,38 @@ pub fn tls_posture_snapshot() -> Vec<(String, TlsPostureSample)> {
         })
         .unwrap_or_default()
 }
+
+/// One observed upstream (origin) TLS posture, keyed by pool.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpstreamTlsPosture {
+    /// Origin pool id (`site_upstream_pools.id`).
+    pub pool_id: String,
+    /// Negotiated key-exchange group (e.g. `X25519MLKEM768`).
+    pub kx_group: Option<String>,
+    /// Whether the group is a hybrid post-quantum one.
+    pub pq: Option<bool>,
+}
+
+fn upstream_store() -> &'static Mutex<HashMap<String, UpstreamTlsPosture>> {
+    static STORE: OnceLock<Mutex<HashMap<String, UpstreamTlsPosture>>> =
+        OnceLock::new();
+    STORE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Records the latest probe result for a pool.
+pub fn record_upstream_posture(sample: UpstreamTlsPosture) {
+    if sample.pool_id.is_empty() {
+        return;
+    }
+    if let Ok(mut map) = upstream_store().lock() {
+        map.insert(sample.pool_id.clone(), sample);
+    }
+}
+
+/// A copy of every recorded upstream probe result.
+pub fn upstream_posture_snapshot() -> Vec<UpstreamTlsPosture> {
+    upstream_store()
+        .lock()
+        .map(|map| map.values().cloned().collect())
+        .unwrap_or_default()
+}

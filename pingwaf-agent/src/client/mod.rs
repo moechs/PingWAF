@@ -1052,6 +1052,15 @@ impl ControlPlaneClient {
                             })
                         })
                         .collect(),
+                    upstream_tls_posture:
+                        pingap_core::upstream_posture_snapshot()
+                            .into_iter()
+                            .map(|sample| proto::UpstreamTlsPosture {
+                                pool_id: sample.pool_id,
+                                kx_group: sample.kx_group.unwrap_or_default(),
+                                pq: sample.pq.unwrap_or(false),
+                            })
+                            .collect(),
                 };
 
                 if hb_tx.send(hb).await.is_err() {
