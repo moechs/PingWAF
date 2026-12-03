@@ -161,12 +161,22 @@ pub(crate) fn scope_acme_for_agent(
     }
 }
 
+/// Whether an agent understands the compact IP-group bundle
+/// (`SiteConfig.ip_groups` + `RuleBundle.ip_group_keys`).
+pub(crate) fn agent_wants_compact_ip_groups(version: Option<&str>) -> bool {
+    version.is_some_and(|version| {
+        crate::api::capabilities::version_supports(
+            version,
+            crate::api::capabilities::MIN_AGENT_COMPACT_IP_GROUPS,
+        )
+    })
+}
+
 /// Builds the `UpdateSite` payload one agent should receive for a change on
 /// `site_id`: its bound site's bundle, or the full visible bundle for an
 /// unbound agent. `None` when the agent does not serve the site.
 async fn update_payload_for_agent(
     db: &DatabaseConnection,
-    changed_site_config: &SiteConfig,
     agent_row: &agent::Model,
     site_id: Uuid,
 ) -> Result<Option<SiteConfig>, DbErr> {
@@ -174,18 +184,21 @@ async fn update_payload_for_agent(
     if !visible.contains(&site_id) {
         return Ok(None);
     }
-    if agent_row.site_scope != "selected"
+    // Build for this agent's format: the single-site fast path used to clone
+    // the caller's bundle, which cannot carry the per-agent compact decision.
+    let compact = agent_wants_compact_ip_groups(agent_row.version.as_deref());
+    let ids = if agent_row.site_scope != "selected"
         && visible.len() == 1
         && agent_row.site_id == Some(site_id)
     {
-        let mut config = changed_site_config.clone();
-        scope_acme_for_agent(&mut config, agent_row.id, agent_row.acme_issuer);
-        return Ok(Some(config));
-    }
-    // A selected or unbound agent carries every visible site: the payload is
-    // authoritative, so it must list them all or the agent would drop the
-    // sites it does not carry.
-    let mut config = build_site_config(db, Some(&visible)).await?;
+        vec![site_id]
+    } else {
+        // A selected or unbound agent carries every visible site: the payload
+        // is authoritative, so it must list them all or the agent would drop
+        // the sites it does not carry.
+        visible
+    };
+    let mut config = build_site_config(db, Some(&ids), compact).await?;
     scope_acme_for_agent(&mut config, agent_row.id, agent_row.acme_issuer);
     Ok(Some(config))
 }
@@ -218,7 +231,12 @@ pub(crate) async fn repush_agent_config(
         return Ok(false);
     };
     let visible = agent_visible_site_ids(db, &row).await?;
-    let mut config = build_site_config(db, Some(&visible)).await?;
+    let mut config = build_site_config(
+        db,
+        Some(&visible),
+        agent_wants_compact_ip_groups(row.version.as_deref()),
+    )
+    .await?;
     scope_acme_for_agent(&mut config, row.id, row.acme_issuer);
     Ok(registry
         .send_command(&agent_id, update_site_command(config))
@@ -254,7 +272,8 @@ pub(crate) async fn notify_config_changed_for(
 ) {
     // Build the new configuration. If the database is unhappy there is nothing
     // worth sending, so bail out with a warning.
-    let site_config = match build_site_config(db, Some(&[site_id])).await {
+    let site_config = match build_site_config(db, Some(&[site_id]), false).await
+    {
         Ok(config) => config,
         Err(err) => {
             tracing::warn!(%site_id, error = %err, "failed to build site config for push");
@@ -297,14 +316,7 @@ pub(crate) async fn notify_config_changed_for(
 
     let mut delivered = 0usize;
     for row in &agents {
-        let payload = match update_payload_for_agent(
-            db,
-            &site_config,
-            row,
-            site_id,
-        )
-        .await
-        {
+        let payload = match update_payload_for_agent(db, row, site_id).await {
             Ok(payload) => payload,
             Err(err) => {
                 tracing::warn!(
@@ -386,7 +398,9 @@ pub async fn notify_all_config_changed(state: &AppState, actor: Option<&str>) {
         };
     }
     let site_ids: Vec<Uuid> = all_site_ids.into_iter().collect();
-    let config = match build_site_config(&state.db, Some(&site_ids)).await {
+    let config = match build_site_config(&state.db, Some(&site_ids), false)
+        .await
+    {
         Ok(config) => config,
         Err(err) => {
             tracing::warn!(error = %err, "failed to build site config for push");
@@ -423,7 +437,8 @@ pub async fn notify_all_config_changed(state: &AppState, actor: Option<&str>) {
 
     // One bundle per distinct visibility set: unbound agents of one owner all
     // share the same payload, so it is built once.
-    let mut bundle_cache: HashMap<Vec<Uuid>, SiteConfig> = HashMap::new();
+    let mut bundle_cache: HashMap<(Vec<Uuid>, bool), SiteConfig> =
+        HashMap::new();
     let mut delivered = 0usize;
     for row in &agents {
         let Some(visible) = visible_per_agent.get(&row.id.to_string()) else {
@@ -466,7 +481,8 @@ pub async fn push_config_to_all(
             return 0;
         },
     };
-    let mut bundle_cache: HashMap<Vec<Uuid>, SiteConfig> = HashMap::new();
+    let mut bundle_cache: HashMap<(Vec<Uuid>, bool), SiteConfig> =
+        HashMap::new();
     let mut delivered = 0usize;
     for row in &agents {
         let visible = match agent_visible_site_ids(db, row).await {
@@ -548,23 +564,26 @@ async fn push_visible_bundle(
     registry: &AgentRegistry,
     row: &agent::Model,
     visible: &[Uuid],
-    bundle_cache: &mut HashMap<Vec<Uuid>, SiteConfig>,
+    bundle_cache: &mut HashMap<(Vec<Uuid>, bool), SiteConfig>,
 ) -> bool {
-    let mut payload = match bundle_cache.get(visible) {
+    let compact = agent_wants_compact_ip_groups(row.version.as_deref());
+    let cache_key = (visible.to_vec(), compact);
+    let mut payload = match bundle_cache.get(&cache_key) {
         Some(config) => config.clone(),
         None => {
-            let config = match build_site_config(db, Some(visible)).await {
-                Ok(config) => config,
-                Err(err) => {
-                    tracing::warn!(
-                        agent_id = %row.id,
-                        error = %err,
-                        "failed to build the config payload for an agent"
-                    );
-                    return false;
-                },
-            };
-            bundle_cache.insert(visible.to_vec(), config.clone());
+            let config =
+                match build_site_config(db, Some(visible), compact).await {
+                    Ok(config) => config,
+                    Err(err) => {
+                        tracing::warn!(
+                            agent_id = %row.id,
+                            error = %err,
+                            "failed to build the config payload for an agent"
+                        );
+                        return false;
+                    },
+                };
+            bundle_cache.insert(cache_key.clone(), config.clone());
             config
         },
     };
@@ -665,7 +684,8 @@ async fn push_current_bundles(
         },
     };
 
-    let mut bundle_cache: HashMap<Vec<Uuid>, SiteConfig> = HashMap::new();
+    let mut bundle_cache: HashMap<(Vec<Uuid>, bool), SiteConfig> =
+        HashMap::new();
     let mut delivered = 0usize;
     for row in &agents {
         let visible = match agent_visible_site_ids(&state.db, row).await {
@@ -698,6 +718,19 @@ async fn push_current_bundles(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The compact bundle must only go to agents that understand it: an old
+    /// agent ignores the top-level map and would silently lose the group
+    /// ranges (a security regression), so it keeps the legacy form.
+    #[test]
+    fn compact_ip_groups_require_the_new_agent() {
+        assert!(agent_wants_compact_ip_groups(Some("0.33.20")));
+        assert!(agent_wants_compact_ip_groups(Some("0.34.0")));
+        assert!(!agent_wants_compact_ip_groups(Some("0.33.19")));
+        assert!(!agent_wants_compact_ip_groups(Some("0.33.18")));
+        assert!(!agent_wants_compact_ip_groups(None));
+        assert!(!agent_wants_compact_ip_groups(Some("")));
+    }
 
     /// A tag-targeted site follows the tag match and nothing else; a site
     /// without target tags keeps the legacy scope decision.

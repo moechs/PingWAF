@@ -8423,6 +8423,7 @@ inspect_body = true"###,
             .1
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -8435,6 +8436,7 @@ inspect_body = true"###,
                         config_hash: "hash-1".to_string(),
                         ip_access_rules: vec![
                             proto::IpAccessRule {
+                                group_key: String::new(),
                                 id: "allow-office".to_string(),
                                 name: "office egress".to_string(),
                                 ip_ranges: vec!["10.1.1.1".to_string()],
@@ -8447,6 +8449,7 @@ inspect_body = true"###,
                                     as i32,
                             },
                             proto::IpAccessRule {
+                                group_key: String::new(),
                                 id: "block-all".to_string(),
                                 name: "block everything else".to_string(),
                                 ip_ranges: vec!["0.0.0.0/0".to_string()],
@@ -8487,6 +8490,7 @@ inspect_body = true"###,
             .1
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -8498,6 +8502,7 @@ inspect_body = true"###,
                         site_id: "site-1".to_string(),
                         config_hash: "hash-1".to_string(),
                         ip_access_rules: vec![proto::IpAccessRule {
+                            group_key: String::new(),
                             id: "block-all".to_string(),
                             name: "block everything".to_string(),
                             ip_ranges: vec!["0.0.0.0/0".to_string()],
@@ -8778,6 +8783,7 @@ inspect_body = true"###,
         agent
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -9079,6 +9085,7 @@ inspect_body = true"###,
             .1
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -9274,6 +9281,7 @@ inspect_body = true"###,
             .rule
             .iter()
             .map(|(network, action)| proto::IpAccessRule {
+                group_key: String::new(),
                 id: "rule-1".to_string(),
                 name: "example".to_string(),
                 ip_ranges: vec![(*network).to_string()],
@@ -9292,6 +9300,7 @@ inspect_body = true"###,
             .1
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -9668,6 +9677,7 @@ inspect_body = true"###,
         agent
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -9683,6 +9693,7 @@ inspect_body = true"###,
                             ..Default::default()
                         }),
                         ip_access_rules: vec![proto::IpAccessRule {
+                            group_key: String::new(),
                             id: "block-crawlers".to_string(),
                             name: "block crawlers".to_string(),
                             ip_ranges: vec!["192.0.2.0/24".to_string()],
@@ -9737,6 +9748,7 @@ inspect_body = true"###,
         agent
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -10204,6 +10216,7 @@ inspect_body = true"###,
             .1
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -10526,6 +10539,7 @@ inspect_body = true"###,
             .1
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -10825,6 +10839,7 @@ inspect_body = true"###,
             .1
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -11512,6 +11527,7 @@ inspect_body = true"###,
         agent
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
@@ -13034,6 +13050,7 @@ inspect_body = true"###,
         agent
             .rule_cache
             .update_from_site_config(&proto::SiteConfig {
+                ip_groups: Vec::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),

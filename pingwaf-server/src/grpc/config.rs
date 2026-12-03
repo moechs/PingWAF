@@ -1264,10 +1264,18 @@ fn waf_config_to_proto(
 fn ip_access_rule_to_proto(
     row: &ip_access_rules::Model,
     groups: &HashMap<Uuid, ip_groups::Model>,
+    compact: bool,
 ) -> Option<IpAccessRule> {
     let mut ip_ranges = row.ip_ranges.clone();
+    let mut group_key = String::new();
     if let Some(group) = row.group_id.and_then(|gid| groups.get(&gid)) {
-        ip_ranges = group.ip_ranges.clone();
+        if compact {
+            // The ranges travel once in `SiteConfig.ip_groups`.
+            group_key = group.group_key.clone();
+            ip_ranges = Vec::new();
+        } else {
+            ip_ranges = group.ip_ranges.clone();
+        }
     } else if ip_ranges.is_empty() {
         return None;
     }
@@ -1280,22 +1288,32 @@ fn ip_access_rule_to_proto(
         enabled: row.enabled,
         path: row.path.clone(),
         match_type: path_match_type(&row.match_type),
+        group_key,
     })
 }
 
 /// Converts an IP group row into the same `IpAccessRule` proto message so that
 /// agents can apply group-level allow/block lists alongside per-site rules.
-fn ip_group_to_proto(row: &ip_groups::Model) -> IpAccessRule {
+fn ip_group_to_proto(row: &ip_groups::Model, compact: bool) -> IpAccessRule {
     IpAccessRule {
         id: row.id.to_string(),
         name: row.name.clone(),
-        ip_ranges: row.ip_ranges.clone(),
+        ip_ranges: if compact {
+            Vec::new()
+        } else {
+            row.ip_ranges.clone()
+        },
         action: ip_action::to_proto(&row.action),
         note: row.description.clone().unwrap_or_default(),
         enabled: row.enabled,
         // Group rules are fleet-wide and have no per-site path scope.
         path: String::new(),
         match_type: PathMatchType::PathMatchPrefix as i32,
+        group_key: if compact {
+            row.group_key.clone()
+        } else {
+            String::new()
+        },
     }
 }
 
@@ -1753,10 +1771,15 @@ fn error_page_to_proto(row: &error_pages::Model) -> CustomErrorPage {
 }
 
 /// Builds the complete [`RuleBundle`] for one site.
-pub async fn build_rule_bundle(
+///
+/// Returns the IP group snapshots the site references alongside the bundle:
+/// `build_site_config` deduplicates them into `SiteConfig.ip_groups` for
+/// compact bundles, and the legacy bundle carries them per site.
+pub async fn build_rule_bundle_with_groups(
     db: &DatabaseConnection,
     site_row: &site::Model,
-) -> Result<RuleBundle, sea_orm::DbErr> {
+    compact: bool,
+) -> Result<(RuleBundle, Vec<IpGroupSnapshot>), sea_orm::DbErr> {
     let rules_rows = load_rules(db, site_row.id).await?;
     let groups = load_rule_groups(db, site_row.id).await?;
     let rate_limits = load_rate_limits(db, site_row.id).await?;
@@ -1770,6 +1793,13 @@ pub async fn build_rule_bundle(
     let ip_groups = crate::api::ip_groups::available_to_site(site_row.id)
         .all(db)
         .await?;
+    let ip_group_snapshots: Vec<IpGroupSnapshot> = ip_groups
+        .iter()
+        .map(|group| IpGroupSnapshot {
+            group_key: group.group_key.clone(),
+            ip_ranges: group.ip_ranges.clone(),
+        })
+        .collect();
     let referenced_groups = load_referenced_groups(db, &ip_rules).await?;
     let geo = load_geo_rules(db, site_row.id).await?;
     let challenge = load_challenge_settings(db, site_row.id).await?;
@@ -1904,17 +1934,25 @@ pub async fn build_rule_bundle(
             waf_settings.as_ref(),
         )),
         rate_limit_rules: rate_limits.iter().map(rate_limit_to_proto).collect(),
-        ip_groups: ip_groups
-            .iter()
-            .map(|group| IpGroupSnapshot {
-                group_key: group.group_key.clone(),
-                ip_ranges: group.ip_ranges.clone(),
-            })
-            .collect(),
+        ip_groups: if compact {
+            Vec::new()
+        } else {
+            ip_group_snapshots.clone()
+        },
+        ip_group_keys: if compact {
+            ip_groups
+                .iter()
+                .map(|group| group.group_key.clone())
+                .collect()
+        } else {
+            Vec::new()
+        },
         ip_access_rules: ip_rules
             .iter()
-            .filter_map(|row| ip_access_rule_to_proto(row, &referenced_groups))
-            .chain(ip_groups.iter().map(ip_group_to_proto))
+            .filter_map(|row| {
+                ip_access_rule_to_proto(row, &referenced_groups, compact)
+            })
+            .chain(ip_groups.iter().map(|row| ip_group_to_proto(row, compact)))
             .collect(),
         geo: Some(geo_to_proto(geo.as_ref())),
         cache_rules: caches
@@ -1963,7 +2001,18 @@ pub async fn build_rule_bundle(
     };
 
     bundle.config_hash = fingerprint(&bundle);
-    Ok(bundle)
+    Ok((bundle, ip_group_snapshots))
+}
+
+/// Builds a legacy (per-site ranges) [`RuleBundle`], for the unused
+/// `SyncRules` stream and the configuration-history snapshot.
+pub async fn build_rule_bundle(
+    db: &DatabaseConnection,
+    site_row: &site::Model,
+) -> Result<RuleBundle, sea_orm::DbErr> {
+    build_rule_bundle_with_groups(db, site_row, false)
+        .await
+        .map(|(bundle, _)| bundle)
 }
 
 /// Reads the site's AI crawler policy into its protocol shape.
@@ -2163,6 +2212,7 @@ fn merge_trusted_proxy_ranges(
 pub async fn build_site_config(
     db: &DatabaseConnection,
     site_ids: Option<&[Uuid]>,
+    compact: bool,
 ) -> Result<SiteConfig, sea_orm::DbErr> {
     let mut query = site::Entity::find().order_by_asc(site::Column::Domain);
     if let Some(ids) = site_ids {
@@ -2180,6 +2230,7 @@ pub async fn build_site_config(
                         mode: value.mode,
                         value: value.value,
                     }),
+                ip_groups: Vec::new(),
             };
             config.config_hash = fingerprint(&config);
             return Ok(config);
@@ -2211,8 +2262,17 @@ pub async fn build_site_config(
 
     let mut sites = Vec::with_capacity(rows.len());
     let mut updated_at = Utc.timestamp_opt(0, 0).unwrap();
+    // Compact bundles send every group's ranges once at the top level; the
+    // per-site bundles carry only the keys they may reference.
+    let mut top_level_groups = std::collections::BTreeMap::new();
     for row in &rows {
-        let bundle = build_rule_bundle(db, row).await?;
+        let (bundle, groups) =
+            build_rule_bundle_with_groups(db, row, compact).await?;
+        if compact {
+            for group in groups {
+                top_level_groups.insert(group.group_key.clone(), group);
+            }
+        }
         if row.updated_at > updated_at {
             updated_at = row.updated_at;
         }
@@ -2250,6 +2310,11 @@ pub async fn build_site_config(
                 mode: value.mode,
                 value: value.value,
             }),
+        ip_groups: if compact {
+            top_level_groups.into_values().collect()
+        } else {
+            Vec::new()
+        },
     };
     config.config_hash = fingerprint(&config);
     Ok(config)
@@ -2366,6 +2431,63 @@ mod tests {
             "the regression needs a bundle over the old 4 MiB default, got {encoded}"
         );
         assert!(encoded < pingwaf_proto::MAX_GRPC_MESSAGE_SIZE);
+    }
+
+    /// Compact bundles reference the group by key and send its ranges once
+    /// in `SiteConfig.ip_groups`; the legacy form embeds them per site.
+    #[test]
+    fn compact_ip_groups_carry_the_key_not_the_ranges() {
+        let group =
+            ip_group_model(Uuid::new_v4(), &["10.0.0.0/8", "192.168.0.0/16"]);
+        let legacy = ip_group_to_proto(&group, false);
+        assert_eq!(legacy.ip_ranges, group.ip_ranges);
+        assert!(legacy.group_key.is_empty());
+
+        let compact = ip_group_to_proto(&group, true);
+        assert!(compact.ip_ranges.is_empty());
+        assert_eq!(compact.group_key, group.group_key);
+    }
+
+    /// The compact form sends a 109k-CIDR group once for the whole bundle
+    /// instead of once per site (and again in each site's access rules).
+    #[test]
+    fn a_compact_bundle_keeps_one_copy_of_a_large_group() {
+        let ranges: Vec<String> = (0..109_205)
+            .map(|i| {
+                format!("10.{}.{}.0/24", (i / 65_536) % 256, (i / 256) % 256)
+            })
+            .collect();
+        let sites: Vec<Site> = (0..3)
+            .map(|i| Site {
+                id: format!("site-{i}"),
+                name: format!("site-{i}"),
+                domain: format!("s{i}.example.com"),
+                rules: Some(RuleBundle {
+                    ip_group_keys: vec!["shield".to_string()],
+                    ip_access_rules: vec![IpAccessRule {
+                        id: "shield".to_string(),
+                        name: "IP Shield Blacklist".to_string(),
+                        group_key: "shield".to_string(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                }),
+                ..Default::default()
+            })
+            .collect();
+        let config = SiteConfig {
+            sites,
+            ip_groups: vec![IpGroupSnapshot {
+                group_key: "shield".to_string(),
+                ip_ranges: ranges,
+            }],
+            ..Default::default()
+        };
+        let encoded = config.encoded_len();
+        assert!(
+            encoded < 2 * 1024 * 1024,
+            "compact bundle must carry the group once, got {encoded}"
+        );
     }
 
     #[test]
@@ -3388,23 +3510,26 @@ mod tests {
         let mut groups = HashMap::new();
         groups.insert(group_id, group.clone());
         let proto =
-            ip_access_rule_to_proto(&grouped, &groups).expect("expands");
+            ip_access_rule_to_proto(&grouped, &groups, false).expect("expands");
         assert_eq!(proto.ip_ranges, group.ip_ranges);
         assert_eq!(proto.action, ip_action::to_proto("block"));
         assert_eq!(proto.name, "rule");
 
         // A group-backed rule whose group is missing or disabled is skipped
         // when it has no ranges of its own.
-        assert!(ip_access_rule_to_proto(&grouped, &HashMap::new()).is_none());
+        assert!(
+            ip_access_rule_to_proto(&grouped, &HashMap::new(), false).is_none()
+        );
 
         // A manual rule keeps its own ranges and ignores groups entirely.
         let manual = ip_rule_model(None, vec!["10.0.0.0/8".to_string()]);
-        let proto = ip_access_rule_to_proto(&manual, &groups).expect("manual");
+        let proto =
+            ip_access_rule_to_proto(&manual, &groups, false).expect("manual");
         assert_eq!(proto.ip_ranges, vec!["10.0.0.0/8".to_string()]);
 
         // A rule with neither group nor ranges matches nothing and is skipped.
         let empty = ip_rule_model(None, Vec::new());
-        assert!(ip_access_rule_to_proto(&empty, &groups).is_none());
+        assert!(ip_access_rule_to_proto(&empty, &groups, false).is_none());
     }
 
     /* ── Linked certificates reach the data plane ─────────────────── */

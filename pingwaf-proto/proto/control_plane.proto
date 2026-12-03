@@ -482,8 +482,12 @@ message RuleBundle {
   // Deployment-wide response Server header policy.
   optional ServerHeaderConfig server_header = 36;
 
-  // Enabled named IP groups available to every expression in this site.
+  // Deprecated for new agents: per-site snapshots (ranges). Kept for agents
+  // that predate the top-level map.
   repeated IpGroupSnapshot ip_groups = 37;
+  // Keys this site may reference; ranges resolve against
+  // `SiteConfig.ip_groups`. Empty on legacy bundles, which carry `ip_groups`.
+  repeated string ip_group_keys = 38;
 }
 
 // One whitelisted request path and the protection layers it skips.
@@ -899,6 +903,9 @@ message IpAccessRule {
   // matching `match_type`.
   string path = 7;
   PathMatchType match_type = 8;
+  // Set for a group action: the ranges resolve against
+  // `SiteConfig.ip_groups[group_key]`; `ip_ranges` is empty.
+  string group_key = 9;
 }
 
 enum IpAccessAction {
@@ -1178,6 +1185,10 @@ message SiteConfig {
   string config_hash = 3;
   // Also carried at top level so agents with zero sites receive the policy.
   optional ServerHeaderConfig server_header = 4;
+  // Enabled IP groups used by at least one site in this bundle, deduplicated
+  // by group_key. New agents resolve `RuleBundle.ip_group_keys` against it;
+  // legacy bundles carry the ranges per site instead.
+  repeated IpGroupSnapshot ip_groups = 5;
 }
 
 // mode is default, custom, or hidden; value is used only for custom.

@@ -427,9 +427,13 @@ impl ControlPlaneService {
     ) -> Result<SiteConfig, Status> {
         let sites = self.visible_sites(row).await?;
         let ids: Vec<Uuid> = sites.iter().map(|site| site.id).collect();
-        let mut config = build_site_config(&self.db, Some(&ids))
-            .await
-            .map_err(db_status)?;
+        let mut config = build_site_config(
+            &self.db,
+            Some(&ids),
+            crate::grpc::agent_wants_compact_ip_groups(row.version.as_deref()),
+        )
+        .await
+        .map_err(db_status)?;
         crate::grpc::scope_acme_for_agent(&mut config, row.id, row.acme_issuer);
         Ok(config)
     }
@@ -1655,9 +1659,15 @@ impl ControlPlaneTrait for ControlPlaneService {
                     "agent is not allowed to read this site",
                 ));
             }
-            let mut config = build_site_config(&self.db, Some(&[id]))
-                .await
-                .map_err(db_status)?;
+            let mut config = build_site_config(
+                &self.db,
+                Some(&[id]),
+                crate::grpc::agent_wants_compact_ip_groups(
+                    row.version.as_deref(),
+                ),
+            )
+            .await
+            .map_err(db_status)?;
             crate::grpc::scope_acme_for_agent(
                 &mut config,
                 row.id,
