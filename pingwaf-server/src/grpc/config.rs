@@ -2324,6 +2324,50 @@ mod tests {
         assert_eq!(acme_challenge_proto(None), 0);
     }
 
+    /// Issue #133: a 109k-CIDR global group, duplicated per site and again in
+    /// the site's IP access rules, pushed the bundle past tonic's 4 MiB
+    /// default and the agent could never sync. The limits and the compact
+    /// bundle both have to keep this below `MAX_GRPC_MESSAGE_SIZE`.
+    #[test]
+    fn a_large_ip_group_exceeds_the_old_grpc_limit() {
+        let ranges: Vec<String> = (0..109_205)
+            .map(|i| {
+                format!("10.{}.{}.0/24", (i / 65_536) % 256, (i / 256) % 256)
+            })
+            .collect();
+        let bundle = RuleBundle {
+            ip_groups: vec![IpGroupSnapshot {
+                group_key: "shield".to_string(),
+                ip_ranges: ranges.clone(),
+            }],
+            ip_access_rules: vec![IpAccessRule {
+                id: "shield".to_string(),
+                name: "IP Shield Blacklist".to_string(),
+                ip_ranges: ranges,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let config = SiteConfig {
+            sites: (0..3)
+                .map(|i| Site {
+                    id: format!("site-{i}"),
+                    name: format!("site-{i}"),
+                    domain: format!("s{i}.example.com"),
+                    rules: Some(bundle.clone()),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let encoded = config.encoded_len();
+        assert!(
+            encoded > 4 * 1024 * 1024,
+            "the regression needs a bundle over the old 4 MiB default, got {encoded}"
+        );
+        assert!(encoded < pingwaf_proto::MAX_GRPC_MESSAGE_SIZE);
+    }
+
     #[test]
     fn fingerprints_are_stable_and_order_sensitive() {
         let bundle = RuleBundle {

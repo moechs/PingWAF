@@ -1789,6 +1789,14 @@ One group, **Cloudflare**, is seeded on first boot: the official Cloudflare IP r
 
 Site IP rules can reference a group instead of enumerating ranges; see [IP Rules](#ip-rules) above.
 
+A very large group (hundreds of thousands of CIDRs) makes the per-agent
+configuration bundle large. The control plane raises the gRPC message limit to
+64 MiB and negotiates Zstd compression, so such a deployment still syncs; if a
+node cannot apply a bundle, the Agents page shows **Configuration not applied**
+with the expected and reported hashes, and the agent's log carries the reason.
+Upgrade agents together with the control plane — an older agent keeps the
+previous 4 MiB client limit.
+
 ### Path Scopes for Access Restrictions
 
 All four access-control settings — **IP rules**, **geo restrictions**,

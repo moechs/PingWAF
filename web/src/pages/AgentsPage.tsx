@@ -1036,6 +1036,21 @@ export function AgentsPage() {
               </div>
             )}
 
+            {!detail.config_in_sync && detail.status === 'online' && !detail.status_reason && (
+              <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-fg">
+                <Warning weight="duotone" className="mt-0.5 h-4 w-4 shrink-0" />
+                <p className="min-w-0">
+                  {t('pages.agents.configDrift')}{' '}
+                  <span className="pw-mono break-words text-xs">
+                    {t('pages.agents.configDriftDetail', {
+                      expected: detail.expected_config_hash ?? '—',
+                      reported: detail.config_hash ?? '—',
+                    })}
+                  </span>
+                </p>
+              </div>
+            )}
+
             {(detail.logs_dropped ?? 0) > 0 && (
               <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-[13px] text-fg">
                 <Warning weight="duotone" className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1343,6 +1358,11 @@ export function AgentsPage() {
               <DetailRow label={t('pages.agents.registeredAt')} value={formatDateTime(detail.registered_at)} />
               <DetailRow label={t('pages.agents.agentId')} value={detail.id} mono />
               <DetailRow label={t('pages.agents.configHash')} value={detail.config_hash} mono />
+              <DetailRow
+                label={t('pages.agents.expectedConfigHash')}
+                value={detail.expected_config_hash}
+                mono
+              />
               <DetailRow label={t('pages.agents.apiKeyId')} value={detail.api_key_id} mono />
             </dl>
 

@@ -364,6 +364,20 @@ impl ControlPlaneClient {
         Some(entry)
     }
 
+    /// Builds a control-plane client with the message limits and compression
+    /// a full-site bundle needs.
+    ///
+    /// The generated client's 4 MiB default rejected a bundle carrying a large
+    /// global IP group, so the agent never synced and kept serving its old
+    /// cache. The server side enables the same limits and Zstd.
+    fn new_proto_client(channel: Channel) -> ProtoClient<Channel> {
+        ProtoClient::new(channel)
+            .max_decoding_message_size(pingwaf_proto::MAX_GRPC_MESSAGE_SIZE)
+            .max_encoding_message_size(pingwaf_proto::MAX_GRPC_MESSAGE_SIZE)
+            .accept_compressed(tonic::codec::CompressionEncoding::Zstd)
+            .send_compressed(tonic::codec::CompressionEncoding::Zstd)
+    }
+
     /// Establish the gRPC channel to the control plane server.
     async fn create_channel(&self) -> anyhow::Result<Channel> {
         let endpoint = Endpoint::from_shared(self.config.server_url.clone())
@@ -392,7 +406,7 @@ impl ControlPlaneClient {
         &self,
         channel: Channel,
     ) -> anyhow::Result<proto::RegisterAgentResponse> {
-        let mut client = ProtoClient::new(channel);
+        let mut client = Self::new_proto_client(channel);
 
         let hostname = get_hostname();
         let (cpu_cores, memory_bytes, os_info) = get_system_info();
@@ -733,7 +747,7 @@ impl ControlPlaneClient {
         key_pem: &str,
     ) -> anyhow::Result<proto::PublishCertificateResponse> {
         let token = self.require_agent_token()?;
-        let mut client = ProtoClient::new(channel);
+        let mut client = Self::new_proto_client(channel);
         let response = tokio::time::timeout(
             Duration::from_secs(30),
             client.publish_certificate(proto::PublishCertificateRequest {
@@ -769,7 +783,7 @@ impl ControlPlaneClient {
             debug!("Metric shipping disabled; idling shipper for the session");
             return metric_shipper_disabled().await;
         }
-        let mut client = ProtoClient::new(channel);
+        let mut client = Self::new_proto_client(channel);
         let agent_token = self.agent_token.load_full();
 
         let mut interval =
@@ -862,7 +876,7 @@ impl ControlPlaneClient {
         channel: Channel,
         reg_response: &proto::RegisterAgentResponse,
     ) -> anyhow::Result<()> {
-        let mut client = ProtoClient::new(channel);
+        let mut client = Self::new_proto_client(channel);
 
         // The control plane decides the heartbeat cadence — its staleness
         // thresholds are derived from the same value — so the interval it
@@ -1201,7 +1215,7 @@ impl ControlPlaneClient {
         agent_id: &str,
     ) -> anyhow::Result<()> {
         let mut sink = GrpcLogSink {
-            client: ProtoClient::new(channel),
+            client: Self::new_proto_client(channel),
             agent_token: self.agent_token.load_full(),
         };
         let mut state = self.log_state.lock().await;
@@ -1320,7 +1334,7 @@ impl ControlPlaneClient {
         channel: Channel,
         agent_id: &str,
     ) -> anyhow::Result<()> {
-        let mut client = ProtoClient::new(channel);
+        let mut client = Self::new_proto_client(channel);
         let agent_token = self.agent_token.load_full();
 
         let flush_interval =
@@ -1559,7 +1573,7 @@ impl ControlPlaneClient {
         &self,
     ) -> anyhow::Result<ProtoClient<Channel>> {
         let channel = self.create_channel().await?;
-        Ok(ProtoClient::new(channel))
+        Ok(Self::new_proto_client(channel))
     }
 
     /// The agent token, or an error when the agent has not registered yet.

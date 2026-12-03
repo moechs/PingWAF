@@ -360,6 +360,22 @@ impl AgentRegistry {
         inner.config.insert(agent_id, ConfigSync::default());
     }
 
+    /// The configuration hash last issued to the agent, when this process has
+    /// issued one.
+    ///
+    /// The console compares it with the hash the agent reports in its
+    /// heartbeat: a mismatch means the pushed bundle was never applied (a
+    /// decode failure, a crashed reload, ...), which is otherwise only
+    /// visible in the agent's own log.
+    pub async fn config_target(&self, agent_id: Uuid) -> Option<String> {
+        self.inner
+            .read()
+            .await
+            .config
+            .get(&agent_id)
+            .and_then(|sync| sync.target.clone())
+    }
+
     /// Records the hash of the configuration handed out at registration.
     /// A push issued since [`Self::begin_registration`] is newer and keeps
     /// its place as the target.
