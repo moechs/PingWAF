@@ -2908,7 +2908,7 @@ pub async fn run(mode: RunMode) -> anyhow::Result<()> {
 /// report or shut the data plane down.
 /// Periodically probes every origin pool's TLS handshake and records the
 /// negotiated key-exchange group for the agent heartbeat.
-#[cfg(feature = "openssl")]
+#[cfg(any(feature = "openssl", feature = "tls-rustls"))]
 fn spawn_tls_probe() {
     tokio::spawn(async {
         // Let the first configuration sync land before probing.
@@ -2920,7 +2920,7 @@ fn spawn_tls_probe() {
     });
 }
 
-#[cfg(feature = "openssl")]
+#[cfg(any(feature = "openssl", feature = "tls-rustls"))]
 async fn probe_origins() {
     let Some(agent) = pingwaf_agent::PingWafAgent::instance() else {
         return;
@@ -2989,6 +2989,137 @@ fn probe_origin(
     Some(())
 }
 
+/// One probe with the rustls backend: same intent as the OpenSSL probe, but
+/// the group order comes from the aws-lc-rs provider's `kx_groups`.
+#[cfg(feature = "tls-rustls")]
+fn probe_origin(
+    pool: &pingwaf_agent::cache::UpstreamConfig,
+    global: &str,
+) -> Option<()> {
+    use std::net::ToSocketAddrs;
+    use std::sync::Arc;
+
+    if pool.sni.is_empty()
+        || pool.peers.is_empty()
+        || !pool.tunnel_id.is_empty()
+    {
+        return None;
+    }
+    let address = &pool.peers[0].address;
+    let address = if address.contains(':') {
+        address.clone()
+    } else {
+        format!("{address}:443")
+    };
+    let sock_addr = address.to_socket_addrs().ok()?.next()?;
+    let mut tcp = std::net::TcpStream::connect_timeout(
+        &sock_addr,
+        std::time::Duration::from_secs(3),
+    )
+    .ok()?;
+    tcp.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .ok()?;
+
+    let provider = Arc::new(rustls_kx_provider(&pool.pq_mode, global)?);
+    let config =
+        rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
+            .with_safe_default_protocol_versions()
+            .ok()?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(NoVerify(provider)))
+            .with_no_client_auth();
+    let server_name =
+        rustls::pki_types::ServerName::try_from(pool.sni.clone()).ok()?;
+    let mut conn =
+        rustls::ClientConnection::new(Arc::new(config), server_name).ok()?;
+    conn.complete_io(&mut tcp).ok()?;
+    let group = conn.negotiated_key_exchange_group()?;
+    let name = format!("{:?}", group.name());
+    let pq = name.contains("MLKEM");
+    pingap_core::record_upstream_posture(pingap_core::UpstreamTlsPosture {
+        pool_id: pool.pool_id.clone(),
+        kx_group: Some(name),
+        pq: Some(pq),
+    });
+    Some(())
+}
+
+/// The rustls provider with the group order the pool asked for.
+#[cfg(feature = "tls-rustls")]
+fn rustls_kx_provider(
+    mode: &str,
+    global: &str,
+) -> Option<rustls::crypto::CryptoProvider> {
+    use rustls::crypto::aws_lc_rs::kx_group;
+    let mode = if mode.is_empty() || mode == "inherit" {
+        global
+    } else {
+        mode
+    };
+    let mut provider = rustls::crypto::aws_lc_rs::default_provider();
+    provider.kx_groups = match mode {
+        "prefer" | "" => rustls::crypto::aws_lc_rs::DEFAULT_KX_GROUPS.to_vec(),
+        "require" => vec![kx_group::X25519MLKEM768],
+        "off" => vec![kx_group::X25519, kx_group::SECP256R1],
+        _ => return None,
+    };
+    Some(provider)
+}
+
+/// Accepts any origin certificate: the probe only asks which group the
+/// origin negotiates, so a self-signed origin must still answer.
+#[cfg(feature = "tls-rustls")]
+#[derive(Debug)]
+struct NoVerify(Arc<rustls::crypto::CryptoProvider>);
+
+#[cfg(feature = "tls-rustls")]
+impl rustls::client::danger::ServerCertVerifier for NoVerify {
+    fn verify_server_cert(
+        &self,
+        _end_entity: &rustls::pki_types::CertificateDer<'_>,
+        _intermediates: &[rustls::pki_types::CertificateDer<'_>],
+        _server_name: &rustls::pki_types::ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: rustls::pki_types::UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        Ok(rustls::client::danger::ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error>
+    {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error>
+    {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
+    }
+}
+
 pub(crate) async fn run_agent(config: AgentConfig) -> anyhow::Result<()> {
     info!(target: LOG_TARGET,
         server_url = %config.server_url,
@@ -3002,7 +3133,7 @@ pub(crate) async fn run_agent(config: AgentConfig) -> anyhow::Result<()> {
         let _ = start_tunnel_listener(&addr, &config.cache_dir).await;
     }
     let agent = pingwaf_agent::start_agent(config).await?;
-    #[cfg(feature = "openssl")]
+    #[cfg(any(feature = "openssl", feature = "tls-rustls"))]
     spawn_tls_probe();
     // Opt-in self-upgrade: follows the control plane's build, then re-execs
     // this process (see `pingwaf_agent::upgrade`).
