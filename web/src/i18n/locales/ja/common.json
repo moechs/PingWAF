@@ -1496,7 +1496,12 @@
       "noServingAgents": "このサイトを配信するノードがありません。アクセスできないため、少なくとも 1 つチェックしてください。",
       "noIssuerAgents": "発行者ノードがありません。この証明書の注文は実行できません。先に Agents ページでノードを発行者に設定してください。",
       "deliveryByTags": "このサイトはタグで配信されています：{{tags}}（{{count}} 件のノードが一致）",
-      "deliveryByTagsEdit": "配信範囲を変更"
+      "deliveryByTagsEdit": "配信範囲を変更",
+      "pqMode": "耐量子鍵交換",
+      "pqModeHint": "TLS 1.3 は X25519MLKEM768 を優先します。require は PQ グループのみ、off は古典グループのみです。",
+      "pqPrefer": "優先（既定）",
+      "pqRequire": "PQ のみ",
+      "pqOff": "オフ"
     },
     "traffic": {
       "aiBots": {
@@ -3296,7 +3301,13 @@
       "tunnelHint": "設定すると、ノードアドレスはプライベートネットワーク内でコネクタが解決します。",
       "tunnelNone": "直接（トンネルなし）",
       "tunnelOffline": "オフライン",
-      "tunnelEmpty": "トンネルがありません — 「エージェント → トンネル」で作成してください。"
+      "tunnelEmpty": "トンネルがありません — 「エージェント → トンネル」で作成してください。",
+      "pqMode": "上流 PQ ポリシー",
+      "pqModeHint": "inherit は展開設定に従います。prefer/require/off はこのプールの TLS 1.3 グループ順を固定します。",
+      "pqInherit": "展開設定を継承",
+      "pqPrefer": "PQ を優先",
+      "pqRequire": "PQ のみ",
+      "pqOff": "オフ"
     },
     "profile": {
       "title": "アカウント設定",

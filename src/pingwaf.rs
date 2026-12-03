@@ -1129,6 +1129,59 @@ fn site_forwarded_headers(
     site.forwarded_headers
 }
 
+/// The downstream PQ policy for the shared TLS listener.
+///
+/// One listener serves every site, so the per-site preferences are combined:
+/// any `require` wins, all `off` stays off, and a mixed (or absent) set uses
+/// `prefer` so PQ-capable clients still get the hybrid group.
+fn effective_downstream_pq_mode(cached: &CachedRules) -> String {
+    effective_pq_mode(cached.sites.values().filter_map(|site| {
+        site.ssl_config
+            .as_ref()
+            .filter(|ssl| ssl.enabled)
+            .map(|ssl| ssl.pq_mode.as_str())
+    }))
+}
+
+/// Combines the per-site policies of the HTTPS sites into the listener's mode.
+///
+/// Any `require` wins (a PQ-only client restriction applies to the whole
+/// listener), all `off` stays off, and a mixed/empty set uses `prefer`.
+fn effective_pq_mode<'a>(modes: impl Iterator<Item = &'a str>) -> String {
+    let mut any_require = false;
+    let mut any_prefer = false;
+    let mut any_https = false;
+    for mode in modes {
+        any_https = true;
+        match mode {
+            "require" => any_require = true,
+            "off" => {},
+            // Empty predates the field; the default is prefer.
+            _ => any_prefer = true,
+        }
+    }
+    if any_require {
+        "require".to_string()
+    } else if any_prefer || !any_https {
+        "prefer".to_string()
+    } else {
+        "off".to_string()
+    }
+}
+
+/// The TLS 1.3 group order an origin pool should advertise.
+///
+/// `inherit` (and any older value) keeps the backend default, which is
+/// PQ-first on a capable build; the explicit modes pin the order.
+fn pq_curves(mode: &str) -> Option<String> {
+    match mode {
+        "prefer" => Some("X25519MLKEM768:X25519:P-256".to_string()),
+        "require" => Some("X25519MLKEM768".to_string()),
+        "off" => Some("X25519:P-256".to_string()),
+        _ => None,
+    }
+}
+
 fn convert_cached_rules(
     cached: &CachedRules,
     cache_dir: &Path,
@@ -1362,6 +1415,7 @@ fn convert_cached_rules(
                 // never said", and the global switch could no longer reach a
                 // pool that was created before it existed.
                 verify_cert: up.verify_cert,
+                curves: pq_curves(&up.pq_mode),
                 // The pool's address family, in the only spelling
                 // `UpstreamConf` has: `ipv4` pins IPv4, while `auto` and
                 // `ipv6` leave it unset. `auto` then prefers IPv4 in the data
@@ -1809,6 +1863,7 @@ fn convert_cached_rules(
                 .then_some(listener_http2),
             http1_enabled: (listener_http1 || listener_http2)
                 .then_some(listener_http1 || !listener_http2),
+            pq_mode: Some(effective_downstream_pq_mode(cached)),
             ..Default::default()
         },
     );
@@ -3083,6 +3138,31 @@ fn log_directives(rust_log: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pq_mode_aggregation_prefers_require() {
+        assert_eq!(effective_pq_mode(std::iter::empty()), "prefer");
+        assert_eq!(effective_pq_mode(["off"].into_iter()), "off");
+        assert_eq!(effective_pq_mode(["off", "prefer"].into_iter()), "prefer");
+        assert_eq!(
+            effective_pq_mode(["off", "require"].into_iter()),
+            "require"
+        );
+        // Empty predates the field; it must not turn the listener off.
+        assert_eq!(effective_pq_mode(["", "off"].into_iter()), "prefer");
+    }
+
+    #[test]
+    fn pq_curves_map_the_pool_policy() {
+        assert_eq!(
+            pq_curves("prefer").as_deref(),
+            Some("X25519MLKEM768:X25519:P-256")
+        );
+        assert_eq!(pq_curves("require").as_deref(), Some("X25519MLKEM768"));
+        assert_eq!(pq_curves("off").as_deref(), Some("X25519:P-256"));
+        assert_eq!(pq_curves("inherit"), None);
+    }
+
     #[cfg(not(feature = "edge"))]
     use clap::Parser as _;
 
@@ -3297,6 +3377,7 @@ mod tests {
             verify_cert: None,
             address_family: "auto".to_string(),
             tunnel_id: String::new(),
+            pq_mode: String::new(),
             is_default: false,
         }
     }
@@ -5434,6 +5515,7 @@ mod tests {
             acme_enabled: true,
             acme_email: "admin@example.com".to_string(),
             acme_challenge_type: "AcmeHttp01".to_string(),
+            pq_mode: String::new(),
             acme_dns_provider: String::new(),
             acme_dns_config: HashMap::new(),
             min_tls_version: String::new(),

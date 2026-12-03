@@ -198,6 +198,9 @@ pub struct TlsSettingParams {
     /// PEM bundle of CAs trusted for downstream client certificates. `None`
     /// leaves client certificate verification off.
     pub client_ca_pem: Option<String>,
+    /// Post-quantum key-exchange policy: `prefer` (default), `require` or
+    /// `off`. `None` keeps the backend's default group order.
+    pub pq_mode: Option<String>,
 }
 
 /// The ALPN protocols the listener advertises for a pair of switches.
@@ -361,6 +364,29 @@ impl GlobalCertificate {
                 "tls proto"
             );
         }
+        if let Some(mode) = params.pq_mode.as_deref() {
+            match pq_groups(mode) {
+                Ok(Some(groups)) => {
+                    tls_settings
+                        .set_groups_list(groups)
+                        .map_err(|e| invalid("set pq groups", &e))?;
+                },
+                Ok(None) => {
+                    warn!(
+                        target: LOG_TARGET,
+                        name,
+                        "pq_mode=prefer requested but this OpenSSL does not \
+                         support X25519MLKEM768; using the classical group order"
+                    );
+                },
+                Err(message) => {
+                    return Err(Error::Invalid {
+                        category: "new_tls_settings".to_string(),
+                        message: format!("server {name}: {message}"),
+                    });
+                },
+            }
+        }
         if let Some(ca_pem) = params
             .client_ca_pem
             .as_deref()
@@ -371,6 +397,29 @@ impl GlobalCertificate {
         }
 
         Ok(tls_settings)
+    }
+}
+
+/// The TLS 1.3 group list for a post-quantum policy.
+///
+/// `Ok(None)` means "keep the backend's default" (only reachable for
+/// `prefer` on an OpenSSL that lacks ML-KEM); `Err` is a policy the backend
+/// cannot honour (`require` without PQ support) or an invalid value.
+#[cfg(feature = "openssl")]
+fn pq_groups(mode: &str) -> Result<Option<&'static str>, String> {
+    let supported = crate::pq_supported();
+    match mode {
+        "prefer" if !supported => Ok(None),
+        "prefer" => Ok(Some("X25519MLKEM768:X25519:P-256:P-384")),
+        "require" if !supported => Err(
+            "pq_mode=require needs OpenSSL 3.5+ (X25519MLKEM768 is unavailable)"
+                .to_string(),
+        ),
+        "require" => Ok(Some("X25519MLKEM768")),
+        "off" => Ok(Some("X25519:P-256:P-384")),
+        other => {
+            Err(format!("invalid pq_mode '{other}'; expected prefer, require or off"))
+        },
     }
 }
 
@@ -449,6 +498,30 @@ impl GlobalCertificate {
                     setting,
                     "ignored with the rustls backend, which fixes TLS 1.2/1.3 and its default cipher suites"
                 );
+            }
+        }
+        if let Some(mode) = params.pq_mode.as_deref() {
+            match mode {
+                // The provider's default group order is already PQ-first
+                // (aws-lc-rs + prefer-post-quantum).
+                "prefer" => {},
+                "off" | "require" => {
+                    warn!(
+                        target: LOG_TARGET,
+                        name,
+                        mode,
+                        "pq_mode is only configurable with the OpenSSL backend; \
+                         rustls keeps the provider's PQ-first default order"
+                    );
+                },
+                other => {
+                    return Err(Error::Invalid {
+                        category: "new_tls_settings".to_string(),
+                        message: format!(
+                            "server {name}: invalid pq_mode '{other}'; expected prefer, require or off"
+                        ),
+                    });
+                },
             }
         }
         if let Some(ca_pem) = params
@@ -544,6 +617,25 @@ mod tests {
     use super::*;
     use pingap_config::CertificateConf;
     use pretty_assertions::assert_eq;
+
+    #[cfg(feature = "openssl")]
+    #[test]
+    fn pq_groups_follow_the_policy() {
+        assert_eq!(pq_groups("off").unwrap(), Some("X25519:P-256:P-384"));
+        assert!(pq_groups("bogus").is_err());
+        if crate::pq_supported() {
+            assert_eq!(
+                pq_groups("prefer").unwrap(),
+                Some("X25519MLKEM768:X25519:P-256:P-384")
+            );
+            assert_eq!(pq_groups("require").unwrap(), Some("X25519MLKEM768"));
+        } else {
+            // Prefer degrades to the backend default; require is refused
+            // instead of silently handing out a classical handshake.
+            assert_eq!(pq_groups("prefer").unwrap(), None);
+            assert!(pq_groups("require").is_err());
+        }
+    }
 
     /// Issue #132: a hostname that reaches the edge without a certificate used
     /// to log at `DEBUG` only, so the operator saw a failing handshake and

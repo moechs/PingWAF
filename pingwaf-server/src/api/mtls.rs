@@ -269,6 +269,7 @@ async fn site_ssl_row(
         https_enabled: Set(false),
         min_tls_version: Set(crate::models::tls_version::TLS_12.to_string()),
         max_tls_version: Set(None),
+        pq_mode: Set(crate::models::pq_mode::PREFER.to_string()),
         self_signed: Set(false),
         certificate_id: Set(None),
         mtls_enabled: Set(false),

@@ -1081,6 +1081,9 @@ message SslConfig {
   // Agent allowed to issue this certificate (the site_certificates row's
   // acme_issuer_agent_id). Empty keeps the agent-level acme_issuer scope.
   string acme_issuer_agent_id = 23;
+  // Post-quantum key-exchange policy for downstream TLS: `prefer` (default),
+  // `require` or `off`. Empty keeps the backend's default (prefer).
+  string pq_mode = 24;
 }
 
 enum AcmeChallengeType {
@@ -1117,6 +1120,9 @@ message UpstreamConfig {
   // tunnel connector inside the private network instead of by the edge, and
   // the edge reaches it through a loopback bridge.
   string tunnel_id = 14;
+  // Post-quantum key-exchange policy for TLS to the origin: `inherit`
+  // (default, follows the deployment setting), `prefer`, `require` or `off`.
+  string pq_mode = 15;
 }
 
 message UpstreamPeer {

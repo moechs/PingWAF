@@ -37,12 +37,12 @@ use crate::grpc::{
 use crate::models::{
     acme_challenge, bot_protection, cache_rules, certificate_links,
     challenge_settings, geo_rules, ip_access_rules, ip_group_sites, ip_groups,
-    mtls, path_exceptions, rate_limit_rules, rewrite_rules, route_match_type,
-    rule, rule_groups, site, site_ai_bot_policies, site_ai_crawl_settings,
-    site_basic_auth, site_certificates, site_oidc, site_routes, site_ssl,
-    site_status, site_upstream_pools, site_upstreams, tls_version,
-    trusted_header, visitor_site_grant, waf_settings, ResponseReplaceConfig,
-    ResponseReplaceRule,
+    mtls, path_exceptions, pq_mode, rate_limit_rules, rewrite_rules,
+    route_match_type, rule, rule_groups, site, site_ai_bot_policies,
+    site_ai_crawl_settings, site_basic_auth, site_certificates, site_oidc,
+    site_routes, site_ssl, site_status, site_upstream_pools, site_upstreams,
+    tls_version, trusted_header, upstream_pq_mode, visitor_site_grant,
+    waf_settings, ResponseReplaceConfig, ResponseReplaceRule,
 };
 use crate::site_cert::{self, CertAction, Replacement, StoredCert};
 
@@ -392,6 +392,8 @@ pub struct SslResponse {
     pub https_enabled: bool,
     pub min_tls_version: String,
     pub max_tls_version: Option<String>,
+    /// Downstream post-quantum policy: `prefer`, `require` or `off`.
+    pub pq_mode: String,
     pub self_signed: bool,
     /// Whether the certificate the edge presents for this site is the
     /// control-plane-generated leaf, so every browser warns.
@@ -453,6 +455,7 @@ impl From<site_ssl::Model> for SslResponse {
             https_enabled: model.https_enabled,
             min_tls_version: model.min_tls_version,
             max_tls_version: model.max_tls_version,
+            pq_mode: model.pq_mode,
             self_signed: model.self_signed,
             serving_self_signed,
             certificate_id: model.certificate_id,
@@ -664,6 +667,10 @@ pub struct CreatePoolRequest {
     /// them direct (the edge dials the address itself).
     #[serde(default)]
     pub tunnel_id: Option<String>,
+    /// Upstream post-quantum policy: `inherit` (default), `prefer`,
+    /// `require` or `off`.
+    #[serde(default)]
+    pub pq_mode: Option<String>,
 }
 
 fn default_lb_algorithm() -> String {
@@ -757,6 +764,10 @@ pub struct UpdatePoolRequest {
     /// alone, an empty string clears it (direct origins), a UUID binds it.
     #[serde(default)]
     pub tunnel_id: Option<String>,
+    /// Replaces the upstream PQ policy (`inherit`, `prefer`, `require`,
+    /// `off`); absent leaves it alone.
+    #[serde(default)]
+    pub pq_mode: Option<String>,
 }
 
 /// A pool plus its origin nodes, as `list_pools` returns them.
@@ -979,6 +990,9 @@ pub struct TlsPostureRequest {
     pub min_tls_version: Option<String>,
     #[serde(default)]
     pub max_tls_version: Option<String>,
+    /// Post-quantum key-exchange policy: `prefer`, `require` or `off`.
+    #[serde(default)]
+    pub pq_mode: Option<String>,
     #[serde(default)]
     pub self_signed: Option<bool>,
     #[serde(default)]
@@ -1019,6 +1033,7 @@ pub(crate) struct TlsPosture {
     pub https_enabled: bool,
     pub min_tls_version: String,
     pub max_tls_version: Option<String>,
+    pub pq_mode: String,
     pub self_signed: bool,
     pub certificate_id: Option<Uuid>,
     pub mtls_enabled: bool,
@@ -1040,6 +1055,7 @@ impl TlsPosture {
             https_enabled: false,
             min_tls_version: tls_version::TLS_12.to_string(),
             max_tls_version: None,
+            pq_mode: pq_mode::PREFER.to_string(),
             self_signed: false,
             certificate_id: None,
             mtls_enabled: false,
@@ -1060,6 +1076,7 @@ impl TlsPosture {
             https_enabled: model.https_enabled,
             min_tls_version: model.min_tls_version.clone(),
             max_tls_version: model.max_tls_version.clone(),
+            pq_mode: model.pq_mode.clone(),
             self_signed: model.self_signed,
             certificate_id: model.certificate_id,
             mtls_enabled: model.mtls_enabled,
@@ -1122,6 +1139,9 @@ impl TlsPosture {
         }
         if let Some(raw) = non_empty(&req.max_tls_version) {
             next.max_tls_version = Some(normalise_tls_version(&raw)?);
+        }
+        if let Some(raw) = non_empty(&req.pq_mode) {
+            next.pq_mode = normalise_pq_mode(&raw)?;
         }
         if let Some(raw) = non_empty(&req.mtls_client_ca) {
             // The bundle is the only trust anchor an agent has: a string that
@@ -1204,6 +1224,7 @@ impl TlsPosture {
         active.https_enabled = Set(self.https_enabled);
         active.min_tls_version = Set(self.min_tls_version.clone());
         active.max_tls_version = Set(self.max_tls_version.clone());
+        active.pq_mode = Set(self.pq_mode.clone());
         active.self_signed = Set(self.self_signed);
         active.certificate_id = Set(self.certificate_id);
         if self.certificate_id.is_some() && replacement == Replacement::Ready {
@@ -1471,6 +1492,7 @@ pub(crate) async fn save_tls_posture<C: ConnectionTrait>(
                 https_enabled: Set(false),
                 min_tls_version: Set(tls_version::TLS_12.to_string()),
                 max_tls_version: Set(None),
+                pq_mode: Set(pq_mode::PREFER.to_string()),
                 self_signed: Set(false),
                 certificate_id: Set(None),
                 mtls_enabled: Set(false),
@@ -1507,6 +1529,32 @@ pub(crate) async fn load_tls_posture(
         Some(row) => TlsPosture::from_model(&row),
         None => TlsPosture::unset(),
     })
+}
+
+/// Normalises a downstream PQ policy; anything else is a client error.
+fn normalise_pq_mode(value: &str) -> Result<String, ApiError> {
+    let value = value.trim().to_ascii_lowercase();
+    if pq_mode::is_valid(&value) {
+        Ok(value)
+    } else {
+        Err(ApiError::BadRequest(format!(
+            "pq_mode '{value}' is invalid; expected {}",
+            pq_mode::ALL.join(", ")
+        )))
+    }
+}
+
+/// Normalises an upstream PQ policy; `inherit` follows the deployment.
+fn normalise_upstream_pq_mode(value: &str) -> Result<String, ApiError> {
+    let value = value.trim().to_ascii_lowercase();
+    if upstream_pq_mode::is_valid(&value) {
+        Ok(value)
+    } else {
+        Err(ApiError::BadRequest(format!(
+            "pq_mode '{value}' is invalid; expected {}",
+            upstream_pq_mode::ALL.join(", ")
+        )))
+    }
 }
 
 fn normalise_tls_version(value: &str) -> Result<String, ApiError> {
@@ -1754,6 +1802,10 @@ async fn create(
         // which is what makes a domain origin reachable on a host without an
         // IPv6 route.
         address_family: Set(ADDRESS_FAMILY_AUTO.to_string()),
+        pq_mode: Set(upstream_pq_mode::INHERIT.to_string()),
+        last_kx_group: Set(None),
+        last_pq: Set(None),
+        last_probed_at: Set(None),
         is_default: Set(true),
         created_at: Set(timestamp),
     }
@@ -2152,6 +2204,10 @@ async fn clone_site(
                 health_check_healthy_threshold: Set(defaults.healthy_threshold),
                 address_family: Set(ADDRESS_FAMILY_AUTO.to_string()),
                 tunnel_id: Set(None),
+                pq_mode: Set(upstream_pq_mode::INHERIT.to_string()),
+                last_kx_group: Set(None),
+                last_pq: Set(None),
+                last_probed_at: Set(None),
                 is_default: Set(true),
                 created_at: Set(timestamp),
             }
@@ -2956,6 +3012,10 @@ async fn create_pool(
     let tunnel_id =
         resolve_pool_tunnel(&state, &current, payload.tunnel_id.as_deref())
             .await?;
+    let pq_mode = match non_empty(&payload.pq_mode) {
+        Some(raw) => normalise_upstream_pq_mode(&raw)?,
+        None => upstream_pq_mode::INHERIT.to_string(),
+    };
 
     let mut health_check = PoolHealthCheck::default_values();
     health_check.enabled = payload.health_check_enabled.unwrap_or(false);
@@ -2995,6 +3055,10 @@ async fn create_pool(
         health_check_healthy_threshold: Set(health_check.healthy_threshold),
         address_family: Set(address_family),
         tunnel_id: Set(tunnel_id),
+        pq_mode: Set(pq_mode),
+        last_kx_group: Set(None),
+        last_pq: Set(None),
+        last_probed_at: Set(None),
         is_default: Set(false),
         created_at: Set(Utc::now()),
     }
@@ -3094,6 +3158,9 @@ async fn update_pool(
     if let Some(raw) = payload.tunnel_id.as_deref() {
         active.tunnel_id =
             Set(resolve_pool_tunnel(&state, &current, Some(raw)).await?);
+    }
+    if let Some(raw) = non_empty(&payload.pq_mode) {
+        active.pq_mode = Set(normalise_upstream_pq_mode(&raw)?);
     }
 
     let updated = active.update(&state.db).await?;
@@ -3533,6 +3600,7 @@ async fn upsert_ssl(
                 https_enabled: Set(false),
                 min_tls_version: Set(tls_version::TLS_12.to_string()),
                 max_tls_version: Set(None),
+                pq_mode: Set(pq_mode::PREFER.to_string()),
                 self_signed: Set(false),
                 certificate_id: Set(None),
                 mtls_enabled: Set(false),
@@ -4445,6 +4513,10 @@ mod tests {
         let payload = PoolWithMembers {
             pool: site_upstream_pools::Model {
                 tunnel_id: None,
+                pq_mode: "inherit".into(),
+                last_kx_group: None,
+                last_pq: None,
+                last_probed_at: None,
                 id: pool_id,
                 site_id: Uuid::nil(),
                 name: "origin".into(),
@@ -4749,6 +4821,7 @@ mod tests {
             https_enabled: true,
             min_tls_version: tls_version::TLS_12.to_string(),
             max_tls_version: None,
+            pq_mode: "prefer".to_string(),
             self_signed: false,
             certificate_id: None,
             mtls_enabled: false,
@@ -4794,6 +4867,7 @@ mod tests {
                 https_enabled: true,
                 min_tls_version: tls_version::TLS_12.to_string(),
                 max_tls_version: None,
+                pq_mode: "prefer".to_string(),
                 self_signed,
                 certificate_id: None,
                 mtls_enabled: false,
@@ -4867,6 +4941,7 @@ mod tests {
                 https_enabled,
                 min_tls_version: tls_version::TLS_12.to_string(),
                 max_tls_version: None,
+                pq_mode: "prefer".to_string(),
                 self_signed,
                 certificate_id,
                 mtls_enabled: false,
@@ -6012,6 +6087,20 @@ mod tests {
             "clone coverage lists tables that are not site-scoped: {unknown:?}"
         );
     }
+    #[test]
+    fn pq_mode_is_validated() {
+        assert_eq!(normalise_pq_mode(" Prefer ").unwrap(), "prefer");
+        assert_eq!(normalise_pq_mode("require").unwrap(), "require");
+        assert_eq!(normalise_pq_mode("off").unwrap(), "off");
+        // `inherit` is an upstream-only value; the downstream listener
+        // cannot inherit anything.
+        assert!(normalise_pq_mode("inherit").is_err());
+
+        assert_eq!(normalise_upstream_pq_mode("inherit").unwrap(), "inherit");
+        assert_eq!(normalise_upstream_pq_mode("prefer").unwrap(), "prefer");
+        assert!(normalise_upstream_pq_mode("bogus").is_err());
+    }
+
     #[test]
     fn forwarded_headers_accepts_three_modes_only() {
         assert_eq!(normalise_forwarded_headers(" Append ").unwrap(), "append");

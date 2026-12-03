@@ -76,6 +76,7 @@ interface HttpsDraft {
 interface TlsDraft {
   min_tls_version: string
   max_tls_version: string | null
+  pq_mode: string
   hsts_enabled: boolean
   hsts_max_age: number
   always_use_https: boolean
@@ -104,6 +105,7 @@ const toHttpsDraft = (s: SslSettings): HttpsDraft => ({
 const toTlsDraft = (s: SslSettings): TlsDraft => ({
   min_tls_version: String(s.min_tls_version),
   max_tls_version: s.max_tls_version ? String(s.max_tls_version) : null,
+  pq_mode: String(s.pq_mode ?? 'prefer'),
   hsts_enabled: s.hsts_enabled,
   hsts_max_age: s.hsts_max_age,
   always_use_https: s.always_use_https,
@@ -556,6 +558,7 @@ export function SslPage() {
       payload: {
         min_tls_version,
         max_tls_version,
+        pq_mode: drafts.tls.pq_mode,
         hsts_enabled: drafts.tls.hsts_enabled,
         hsts_max_age: drafts.tls.hsts_max_age,
         always_use_https: drafts.tls.always_use_https,
@@ -1198,6 +1201,19 @@ export function SslPage() {
             {drafts.tls.max_tls_version === null && serverMaxVersion && (
               <p className="-mt-3 text-xs text-fg-subtle">{t('pages.ssl.maxVersionSticky')}</p>
             )}
+
+            <Select
+              label={t('pages.ssl.pqMode')}
+              value={drafts.tls.pq_mode}
+              disabled={!canWrite}
+              hint={t('pages.ssl.pqModeHint')}
+              options={[
+                { value: 'prefer', label: t('pages.ssl.pqPrefer') },
+                { value: 'require', label: t('pages.ssl.pqRequire') },
+                { value: 'off', label: t('pages.ssl.pqOff') },
+              ]}
+              onChange={(e) => patchTls({ pq_mode: e.target.value })}
+            />
 
             <Switch
               checked={drafts.tls.hsts_enabled}
