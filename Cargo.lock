@@ -5003,6 +5003,7 @@ dependencies = [
  "arc-swap",
  "async-trait",
  "foreign-types",
+ "libc",
  "nanoid",
  "pingap-config",
  "pingap-core",

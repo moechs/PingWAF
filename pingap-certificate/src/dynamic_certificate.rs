@@ -619,15 +619,32 @@ impl pingora::listeners::TlsAccept for GlobalCertificate {
 pub fn negotiated_group(ssl: &SslRef) -> Option<String> {
     use foreign_types::ForeignTypeRef;
     use pingora::tls::ssl_sys::{OBJ_nid2sn, SSL};
-    use std::ffi::CStr;
+    use std::ffi::{CStr, CString};
     use std::os::raw::c_int;
+    use std::sync::OnceLock;
 
-    unsafe extern "C" {
-        fn SSL_get_negotiated_group(ssl: *const SSL) -> c_int;
-    }
-
+    type GetNegotiatedGroup = unsafe extern "C" fn(*const SSL) -> c_int;
+    // Resolved at runtime: the symbol is OpenSSL 3.0+, and linking it
+    // unconditionally breaks a build against an older libssl even when the
+    // group is never read. A missing symbol just means "unknown".
+    static GET: OnceLock<Option<GetNegotiatedGroup>> = OnceLock::new();
+    let get = GET.get_or_init(|| {
+        let name = CString::new("SSL_get_negotiated_group").ok()?;
+        // SAFETY: dlsym only looks the symbol up; RTLD_DEFAULT is the
+        // process-wide handle.
+        let symbol = unsafe { libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr()) };
+        if symbol.is_null() {
+            return None;
+        }
+        // SAFETY: the symbol is the documented OpenSSL function with this
+        // signature when it exists.
+        Some(unsafe {
+            std::mem::transmute::<*mut libc::c_void, GetNegotiatedGroup>(symbol)
+        })
+    });
+    let get = (*get)?;
     // SAFETY: `ssl` is a live SslRef for the duration of the callback.
-    let nid = unsafe { SSL_get_negotiated_group(ssl.as_ptr()) };
+    let nid = unsafe { get(ssl.as_ptr()) };
     if nid <= 0 {
         return None;
     }
