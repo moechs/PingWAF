@@ -64,6 +64,7 @@ use pingora::utils::tls::{WrappedX509, parse_x509};
 #[cfg(feature = "tls-rustls")]
 use rustls_pki_types::{CertificateDer, pem::PemObject};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::net::{IpAddr, SocketAddr};
@@ -264,6 +265,10 @@ pub struct Upstream {
 
     /// Whether to verify TLS certificates from backend servers
     verify_cert: Option<bool>,
+
+    /// TLS 1.3 key-exchange groups advertised to the origin, in preference
+    /// order. `None` keeps the backend default.
+    curves: Option<Cow<'static, str>>,
 
     /// Application Layer Protocol Negotiation settings (H1, H2, H2H1)
     alpn: ALPN,
@@ -941,6 +946,7 @@ impl Upstream {
             idle_timeout: conf.idle_timeout.or(Some(Duration::from_secs(60))),
             write_timeout: conf.write_timeout,
             verify_cert: conf.verify_cert,
+            curves: conf.curves.clone().map(Cow::Owned),
             tcp_recv_buf: conf.tcp_recv_buf.map(|item| item.as_u64() as usize),
             tcp_keepalive,
             tcp_fast_open: conf.tcp_fast_open,
@@ -1177,6 +1183,8 @@ impl Upstream {
         if let Some(verify_cert) = self.verify_cert {
             p.options.verify_cert = verify_cert;
         }
+        // TLS 1.3 group order (post-quantum preference) for this origin.
+        p.options.curves.clone_from(&self.curves);
         // Set protocol negotiation settings
         p.options.alpn = self.alpn.clone();
         // Hop-by-hop / Connection / Upgrade handling for this upstream

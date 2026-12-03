@@ -895,6 +895,7 @@ fn ssl_to_proto(
         always_use_https: row.always_use_https,
         enabled: row.https_enabled,
         max_tls_version: row.max_tls_version.clone().unwrap_or_default(),
+        pq_mode: row.pq_mode.clone(),
         self_signed: row.self_signed,
         mtls_enabled: row.mtls_enabled,
         mtls_client_ca: row.mtls_client_ca.clone().unwrap_or_default(),
@@ -1020,6 +1021,7 @@ fn pools_to_proto(
                 .tunnel_id
                 .map(|id| id.to_string())
                 .unwrap_or_default(),
+            pq_mode: pool.pq_mode.clone(),
         });
     }
     configs
@@ -2231,6 +2233,7 @@ pub async fn build_site_config(
                         value: value.value,
                     }),
                 ip_groups: Vec::new(),
+                upstream_pq_mode: String::new(),
             };
             config.config_hash = fingerprint(&config);
             return Ok(config);
@@ -2315,6 +2318,10 @@ pub async fn build_site_config(
         } else {
             Vec::new()
         },
+        upstream_pq_mode: crate::api::tls_settings::load(db)
+            .await
+            .map(|settings| settings.upstream_pq_mode)
+            .unwrap_or_default(),
     };
     config.config_hash = fingerprint(&config);
     Ok(config)
@@ -3074,6 +3081,10 @@ mod tests {
     ) -> site_upstream_pools::Model {
         site_upstream_pools::Model {
             tunnel_id: None,
+            pq_mode: "inherit".into(),
+            last_kx_group: None,
+            last_pq: None,
+            last_probed_at: None,
             id: Uuid::new_v4(),
             site_id: Uuid::nil(),
             name: name.into(),
@@ -3582,6 +3593,13 @@ mod tests {
             https_enabled: true,
             min_tls_version: "1.2".to_string(),
             max_tls_version: None,
+            pq_mode: "prefer".to_string(),
+            last_tls_version: None,
+            last_kx_group: None,
+            last_pq: None,
+            last_posture_at: None,
+            last_tls_backend: None,
+            last_pq_available: None,
             self_signed: false,
             certificate_id: None,
             mtls_enabled: false,

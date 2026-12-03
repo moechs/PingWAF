@@ -10,6 +10,30 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Added
+
+- **Post-quantum TLS key exchange (`X25519MLKEM768`).** Downstream and
+  upstream TLS now have a `pq_mode`: `prefer` (default; TLS 1.3 offers the
+  hybrid group first and falls back to X25519/P-256 for clients that do not
+  support it), `require` (PQ only) and `off` (classical). OpenSSL 3.5+ applies
+  the group list explicitly; the rustls build uses the aws-lc-rs provider with
+  `prefer-post-quantum`, and the agent binary now installs aws-lc-rs — it
+  previously installed ring, which has no ML-KEM, so the rustls edge had no PQ
+  at all. Origin pools pin their own policy (`inherit` follows the deployment
+  setting) and the SSL page exposes the downstream mode. The site SSL page
+  now shows a TLS posture card (protocol, key exchange, PQ state, certificate
+  key/signature, backend). The negotiated group and TLS version come from the
+  edge: the OpenSSL handshake callback records them and the agent reports
+  them on the heartbeat, so the card shows the real `X25519MLKEM768` sample
+  once a handshake has happened (the configured preference is shown before
+  that). On the rustls build, where pingora's `TlsRef` does not expose the
+  group, the agent self-probes its local HTTPS listener with each site's SNI
+  to obtain the same negotiated sample. The agent also probes each origin pool's TLS handshake and reports
+  the negotiated group, so the card's upstream row answers whether the origin
+  supports PQ (unknown until the first probe completes). The agent also
+  reports its own TLS backend and PQ capability, so the card describes the
+  edge that serves the site, not the control plane's build.
+
 ## [PingWAF 0.33.20] — 2026-12-03
 
 ### Changed

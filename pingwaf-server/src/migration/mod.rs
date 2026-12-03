@@ -128,6 +128,11 @@ mod m20240101_000113_rewrite_condition_expr_not_null;
 mod m20240101_000114_ip_group_key;
 mod m20240101_000115_agent_site_tags;
 mod m20240101_000116_site_forwarded_headers;
+mod m20240101_000117_site_ssl_pq_mode;
+mod m20240101_000118_site_upstream_pool_pq_mode;
+mod m20240101_000119_tls_settings;
+mod m20240101_000120_site_ssl_tls_posture;
+mod m20240101_000121_site_ssl_agent_backend;
 
 use sea_orm_migration::prelude::*;
 
@@ -266,6 +271,11 @@ impl MigratorTrait for Migrator {
             Box::new(m20240101_000114_ip_group_key::Migration),
             Box::new(m20240101_000115_agent_site_tags::Migration),
             Box::new(m20240101_000116_site_forwarded_headers::Migration),
+            Box::new(m20240101_000117_site_ssl_pq_mode::Migration),
+            Box::new(m20240101_000118_site_upstream_pool_pq_mode::Migration),
+            Box::new(m20240101_000119_tls_settings::Migration),
+            Box::new(m20240101_000120_site_ssl_tls_posture::Migration),
+            Box::new(m20240101_000121_site_ssl_agent_backend::Migration),
         ]
     }
 }
@@ -277,7 +287,7 @@ mod tests {
     #[test]
     fn migrations_are_ordered_and_unique() {
         let migrations = Migrator::migrations();
-        assert_eq!(migrations.len(), 116);
+        assert_eq!(migrations.len(), 121);
         let names: Vec<String> =
             migrations.iter().map(|m| m.name().to_owned()).collect();
         let mut sorted = names.clone();

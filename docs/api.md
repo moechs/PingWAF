@@ -5289,6 +5289,46 @@ edit.
 
 **Response (200):** the updated row, same shape as `GET`.
 
+### GET /settings/tls
+
+The deployment-wide post-quantum TLS defaults, stored as a single row.
+Administrators only.
+
+- `downstream_pq_mode` is the policy a new site starts with when it does not
+  choose its own (`prefer`, `require` or `off`).
+- `upstream_pq_mode` is the policy every origin pool with `pq_mode: inherit`
+  follows.
+
+The row is created with both values set to `prefer` on first read.
+
+**Response (200):**
+```json
+{
+  "id": 1,
+  "downstream_pq_mode": "prefer",
+  "upstream_pq_mode": "prefer",
+  "updated_at": "2026-12-04T00:00:00Z"
+}
+```
+
+### PUT /settings/tls
+
+Set the deployment-wide post-quantum defaults. Administrators only. Either or
+both fields may be supplied; a body with neither is rejected with `400`, and
+an unknown mode (including `inherit`, which is pool-level only) is rejected
+with `400`. The upstream value rides inside every rule bundle, so a change
+pushes fresh bundles to the agents immediately.
+
+**Request:**
+```json
+{
+  "downstream_pq_mode": "prefer",
+  "upstream_pq_mode": "require"
+}
+```
+
+**Response (200):** the updated row, same shape as `GET`.
+
 ### GET /settings/server-header
 
 The deployment-wide `Server` response header policy. Administrators only. It

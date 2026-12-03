@@ -175,6 +175,9 @@ pub struct Server {
     /// Maximum TLS protocol version to accept
     tls_max_version: Option<String>,
 
+    /// Downstream post-quantum key-exchange policy (`prefer`/`require`/`off`).
+    pq_mode: Option<String>,
+
     /// Whether HTTP/2 protocol is enabled
     enabled_h2: bool,
     /// Whether HTTP/1.1 stays advertised over TLS
@@ -528,6 +531,7 @@ impl Server {
             tls_ciphersuites: conf.tls_ciphersuites.clone(),
             tls_min_version: conf.tls_min_version.clone(),
             tls_max_version: conf.tls_max_version.clone(),
+            pq_mode: conf.pq_mode.clone(),
             threads: conf.threads,
             lets_encrypt_enabled: false,
             global_certificates: conf.global_certificates,
@@ -683,6 +687,7 @@ impl Server {
         let cipher_suites = self.tls_ciphersuites.clone();
         let tls_min_version = self.tls_min_version.clone();
         let tls_max_version = self.tls_max_version.clone();
+        let pq_mode = self.pq_mode.clone();
         let client_ca_pem = self.client_ca_pem.clone();
         let h2_options = self.new_h2_options();
         let h2_idle_timeout = self.h2_idle_timeout;
@@ -735,6 +740,7 @@ impl Server {
                         tls_min_version: tls_min_version.clone(),
                         tls_max_version: tls_max_version.clone(),
                         client_ca_pem: client_ca_pem.clone(),
+                        pq_mode: pq_mode.clone(),
                     })
                     .map_err(|e| Error::Common {
                         category: "tls".to_string(),
@@ -825,6 +831,8 @@ impl Server {
             }
             ctx.conn.tls_cipher = digest_detail.tls_cipher;
             ctx.conn.tls_version = digest_detail.tls_version;
+            ctx.conn.tls_kx_group = digest_detail.tls_kx_group;
+            ctx.conn.tls_pq = digest_detail.tls_pq;
             ctx.conn.tls_peer_organization =
                 digest_detail.tls_peer_organization;
             ctx.conn.tls_peer_serial = digest_detail.tls_peer_serial;
@@ -2857,6 +2865,22 @@ impl ProxyHttp for Server {
     {
         debug!(target: LOG_TARGET, "--> logging");
         defer!(debug!(target: LOG_TARGET, "<-- logging"););
+        // Remember the negotiated group for the agent's TLS posture report.
+        // The location name is the only site identity the request path has.
+        if let Some(group) = ctx.conn.tls_kx_group.as_deref() {
+            pingap_core::record_tls_posture(
+                &ctx.upstream.location,
+                pingap_core::TlsPostureSample {
+                    tls_version: ctx
+                        .conn
+                        .tls_version
+                        .as_deref()
+                        .map(str::to_string),
+                    kx_group: Some(group.to_string()),
+                    pq: ctx.conn.tls_pq,
+                },
+            );
+        }
         end_request();
         self.processing.fetch_sub(1, Ordering::Relaxed);
         // The next request on this HTTP/1.1 keep-alive connection reads its

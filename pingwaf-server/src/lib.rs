@@ -33,6 +33,7 @@ pub mod pki;
 pub mod site_cert;
 pub mod subscription;
 pub mod tls;
+pub mod tls_posture;
 pub mod tunnel_policy;
 pub mod tunnel_token;
 

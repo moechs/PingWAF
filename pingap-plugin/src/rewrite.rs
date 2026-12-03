@@ -2092,6 +2092,7 @@ rules = '[{"id":"zeros","direction":"request","operations":[{"type":"regex_repla
         ) -> proto::SiteConfig {
             proto::SiteConfig {
                 ip_groups: Vec::new(),
+                upstream_pq_mode: String::new(),
                 server_header: None,
                 sites: vec![proto::Site {
                     id: "site-1".to_string(),
