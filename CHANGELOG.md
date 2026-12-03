@@ -10,6 +10,26 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.18] — 2026-12-03
+
+### Fixed
+
+- **The proxy forwards client-identity headers to the origin by default.**
+  The data plane only added `X-Forwarded-For` and friends when a global
+  environment flag was on; with it off, the client's own `X-Forwarded-For`
+  was passed to the origin **unchanged** — spoofable, and useless for an
+  origin that needs the real client IP. A site now has a `forwarded_headers`
+  mode: `append` (default; trusted chain plus peer, untrusted prefixes
+  dropped), `replace` (discard the inbound chain and send the resolved client
+  IP) or `off` (remove the inbound headers and send none). The Basic page
+  exposes the three modes next to the proxy-trust settings, and the two are
+  now independent: the WAF/rate-limit identity follows the trust policy even
+  when the origin receives no headers. New sites default to `append`; existing
+  sites are migrated to `append` too, because passing a spoofable header
+  through was the defect (switch a site to `off` to keep the origin
+  header-free). Agents must be upgraded for the data-plane half.
+
+
 ## [PingWAF 0.33.17] — 2026-12-03
 
 ### Fixed
