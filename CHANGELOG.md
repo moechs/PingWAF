@@ -10,7 +10,18 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.22] — 2026-12-04
+
 ### Fixed
+
+### Fixed
+
+- **The negotiated TLS key-exchange group is read on OpenSSL 3.2+ again.** The
+  runtime resolver only looked for `SSL_get_negotiated_group`, which the 3.5
+  runtime no longer exports; it now tries `SSL_get0_group_name` first and falls
+  back to `SSL_get_negotiated_group` + `OBJ_nid2sn` for 3.0/3.1. Without this
+  the TLS posture card and the origin probe showed the configured preference
+  instead of the negotiated group on 0.33.21.
 
 - **An agent that cannot reach the control plane now says why, from the node
   alone.** The reconnect warning logged only `error=transport error` — the
@@ -24,6 +35,7 @@ verbatim for reference and attribution, and is not maintained here.
   `PINGWAF_GRPC_BIND=0.0.0.0` for compose). A certificate whose `notBefore` is
   still in the future — a node clock behind the control plane's — previously
   produced an empty hint; it now points at clock synchronisation.
+
 
 ## [PingWAF 0.33.21] — 2026-12-04
 
