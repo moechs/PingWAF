@@ -10,6 +10,27 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.17] — 2026-12-03
+
+### Fixed
+
+- **ACME no longer mistakes the generated fallback leaf for an issued
+  certificate.** While an ACME order was pending, the control plane kept a
+  generated self-signed leaf on the site (issue #132) and the data plane wrote
+  it back through its ACME state file. The control-plane sync imported it as
+  the issued certificate, marked the order `active` and every consumer served
+  a self-signed certificate until it expired — the order itself never ran
+  again, because the issuer task saw a valid certificate. Three changes close
+  the loop: the data plane now treats a self-signed certificate in an
+  ACME-managed entry as "not issued yet" and re-runs the order while keeping
+  the fallback serving; the control-plane import rejects self-signed material
+  (so a pending order stays pending instead of being promoted); and the same
+  rejection covers certificates published by a remote issuer. A site whose
+  order is pending therefore keeps its browser warning only until the CA
+  returns the real certificate, instead of for the leaf's whole lifetime.
+  Agents must be upgraded to pick up the data-plane half.
+
+
 ## [PingWAF 0.33.16] — 2026-12-03
 
 ### Added
