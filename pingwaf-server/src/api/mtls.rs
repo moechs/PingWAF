@@ -274,6 +274,8 @@ async fn site_ssl_row(
         last_kx_group: Set(None),
         last_pq: Set(None),
         last_posture_at: Set(None),
+        last_tls_backend: Set(None),
+        last_pq_available: Set(None),
         self_signed: Set(false),
         certificate_id: Set(None),
         mtls_enabled: Set(false),

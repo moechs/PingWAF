@@ -5824,6 +5824,7 @@ dependencies = [
  "dashmap 6.2.1",
  "ipnet",
  "pingap-cache",
+ "pingap-certificate",
  "pingap-core",
  "pingap-upstream",
  "pingwaf-profiler",

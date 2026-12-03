@@ -1061,6 +1061,8 @@ impl ControlPlaneClient {
                                 pq: sample.pq.unwrap_or(false),
                             })
                             .collect(),
+                    tls_backend: pingap_certificate::TLS_BACKEND.to_string(),
+                    pq_available: pingap_certificate::pq_supported(),
                 };
 
                 if hb_tx.send(hb).await.is_err() {

@@ -213,6 +213,12 @@ message AgentHeartbeat {
 
   // Latest upstream TLS probe per origin pool.
   repeated UpstreamTlsPosture upstream_tls_posture = 28;
+
+  // TLS backend this agent was built with (`openssl` or `rustls`), and
+  // whether it can negotiate the hybrid PQ group. Empty on older agents:
+  // the control plane keeps its own backend facts.
+  string tls_backend = 29;
+  bool pq_available = 30;
 }
 
 /// The TLS posture an origin probe observed for one pool.

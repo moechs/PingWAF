@@ -339,6 +339,10 @@ pub mod site_ssl {
         pub last_pq: Option<bool>,
         /// When the latest sample arrived.
         pub last_posture_at: Option<DateTimeUtc>,
+        /// TLS backend of the agent that reported the sample.
+        pub last_tls_backend: Option<String>,
+        /// Whether that agent can negotiate the hybrid PQ group.
+        pub last_pq_available: Option<bool>,
         pub created_at: DateTimeUtc,
     }
 

@@ -2160,6 +2160,10 @@ async fn persist_heartbeat(
         }
         active.last_pq = Set(Some(posture.pq));
         active.last_posture_at = Set(Some(Utc::now()));
+        if !message.tls_backend.is_empty() {
+            active.last_tls_backend = Set(Some(message.tls_backend.clone()));
+        }
+        active.last_pq_available = Set(Some(message.pq_available));
         if let Err(err) = active.update(db).await {
             tracing::warn!(
                 %agent_id,

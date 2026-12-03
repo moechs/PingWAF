@@ -3598,6 +3598,8 @@ mod tests {
             last_kx_group: None,
             last_pq: None,
             last_posture_at: None,
+            last_tls_backend: None,
+            last_pq_available: None,
             self_signed: false,
             certificate_id: None,
             mtls_enabled: false,

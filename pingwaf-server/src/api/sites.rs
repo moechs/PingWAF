@@ -473,8 +473,8 @@ fn cert_key_info(pem: &str) -> Option<(String, String)> {
 }
 
 /// The TLS 1.3 group the listener is configured to prefer.
-fn configured_kx_group(pq_mode: &str) -> String {
-    if crate::tls_posture::get().pq_available && pq_mode != "off" {
+fn configured_kx_group(pq_mode: &str, available: bool) -> String {
+    if available && pq_mode != "off" {
         "X25519MLKEM768".to_string()
     } else {
         "X25519 / P-256".to_string()
@@ -483,8 +483,7 @@ fn configured_kx_group(pq_mode: &str) -> String {
 
 /// `hybrid` when PQ is configured and available, `classical` when it is
 /// switched off, `unavailable` when `require` cannot be honoured.
-fn downstream_pq_label(pq_mode: &str) -> String {
-    let available = crate::tls_posture::get().pq_available;
+fn downstream_pq_label(pq_mode: &str, available: bool) -> String {
     match pq_mode {
         "off" => "classical".to_string(),
         "require" if !available => "unavailable".to_string(),
@@ -495,6 +494,11 @@ fn downstream_pq_label(pq_mode: &str) -> String {
 
 impl From<site_ssl::Model> for SslResponse {
     fn from(model: site_ssl::Model) -> Self {
+        // Prefer the serving agent's facts (reported on the heartbeat); the
+        // control plane's build is only a fallback.
+        let pq_available = model
+            .last_pq_available
+            .unwrap_or_else(|| crate::tls_posture::get().pq_available);
         // The generated leaf can be what serves even after the site left
         // self-signed mode: `site_cert::resolve` keeps it as the fallback
         // while an ACME order or a selected row cannot serve yet.
@@ -527,8 +531,11 @@ impl From<site_ssl::Model> for SslResponse {
             min_tls_version: model.min_tls_version,
             max_tls_version: model.max_tls_version,
             pq_mode: model.pq_mode.clone(),
-            pq_available: crate::tls_posture::get().pq_available,
-            tls_backend: crate::tls_posture::get().backend.clone(),
+            pq_available,
+            tls_backend: model
+                .last_tls_backend
+                .clone()
+                .unwrap_or_else(|| crate::tls_posture::get().backend.clone()),
             openssl_version: crate::tls_posture::get().openssl_version.clone(),
             cert_key_type: model
                 .cert_pem
@@ -540,10 +547,9 @@ impl From<site_ssl::Model> for SslResponse {
                 .as_deref()
                 .and_then(cert_key_info)
                 .map(|(_, signature)| signature),
-            downstream_kx_group: model
-                .last_kx_group
-                .clone()
-                .unwrap_or_else(|| configured_kx_group(&model.pq_mode)),
+            downstream_kx_group: model.last_kx_group.clone().unwrap_or_else(
+                || configured_kx_group(&model.pq_mode, pq_available),
+            ),
             downstream_kx_source: if model.last_kx_group.is_some() {
                 "negotiated".to_string()
             } else {
@@ -553,7 +559,7 @@ impl From<site_ssl::Model> for SslResponse {
             downstream_pq: match model.last_pq {
                 Some(true) => "hybrid".to_string(),
                 Some(false) => "classical".to_string(),
-                None => downstream_pq_label(&model.pq_mode),
+                None => downstream_pq_label(&model.pq_mode, pq_available),
             },
             upstream_pq: None,
             self_signed: model.self_signed,
@@ -1604,6 +1610,8 @@ pub(crate) async fn save_tls_posture<C: ConnectionTrait>(
                 last_kx_group: Set(None),
                 last_pq: Set(None),
                 last_posture_at: Set(None),
+                last_tls_backend: Set(None),
+                last_pq_available: Set(None),
                 self_signed: Set(false),
                 certificate_id: Set(None),
                 mtls_enabled: Set(false),
@@ -3759,6 +3767,8 @@ async fn upsert_ssl(
                 last_kx_group: Set(None),
                 last_pq: Set(None),
                 last_posture_at: Set(None),
+                last_tls_backend: Set(None),
+                last_pq_available: Set(None),
                 self_signed: Set(false),
                 certificate_id: Set(None),
                 mtls_enabled: Set(false),
@@ -4986,6 +4996,8 @@ mod tests {
             last_kx_group: None,
             last_pq: None,
             last_posture_at: None,
+            last_tls_backend: None,
+            last_pq_available: None,
             self_signed: false,
             certificate_id: None,
             mtls_enabled: false,
@@ -5036,6 +5048,8 @@ mod tests {
                 last_kx_group: None,
                 last_pq: None,
                 last_posture_at: None,
+                last_tls_backend: None,
+                last_pq_available: None,
                 self_signed,
                 certificate_id: None,
                 mtls_enabled: false,
@@ -5114,6 +5128,8 @@ mod tests {
                 last_kx_group: None,
                 last_pq: None,
                 last_posture_at: None,
+                last_tls_backend: None,
+                last_pq_available: None,
                 self_signed,
                 certificate_id,
                 mtls_enabled: false,
@@ -6265,15 +6281,24 @@ mod tests {
         // backend facts, so the static reports "unavailable"; the labels
         // must still be well-defined for both branches.
         let available = crate::tls_posture::get().pq_available;
-        assert_eq!(downstream_pq_label("off"), "classical");
+        assert_eq!(downstream_pq_label("off", available), "classical");
         if available {
-            assert_eq!(downstream_pq_label("prefer"), "hybrid");
-            assert_eq!(downstream_pq_label("require"), "hybrid");
-            assert_eq!(configured_kx_group("prefer"), "X25519MLKEM768");
+            assert_eq!(downstream_pq_label("prefer", available), "hybrid");
+            assert_eq!(downstream_pq_label("require", available), "hybrid");
+            assert_eq!(
+                configured_kx_group("prefer", available),
+                "X25519MLKEM768"
+            );
         } else {
-            assert_eq!(downstream_pq_label("prefer"), "classical");
-            assert_eq!(downstream_pq_label("require"), "unavailable");
-            assert_eq!(configured_kx_group("prefer"), "X25519 / P-256");
+            assert_eq!(downstream_pq_label("prefer", available), "classical");
+            assert_eq!(
+                downstream_pq_label("require", available),
+                "unavailable"
+            );
+            assert_eq!(
+                configured_kx_group("prefer", available),
+                "X25519 / P-256"
+            );
         }
     }
 
