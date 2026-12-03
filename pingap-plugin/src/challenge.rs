@@ -2346,6 +2346,7 @@ cookie_secret = "test-secret"
                         trust_last_hop: false,
                         trusted_proxy_ranges: Vec::new(),
                         downstream_timeout_secs: 60,
+                        forwarded_headers: 0,
                     },
                     proto::Site {
                         id: "site-2".to_string(),
@@ -2363,6 +2364,7 @@ cookie_secret = "test-secret"
                         trust_last_hop: false,
                         trusted_proxy_ranges: Vec::new(),
                         downstream_timeout_secs: 60,
+                        forwarded_headers: 0,
                     },
                 ],
                 config_hash: "hash-1".to_string(),

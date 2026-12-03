@@ -44,7 +44,7 @@ use pingap_config::{
     PluginConf, ServerConf as PingapServerConf, ServerHeader, UpstreamConf,
     normalize_dns_provider,
 };
-use pingap_core::BackgroundTaskService;
+use pingap_core::{BackgroundTaskService, ForwardedHeadersMode};
 use pingap_proxy::{
     AppContext, Server as ProxyServer, ServerConf, parse_from_conf,
 };
@@ -1118,6 +1118,17 @@ fn cached_rules_to_pingap_config(
 
 /// Converts the cache as it is, including a cache with nothing to serve: the
 /// listeners stay, with no location, upstream or certificate behind them.
+/// The site's explicit outbound forwarding mode.
+///
+/// `None` means the bundle predates the field: keep the legacy behaviour,
+/// where `PINGWAF_ENABLE_REVERSE_PROXY_HEADERS` decides. The agent cache
+/// already resolved the proto enum.
+fn site_forwarded_headers(
+    site: &pingwaf_agent::cache::SiteRules,
+) -> Option<ForwardedHeadersMode> {
+    site.forwarded_headers
+}
+
 fn convert_cached_rules(
     cached: &CachedRules,
     cache_dir: &Path,
@@ -1494,6 +1505,7 @@ fn convert_cached_rules(
                     enable_reverse_proxy_headers: Some(
                         enable_reverse_proxy_headers,
                     ),
+                    forwarded_headers: site_forwarded_headers(site),
                     // The fallback must sort behind every route: with the
                     // auto weight (128) any route whose priority was 127 or
                     // less ranked below this catch-all `/` location and
@@ -1570,6 +1582,7 @@ fn convert_cached_rules(
                     enable_reverse_proxy_headers: Some(
                         enable_reverse_proxy_headers,
                     ),
+                    forwarded_headers: site_forwarded_headers(site),
                     weight: route
                         .priority
                         .map(|p| p.clamp(1, u16::MAX as i32) as u16),
@@ -2366,11 +2379,11 @@ pub async fn start_data_plane(
             logger: None,
         };
         let mut ps = ProxyServer::new(&server_conf, ctx)?;
-        if env_flag_is_true(
-            std::env::var("PINGWAF_ENABLE_REVERSE_PROXY_HEADERS")
-                .ok()
-                .as_deref(),
-        ) {
+        // The site's trust policy decides the WAF/rate-limit identity and the
+        // `$proxy_client_*` values; it must apply whether or not the origin
+        // receives the forwarded headers, so it is no longer gated by the
+        // legacy env flag.
+        {
             ps.site_proxy_trust = Some(|host| {
                 let Some(site) = pingwaf_agent::PingWafAgent::instance()
                     .and_then(|agent| agent.get_rules_for_domain(host))
@@ -3259,6 +3272,7 @@ mod tests {
             bot_protection: None,
             basic_auth: None,
             observation_mode: false,
+            forwarded_headers: None,
             proxy_trust: ProxyTrustConfig::default(),
             cache_settings: None,
             response_replace: None,

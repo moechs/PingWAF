@@ -100,6 +100,18 @@ pub fn site_status_proto(status: &str) -> i32 {
     }
 }
 
+/// Maps the persisted forwarding mode onto `pingwaf.ForwardedHeadersMode`.
+pub fn forwarded_headers_proto(value: &str) -> i32 {
+    match value {
+        "append" => 1,  // SITE_FORWARDED_HEADERS_APPEND
+        "replace" => 2, // SITE_FORWARDED_HEADERS_REPLACE
+        "off" => 3,     // SITE_FORWARDED_HEADERS_OFF
+        // Empty or unknown rows predate the column: let the agent keep its
+        // legacy default instead of forcing a mode.
+        _ => 0, // SITE_FORWARDED_HEADERS_UNSPECIFIED
+    }
+}
+
 /// Maps the persisted ACME challenge type onto `pingwaf.AcmeChallengeType`.
 pub fn acme_challenge_proto(challenge: Option<&str>) -> i32 {
     match challenge {
@@ -2214,6 +2226,7 @@ pub async fn build_site_config(
             trust_proxy_headers: row.trust_proxy_headers,
             trusted_header: row.trusted_header.clone(),
             trust_last_hop: row.trust_last_hop,
+            forwarded_headers: forwarded_headers_proto(&row.forwarded_headers),
             downstream_timeout_secs:
                 crate::defaults::normalize_site_downstream_timeout_secs(
                     row.downstream_timeout_secs,
@@ -2246,6 +2259,16 @@ pub async fn build_site_config(
 mod tests {
     use super::*;
     use crate::models::route_match_type;
+
+    #[test]
+    fn forwarded_headers_proto_maps_three_modes() {
+        assert_eq!(forwarded_headers_proto("append"), 1);
+        assert_eq!(forwarded_headers_proto("replace"), 2);
+        assert_eq!(forwarded_headers_proto("off"), 3);
+        // Rows that predate the column keep the agent's legacy default.
+        assert_eq!(forwarded_headers_proto(""), 0);
+        assert_eq!(forwarded_headers_proto("unknown"), 0);
+    }
 
     #[test]
     fn the_image_policy_reaches_the_bundle() {

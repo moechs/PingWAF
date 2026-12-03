@@ -3436,6 +3436,19 @@
       "noIngressBanner": "No edge offers a tunnel ingress yet, so a connector cannot connect. Enable the listener on an edge (agent.tunnel_addr, e.g. 0.0.0.0:9443; in Docker, add PINGWAF_TUNNEL_ADDR to the service environment and publish 9443), then set that node's Tunnel ingress address (Agents → [node]) to the public host:port connectors dial — on a single node that is this server's public IP and 9443.",
       "noIngressShort": "No endpoint yet — enable agent.tunnel_addr on an edge and set its Tunnel ingress address.",
       "ingress": "Ingress"
+    },
+    "forwardedHeaders": {
+      "title": "Forwarded headers",
+      "description": "Client-identity headers sent to the origin (X-Forwarded-For / X-Real-IP / X-Forwarded-Proto and friends).",
+      "mode_append": "Append (default)",
+      "mode_replace": "Replace with client IP",
+      "mode_off": "Do not send",
+      "hint_append": "Append the client IP to the trusted chain; untrusted prefixes are dropped.",
+      "hint_replace": "Drop the inbound X-Forwarded-For and send only the client IP resolved here.",
+      "hint_off": "Remove the inbound X-Forwarded-For, X-Real-IP and Forwarded; send none.",
+      "trustNote": "Whether an inbound XFF is trusted is decided by the proxy-trust settings; when off, the client IP is the TCP peer.",
+      "saved": "Forwarded headers updated",
+      "saveFailed": "Could not update forwarded headers"
     }
   },
   "challengeLevels": {

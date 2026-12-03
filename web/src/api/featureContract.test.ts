@@ -360,3 +360,39 @@ describe('tag delivery contract', () => {
     expect(agentsPage).toContain('disabled={byTags}')
   })
 })
+
+/** 出站代理头三模式：append / replace / off。 */
+describe('forwarded headers contract', () => {
+  it('exposes the three modes and writes them through the site API', () => {
+    const types = read('src/api/types.ts')
+    expect(types).toContain(
+      "export type ForwardedHeadersMode = 'append' | 'replace' | 'off'",
+    )
+    expect(types).toContain('forwarded_headers: ForwardedHeadersMode')
+    const card = read('src/pages/sites/basic/ForwardedHeadersCard.tsx')
+    expect(card).toContain(
+      "const MODES: ForwardedHeadersMode[] = ['append', 'replace', 'off']",
+    )
+    expect(card).toContain('forwarded_headers: mode')
+    for (const lang of ['en', 'zh', 'ja']) {
+      const parsed = JSON.parse(
+        read(`src/i18n/locales/${lang}/common.json`),
+      ) as { pages: { forwardedHeaders: Record<string, string> } }
+      for (const key of [
+        'title',
+        'mode_append',
+        'mode_replace',
+        'mode_off',
+        'hint_append',
+        'hint_replace',
+        'hint_off',
+        'trustNote',
+      ]) {
+        expect(
+          parsed.pages.forwardedHeaders[key],
+          `${lang}.forwardedHeaders.${key}`,
+        ).toBeTruthy()
+      }
+    }
+  })
+})

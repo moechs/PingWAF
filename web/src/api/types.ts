@@ -114,6 +114,15 @@ export interface UpdateProfileRequest {
 export type SiteStatus = 'active' | 'paused' | 'pending'
 
 /** `api::sites::SiteResponse` */
+/**
+ * How the proxy forwards client-identity headers to the origin.
+ *
+ * `append`: trusted chain + peer. `replace`: the resolved client IP only
+ * (the inbound chain is dropped). `off`: remove the inbound headers and send
+ * none.
+ */
+export type ForwardedHeadersMode = 'append' | 'replace' | 'off'
+
 /** `api::sites::SiteTlsSummary` — the list badge's source of truth. */
 export interface SiteTlsSummary {
   https_enabled: boolean
@@ -131,6 +140,12 @@ export interface Site {
   domain: string
   /** Extra hostnames served by the same site configuration. */
   alternate_domains: string[]
+  /**
+   * How client-identity headers are forwarded to the origin: `append`
+   * (trusted chain + peer, the default), `replace` (resolved client IP
+   * only) or `off` (remove them).
+   */
+  forwarded_headers: ForwardedHeadersMode
   /**
    * Agent-tag clusters this site is delivered to. Empty = the agent's own
    * site scope decides; non-empty = tag match is authoritative for the
@@ -325,6 +340,8 @@ export interface CreateSiteRequest {
   alternate_domains?: string[]
   /** Agent-tag clusters this site is delivered to. */
   target_tags?: string[]
+  /** Outbound client-identity header mode; defaults to `append`. */
+  forwarded_headers?: ForwardedHeadersMode
   /**
    * Origin the site proxies to — a CDN/WAF hostname or the application itself.
    * Required: a site without an origin cannot serve traffic.
@@ -354,6 +371,8 @@ export interface UpdateSiteRequest {
   alternate_domains?: string[]
   /** Replaces the tag list; an empty array restores the per-agent scope. */
   target_tags?: string[]
+  /** Replaces the outbound client-identity header mode. */
+  forwarded_headers?: ForwardedHeadersMode
   status?: string
   plan?: string
   /** Site sits behind a CDN/proxy: derive the client IP from `trusted_header`. */

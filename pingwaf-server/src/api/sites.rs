@@ -53,6 +53,23 @@ use crate::site_cert::{self, CertAction, Replacement, StoredCert};
 /// it — every other validation failure keeps the default `bad_request` code.
 const DOMAIN_CONFLICT_CODE: &str = "site.domain_conflict";
 
+/// Outbound client-identity header modes a site may select.
+const FORWARDED_HEADERS_MODES: [&str; 3] = ["append", "replace", "off"];
+
+/// Normalises a site's `forwarded_headers` value, rejecting anything the data
+/// plane would not understand. The default is `append`.
+fn normalise_forwarded_headers(value: &str) -> Result<String, ApiError> {
+    let value = value.trim().to_ascii_lowercase();
+    if FORWARDED_HEADERS_MODES.contains(&value.as_str()) {
+        Ok(value)
+    } else {
+        Err(ApiError::BadRequest(format!(
+            "invalid forwarded_headers '{value}' (supported: {})",
+            FORWARDED_HEADERS_MODES.join(", ")
+        )))
+    }
+}
+
 /// Tags a hostname conflict with [`DOMAIN_CONFLICT_CODE`].
 ///
 /// `ensure_domains_available` reports hostname conflicts (an exact duplicate, a
@@ -223,6 +240,9 @@ pub struct SiteResponse {
     /// IP groups whose ranges are merged into `trusted_proxy_ranges` when
     /// the agent configuration is built.
     pub trusted_proxy_group_ids: Vec<Uuid>,
+    /// How client-identity headers are forwarded to the origin (`append`,
+    /// `replace` or `off`).
+    pub forwarded_headers: String,
     /// Site-wide default for verifying an HTTPS origin's certificate;
     /// `None` means every pool without its own pin follows the
     /// deployment-wide `origin_settings.verify_cert`.
@@ -258,6 +278,7 @@ impl From<site::Model> for SiteResponse {
             trust_last_hop: model.trust_last_hop,
             trusted_proxy_ranges: model.trusted_proxy_ranges,
             trusted_proxy_group_ids: model.trusted_proxy_group_ids,
+            forwarded_headers: model.forwarded_headers,
             origin_verify_cert: model.origin_verify_cert,
             downstream_timeout_secs:
                 crate::defaults::normalize_site_downstream_timeout_secs(
@@ -295,6 +316,7 @@ struct SiteListRow {
     trust_last_hop: bool,
     trusted_proxy_ranges: Vec<String>,
     trusted_proxy_group_ids: Vec<Uuid>,
+    forwarded_headers: String,
     origin_verify_cert: Option<bool>,
     downstream_timeout_secs: i32,
     response_replace: Option<serde_json::Value>,
@@ -323,6 +345,7 @@ impl From<SiteListRow> for SiteResponse {
             trust_last_hop: row.trust_last_hop,
             trusted_proxy_ranges: row.trusted_proxy_ranges,
             trusted_proxy_group_ids: row.trusted_proxy_group_ids,
+            forwarded_headers: row.forwarded_headers,
             origin_verify_cert: row.origin_verify_cert,
             downstream_timeout_secs:
                 crate::defaults::normalize_site_downstream_timeout_secs(
@@ -469,6 +492,10 @@ pub struct CreateSiteRequest {
     /// behaviour (the agent's site scope decides).
     #[serde(default)]
     pub target_tags: Option<Vec<String>>,
+    /// How client-identity headers are forwarded to the origin. Omitted =
+    /// `append` (the safe default: trusted chain + peer).
+    #[serde(default)]
+    pub forwarded_headers: Option<String>,
     /// Origin the site proxies to — a CDN/WAF hostname or the application
     /// itself. Required: a site without an origin cannot serve traffic.
     pub upstream_address: String,
@@ -497,6 +524,9 @@ pub struct UpdateSiteRequest {
     /// per-agent site scope.
     #[serde(default)]
     pub target_tags: Option<Vec<String>>,
+    /// Replaces the forwarding mode (`append`, `replace` or `off`).
+    #[serde(default)]
+    pub forwarded_headers: Option<String>,
     #[serde(default)]
     pub status: Option<String>,
     #[serde(default)]
@@ -1581,6 +1611,7 @@ async fn list(
             site::Column::TrustLastHop,
             site::Column::TrustedProxyRanges,
             site::Column::TrustedProxyGroupIds,
+            site::Column::ForwardedHeaders,
             site::Column::OriginVerifyCert,
             site::Column::DownstreamTimeoutSecs,
             site::Column::ResponseReplace,
@@ -1653,6 +1684,10 @@ async fn create(
     let downstream_timeout_secs =
         validate_site_downstream_timeout_secs(payload.downstream_timeout_secs)?;
     let target_tags = normalise_tags(&payload.target_tags.unwrap_or_default())?;
+    let forwarded_headers = match non_empty(&payload.forwarded_headers) {
+        Some(value) => normalise_forwarded_headers(&value)?,
+        None => "append".to_string(),
+    };
 
     let timestamp = Utc::now();
     let id = Uuid::new_v4();
@@ -1663,6 +1698,7 @@ async fn create(
         domain: Set(domain.clone()),
         alternate_domains: Set(alternate_domains),
         target_tags: Set(target_tags),
+        forwarded_headers: Set(forwarded_headers),
         status: Set(status),
         plan: Set(plan),
         cache_quota_mb: Set(crate::defaults::DEFAULT_CACHE_QUOTA_MB),
@@ -2544,6 +2580,9 @@ async fn update(
         let tags = normalise_tags(&tags)?;
         target_tags_changed = previous_target_tags != tags;
         active.target_tags = Set(tags);
+    }
+    if let Some(raw) = non_empty(&payload.forwarded_headers) {
+        active.forwarded_headers = Set(normalise_forwarded_headers(&raw)?);
     }
     if let Some(value) = payload.trust_proxy_headers {
         active.trust_proxy_headers = Set(value);
@@ -5974,6 +6013,14 @@ mod tests {
         );
     }
     #[test]
+    fn forwarded_headers_accepts_three_modes_only() {
+        assert_eq!(normalise_forwarded_headers(" Append ").unwrap(), "append");
+        assert_eq!(normalise_forwarded_headers("replace").unwrap(), "replace");
+        assert_eq!(normalise_forwarded_headers("off").unwrap(), "off");
+        assert!(normalise_forwarded_headers("passthrough").is_err());
+    }
+
+    #[test]
     fn clone_pool_falls_back_when_the_source_pool_is_foreign() {
         let mapped = Uuid::new_v4();
         let fallback = Uuid::new_v4();
@@ -6007,6 +6054,7 @@ mod tests {
             failover_policy: "inherit".to_string(),
             trusted_proxy_ranges: vec!["10.0.0.0/8".to_string()],
             trusted_proxy_group_ids: vec![group_id],
+            forwarded_headers: "append".to_string(),
             origin_verify_cert: Some(true),
             downstream_timeout_secs: 30,
             response_replace: None,

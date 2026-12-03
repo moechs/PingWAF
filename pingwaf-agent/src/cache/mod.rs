@@ -9,7 +9,7 @@ use arc_swap::ArcSwap;
 use chrono::{DateTime, TimeZone, Utc};
 use dashmap::DashMap;
 use pingap_cache::quota;
-use pingap_core::normalize_host;
+use pingap_core::{normalize_host, ForwardedHeadersMode};
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info, warn};
 
@@ -277,6 +277,10 @@ pub struct SiteRules {
     /// CDN / reverse proxy in front of it.
     #[serde(default)]
     pub proxy_trust: ProxyTrustConfig,
+    /// Outbound client-identity header mode. `None` for snapshots written
+    /// before the field existed: the legacy env default applies.
+    #[serde(default)]
+    pub forwarded_headers: Option<ForwardedHeadersMode>,
     /// Response body replacement policy, compiled into the site's
     /// `sub_filter` plugin. `None` when the site replaces nothing — and for
     /// every snapshot written before the policy existed.
@@ -2167,6 +2171,14 @@ impl RuleCache {
                 last_hop_only: site.trust_last_hop,
                 trusted_ranges: site.trusted_proxy_ranges.clone(),
             };
+            site_rules.forwarded_headers = match site.forwarded_headers {
+                1 => Some(ForwardedHeadersMode::Append),
+                2 => Some(ForwardedHeadersMode::Replace),
+                3 => Some(ForwardedHeadersMode::Off),
+                // Unspecified: the bundle predates the field; keep the
+                // legacy env-controlled behaviour.
+                _ => None,
+            };
 
             // The domain index shares the site id Arc across all of the
             // site's domains instead of duplicating it per entry.
@@ -3348,6 +3360,7 @@ impl RuleCache {
                 .map(Self::convert_basic_auth),
             observation_mode: bundle.observation_mode,
             proxy_trust: ProxyTrustConfig::default(),
+            forwarded_headers: None,
             cache_settings: bundle
                 .cache_settings
                 .as_ref()
@@ -4592,6 +4605,7 @@ mod tests {
                     trust_last_hop: false,
                     trusted_proxy_ranges: Vec::new(),
                     downstream_timeout_secs: 0,
+                    forwarded_headers: 0,
                 }],
                 config_hash: "hash".to_string(),
                 ..Default::default()
@@ -4694,6 +4708,7 @@ mod tests {
             // Old control planes omit the field; prost decodes it as 0 and
             // the agent must resolve that to 60 rather than 0/1.
             downstream_timeout_secs: 0,
+            forwarded_headers: 0,
         };
         cache
             .update_from_site_config(&proto::SiteConfig {
@@ -4774,6 +4789,7 @@ mod tests {
                     trust_last_hop: false,
                     trusted_proxy_ranges: Vec::new(),
                     downstream_timeout_secs: 180,
+                    forwarded_headers: 0,
                 }],
                 ..Default::default()
             })
@@ -4879,6 +4895,7 @@ mod tests {
             trust_last_hop: false,
             trusted_proxy_ranges: Vec::new(),
             downstream_timeout_secs: 60,
+            forwarded_headers: 0,
         };
         cache
             .update_from_site_config(&proto::SiteConfig {
@@ -4968,6 +4985,7 @@ mod tests {
                     oidc: None,
                     observation_mode: false,
                     proxy_trust: ProxyTrustConfig::default(),
+                    forwarded_headers: None,
                     cache_settings: None,
                     ssl_config: None,
                     path_exceptions: Vec::new(),
@@ -5155,6 +5173,7 @@ mod tests {
                 oidc: None,
                 observation_mode: false,
                 proxy_trust: ProxyTrustConfig::default(),
+                forwarded_headers: None,
                 cache_settings: None,
                 response_replace: None,
                 ai_crawl: None,
@@ -5231,6 +5250,7 @@ mod tests {
             trust_last_hop: false,
             trusted_proxy_ranges: Vec::new(),
             downstream_timeout_secs: 60,
+            forwarded_headers: 0,
         };
         assert_eq!(SiteStatus::from_proto(site.status), SiteStatus::Paused);
         let rules =
@@ -5267,6 +5287,7 @@ mod tests {
             trust_last_hop: false,
             trusted_proxy_ranges: Vec::new(),
             downstream_timeout_secs: 60,
+            forwarded_headers: 0,
         };
         let rules =
             RuleCache::convert_bundle(site.rules.as_ref().expect("bundle"));

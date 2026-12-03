@@ -93,6 +93,11 @@ pub mod sites {
         /// IP. Only connections from these peers read the forwarded header;
         /// an empty list trusts nothing.
         pub trusted_proxy_ranges: Vec<String>,
+        /// How client-identity headers are forwarded to the origin:
+        /// `append` (trusted chain + peer), `replace` (resolved client IP
+        /// only) or `off` (remove them). Empty on rows written before the
+        /// column existed; the API treats it as `append`.
+        pub forwarded_headers: String,
         /// IP groups whose ranges are merged into `trusted_proxy_ranges`
         /// when the agent configuration is built. Lets operators track
         /// vendor-published proxy networks (e.g. the built-in Cloudflare

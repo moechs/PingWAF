@@ -159,6 +159,19 @@ WAF/缓存/路由规则、TLS 姿态与证书。
 
 ## Origin Pools & Routes（源站池与路由）
 
+### 出站代理头（Forwarded headers）
+
+「信任代理头」决定本代理**采信**什么；「代理头转发」决定源站**收到**什么，
+两者在 Basic 页独立设置：
+
+- **追加（默认）**：`X-Forwarded-For` = 可信链 + 本次 peer，客户端伪造的前缀先被
+  丢弃；同时发送 `X-Real-IP`、`X-Forwarded-Proto/Host/Port`。
+- **替换**：丢弃入站 `X-Forwarded-For`，只写本次解析出的客户端 IP；其余标准头照发。
+- **不发送**：移除入站 `X-Forwarded-For`、`X-Real-IP` 与 `Forwarded`，不添加任何值。
+
+新站点默认「追加」。客户端自带的 `Forwarded` 始终被移除；只有直接对端在信任范围内
+时，入站链才会被采信。
+
 ### Routes
 
 路由按路径把请求分派到不同池；未匹配流量走默认池。

@@ -554,6 +554,7 @@ A new site starts with HTTPS enabled and a **self-signed certificate** the contr
   "domain": "example.com",
   "alternate_domains": ["*.example.com"],
   "target_tags": ["region:hk"],
+  "forwarded_headers": "append",
   "upstream_address": "10.0.1.50:3000",
   "upstream_name": "origin",
   "upstream_tls": false,
@@ -570,7 +571,21 @@ behaviour. Tags are normalised like the agent's (lowercase, `[a-z0-9._:-]`,
 max 64 chars, 32 per site); a change re-pushes the site to the agents that
 gained it and pushes a fresh bundle to the agents that lost it.
 
-**Response (201):** Site object (including `target_tags`).
+**Response (201):** Site object (including `target_tags` and
+`forwarded_headers`).
+
+`forwarded_headers` selects what the origin receives as the client identity:
+
+- `append` (default) — the trusted `X-Forwarded-For` chain plus the peer, with
+  untrusted prefixes dropped, plus `X-Real-IP` and
+  `X-Forwarded-Proto/Host/Port`;
+- `replace` — the inbound `X-Forwarded-For` is discarded and replaced with the
+  single client IP the proxy resolved;
+- `off` — the inbound `X-Forwarded-For`, `X-Real-IP` and `Forwarded` are
+  removed and nothing is sent.
+
+This is independent of the site's `trust_proxy_headers` settings, which decide
+whether an inbound header is believed for the WAF, rate limiter and logs.
 
 ### GET /sites/{site_id}
 
@@ -588,7 +603,8 @@ Only the fields present in the body are touched. `alternate_domains` replaces
 the whole list when present; `[]` clears it. Changing `domain` or
 `alternate_domains` re-runs the cross-site hostname checks above.
 `target_tags` likewise replaces the delivery clusters; `[]` restores the
-per-agent site scope.
+per-agent site scope. `forwarded_headers` replaces the outbound mode
+(`append`, `replace` or `off`).
 
 Reverse-proxy trust fields: set `trust_proxy_headers: true` when the site is
 behind a CDN/reverse proxy and `trusted_header` names the header the client IP

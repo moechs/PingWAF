@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use pingap_core::{Ctx, convert_header_value};
+use pingap_core::{Ctx, ForwardedHeadersMode, convert_header_value};
 use pingora::http::RequestHeader;
 use pingora::proxy::Session;
 
@@ -31,35 +31,51 @@ pub fn set_append_proxy_headers(
     ctx: &Ctx,
     header: &mut RequestHeader,
 ) {
-    if let Some(location) = &ctx.upstream.location_instance
-        && let Some(headers) = location.headers()
-    {
-        if location.standard_proxy_headers() {
+    if let Some(location) = &ctx.upstream.location_instance {
+        let standard = location.standard_proxy_headers();
+        if location.forwarded_headers() == Some(ForwardedHeadersMode::Off) {
+            // The site asked for no client-identity headers: remove the ones
+            // the client sent instead of passing a spoofable value through.
+            for name in [
+                "x-forwarded-for",
+                "x-real-ip",
+                "forwarded",
+                "x-forwarded-proto",
+                "x-forwarded-host",
+                "x-forwarded-port",
+            ] {
+                header.remove_header(name);
+            }
+        } else if standard {
             header.remove_header("forwarded");
         }
-        for (k, v, append) in headers {
-            // Static values skip convert_header_value entirely (common for
-            // proxy_set_headers / proxy_add_headers without `$` substitutions).
-            let value = if is_dynamic_header_value(v) {
-                match convert_header_value(v, session, ctx) {
-                    Some(value) => value,
-                    None if location.standard_proxy_headers()
-                        && (v.as_bytes().starts_with(b"$proxy_client_")
-                            || v.as_bytes() == b"$proxy_request_host"
-                            || k == "x-forwarded-port") =>
-                    {
-                        header.remove_header(k);
-                        continue;
-                    },
-                    None => v.clone(),
+        if let Some(headers) = location.headers() {
+            for (k, v, append) in headers {
+                // Static values skip convert_header_value entirely (common for
+                // proxy_set_headers / proxy_add_headers without `$` substitutions).
+                let value = if is_dynamic_header_value(v) {
+                    match convert_header_value(v, session, ctx) {
+                        Some(value) => value,
+                        None if location.standard_proxy_headers()
+                            && (v
+                                .as_bytes()
+                                .starts_with(b"$proxy_client_")
+                                || v.as_bytes() == b"$proxy_request_host"
+                                || k == "x-forwarded-port") =>
+                        {
+                            header.remove_header(k);
+                            continue;
+                        },
+                        None => v.clone(),
+                    }
+                } else {
+                    v.clone()
+                };
+                if *append {
+                    let _ = header.append_header(k, value);
+                } else {
+                    let _ = header.insert_header(k, value);
                 }
-            } else {
-                v.clone()
-            };
-            if *append {
-                let _ = header.append_header(k, value);
-            } else {
-                let _ = header.insert_header(k, value);
             }
         }
     }
@@ -80,7 +96,7 @@ pub fn set_append_proxy_headers(
 mod tests {
     use super::set_append_proxy_headers;
     use pingap_config::LocationConf;
-    use pingap_core::Ctx;
+    use pingap_core::{Ctx, ForwardedHeadersMode};
     use pingap_location::Location;
     use pingora::{http::RequestHeader, proxy::Session};
     use pretty_assertions::assert_eq;
@@ -104,6 +120,110 @@ mod tests {
         let mut session = Session::new_h1(Box::new(mock_io));
         session.read_request().await.unwrap();
         session
+    }
+
+    /// `replace` drops the inbound chain: the origin gets the client IP this
+    /// proxy resolved, not the hops the client claimed.
+    #[tokio::test]
+    async fn test_forwarded_headers_replace() {
+        let session = new_session().await;
+        let mut ctx = Ctx::default();
+        ctx.conn.remote_addr = Some("192.168.1.3".to_string());
+        let mut header = RequestHeader::build("GET", b"/", None).unwrap();
+        header.append_header("x-forwarded-for", "1.1.1.1").unwrap();
+        header.append_header("forwarded", "for=1.1.1.1").unwrap();
+        let location = Arc::new(
+            Location::new(
+                "test",
+                &LocationConf {
+                    forwarded_headers: Some(ForwardedHeadersMode::Replace),
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+        );
+        ctx.upstream.location_instance = Some(location);
+        set_append_proxy_headers(&session, &ctx, &mut header);
+        assert_eq!(1, header.headers.get_all("x-forwarded-for").iter().count());
+        assert_eq!(
+            "192.168.1.3",
+            header
+                .headers
+                .get("x-forwarded-for")
+                .unwrap()
+                .to_str()
+                .unwrap()
+        );
+        assert!(header.headers.get("forwarded").is_none());
+    }
+
+    /// `off` must remove the client's headers, not merely stop adding ours:
+    /// passing a spoofable XFF through is the defect this mode closes.
+    #[tokio::test]
+    async fn test_forwarded_headers_off_strips_inbound() {
+        let session = new_session().await;
+        let mut ctx = Ctx::default();
+        ctx.conn.remote_addr = Some("192.168.1.3".to_string());
+        let mut header = RequestHeader::build("GET", b"/", None).unwrap();
+        header.append_header("x-forwarded-for", "1.1.1.1").unwrap();
+        header.append_header("x-real-ip", "1.1.1.1").unwrap();
+        header.append_header("forwarded", "for=1.1.1.1").unwrap();
+        header.append_header("x-forwarded-proto", "https").unwrap();
+        let location = Arc::new(
+            Location::new(
+                "test",
+                &LocationConf {
+                    forwarded_headers: Some(ForwardedHeadersMode::Off),
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+        );
+        ctx.upstream.location_instance = Some(location);
+        set_append_proxy_headers(&session, &ctx, &mut header);
+        for name in [
+            "x-forwarded-for",
+            "x-real-ip",
+            "forwarded",
+            "x-forwarded-proto",
+        ] {
+            assert!(
+                header.headers.get(name).is_none(),
+                "{name} must be stripped in off mode"
+            );
+        }
+    }
+
+    /// `append` replaces an untrusted client-supplied chain with the peer
+    /// instead of passing the claimed hops through.
+    #[tokio::test]
+    async fn test_forwarded_headers_append_drops_untrusted_prefix() {
+        let session = new_session().await;
+        let mut ctx = Ctx::default();
+        ctx.conn.remote_addr = Some("192.168.1.3".to_string());
+        let mut header = RequestHeader::build("GET", b"/", None).unwrap();
+        header.append_header("x-forwarded-for", "1.1.1.1").unwrap();
+        let location = Arc::new(
+            Location::new(
+                "test",
+                &LocationConf {
+                    forwarded_headers: Some(ForwardedHeadersMode::Append),
+                    ..Default::default()
+                },
+            )
+            .unwrap(),
+        );
+        ctx.upstream.location_instance = Some(location);
+        set_append_proxy_headers(&session, &ctx, &mut header);
+        assert_eq!(
+            "192.168.1.3",
+            header
+                .headers
+                .get("x-forwarded-for")
+                .unwrap()
+                .to_str()
+                .unwrap()
+        );
     }
 
     #[tokio::test]

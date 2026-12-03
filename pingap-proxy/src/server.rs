@@ -894,6 +894,11 @@ impl Server {
         // `X-Real-IP` only when the peer is a configured trusted proxy, and
         // caches the answer on the context so plugins see the same value.
         let policy = self.site_proxy_trust.map(|lookup| lookup(&host));
+        // The site's trust policy decides the WAF/rate-limit identity on its
+        // own; the location's forwarding mode only decides what the origin
+        // receives. They used to be coupled through one flag, which is why a
+        // site could trust XFF for its WAF rules but never forward it.
+        let trust_enabled = policy.as_ref().is_some_and(|p| p.enabled);
         // Resolve the legacy client IP first. The per-site forwarded identity
         // is only computed for a location that actually opts into the standard
         // reverse-proxy headers, so turning that feature on for one site no
@@ -914,7 +919,9 @@ impl Server {
                 if !matched {
                     return None;
                 }
-                let candidate_ip = if location.enable_reverse_proxy_headers {
+                let needs_identity =
+                    trust_enabled || location.needs_forwarded_identity();
+                let candidate_ip = if needs_identity {
                     if forwarded.is_none() {
                         forwarded = pingap_core::forwarded_identity(
                             session,
@@ -942,11 +949,19 @@ impl Server {
 
         // The name is all the access log and the per-location metrics
         // need; they pair their own counters by it.
-        if location.enable_reverse_proxy_headers
-            && let Some(identity) = forwarded
-        {
-            ctx.conn.client_ip = Some(identity.client.clone());
-            ctx.conn.forwarded = Some(identity);
+        if trust_enabled {
+            // The WAF, rate limiter and logs use the trusted client IP even
+            // when the origin receives no forwarded headers (`off`).
+            if let Some(identity) = forwarded.take() {
+                ctx.conn.client_ip = Some(identity.client.clone());
+                ctx.conn.forwarded = Some(identity);
+            }
+        } else if location.needs_forwarded_identity() {
+            // No trust: the identity is the TCP peer, which is what the
+            // standard headers must carry.
+            if let Some(identity) = forwarded.take() {
+                ctx.conn.forwarded = Some(identity);
+            }
         }
         ctx.upstream.location = location.name.clone();
         if let Some(captures) = captures {

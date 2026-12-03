@@ -1009,6 +1009,7 @@ mod tests {
             trust_last_hop: true,
             failover_policy: "inherit".to_string(),
             trusted_proxy_ranges: Vec::new(),
+            forwarded_headers: "append".to_string(),
             trusted_proxy_group_ids: Vec::new(),
             origin_verify_cert: None,
             downstream_timeout_secs: 60,

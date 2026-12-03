@@ -3436,6 +3436,19 @@
       "noIngressBanner": "还没有边缘节点提供隧道入口，连接器无法连接。请先在某个边缘开启监听（agent.tunnel_addr，例如 0.0.0.0:9443；Docker 部署要在服务 environment 里加 PINGWAF_TUNNEL_ADDR 并发布 9443 端口），再到「边缘节点 → [节点]」把「隧道入口地址」填成连接器拨号的公网 host:port——单节点就是本机公网 IP + 9443。",
       "noIngressShort": "还没有入口——请在边缘开启 agent.tunnel_addr，并填写「隧道入口地址」。",
       "ingress": "隧道入口"
+    },
+    "forwardedHeaders": {
+      "title": "代理头转发",
+      "description": "向源站发送的客户端身份头（X-Forwarded-For / X-Real-IP / X-Forwarded-Proto 等）。",
+      "mode_append": "追加（默认）",
+      "mode_replace": "替换为客户端 IP",
+      "mode_off": "不发送",
+      "hint_append": "把本次客户端 IP 追加到可信链后发给源站；不可信的前缀会被丢弃。",
+      "hint_replace": "丢弃入站 X-Forwarded-For，只把本次解析出的客户端 IP 写给源站。",
+      "hint_off": "移除入站 X-Forwarded-For、X-Real-IP 与 Forwarded，不向源站发送。",
+      "trustNote": "是否采信客户端带来的 XFF 由「信任代理头」设置决定；未开启时客户端 IP 为 TCP 对端。",
+      "saved": "代理头转发已更新",
+      "saveFailed": "更新代理头转发失败"
     }
   },
   "challengeLevels": {

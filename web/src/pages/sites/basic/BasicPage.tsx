@@ -15,6 +15,7 @@ import { ProxyTrustCard } from './ProxyTrustCard'
 import { DownstreamTimeoutCard } from './DownstreamTimeoutCard'
 import { OriginVerifyCertCard } from './OriginVerifyCertCard'
 import { DeliveryScopeCard } from './DeliveryScopeCard'
+import { ForwardedHeadersCard } from './ForwardedHeadersCard'
 import { OriginPoolsSection } from './OriginPoolsSection'
 import { RoutesSection } from './RoutesSection'
 import { PoolDialog, type PoolDialogRequest } from './PoolDialog'
@@ -138,6 +139,9 @@ export function BasicPage() {
               site={siteQuery.data.site}
               ipGroups={gateableGroups}
             />
+          )}
+          {siteQuery.data && (
+            <ForwardedHeadersCard site={siteQuery.data.site} />
           )}
           {siteQuery.data && (
             /* Remount when the server value changes so an unsaved draft is

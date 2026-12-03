@@ -3427,6 +3427,19 @@
       "noIngressBanner": "トンネルイングレスを提供するエッジがまだありません。エッジで agent.tunnel_addr（例 0.0.0.0:9443）を有効にし（Docker ではサービス環境に PINGWAF_TUNNEL_ADDR を追加して 9443 を公開）、「エージェント → [ノード]」のトンネルイングレスに接続先の公開 host:port（単一ノードならこのサーバの公開 IP と 9443）を設定してください。",
       "noIngressShort": "エンドポイントがありません。エッジで agent.tunnel_addr を有効にし、トンネルイングレスを設定してください。",
       "ingress": "イングレス"
+    },
+    "forwardedHeaders": {
+      "title": "転送ヘッダー",
+      "description": "オリジンに送信するクライアント識別ヘッダー（X-Forwarded-For / X-Real-IP / X-Forwarded-Proto など）。",
+      "mode_append": "追加（既定）",
+      "mode_replace": "クライアント IP で置換",
+      "mode_off": "送信しない",
+      "hint_append": "クライアント IP を信頼済みチェーンに追加します。信頼できない前置きは破棄されます。",
+      "hint_replace": "受信した X-Forwarded-For を破棄し、ここで解決したクライアント IP のみを送信します。",
+      "hint_off": "受信した X-Forwarded-For / X-Real-IP / Forwarded を削除し、何も送信しません。",
+      "trustNote": "受信 XFF を信頼するかは「プロキシヘッダーを信頼」設定で決まります。無効時は TCP ピアがクライアント IP です。",
+      "saved": "転送ヘッダーを更新しました",
+      "saveFailed": "転送ヘッダーを更新できませんでした"
     }
   },
   "challengeLevels": {

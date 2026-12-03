@@ -151,6 +151,21 @@ client IP recorded in logs are all derived from that header. Only enable it
 when every request really passes through the proxy — otherwise visitors could
 spoof their IP by sending the header themselves.
 
+### Forwarded headers to the origin
+
+Trust decides what this proxy *believes*; the forwarding mode decides what the
+origin *receives*. They are separate settings on the Basic page:
+
+| Mode | What the origin receives |
+|------|--------------------------|
+| **Append** (default) | `X-Forwarded-For: <trusted chain>, <peer>`. Untrusted prefixes a client sent are dropped first, so the first entry is the client IP this proxy resolved. Also sends `X-Real-IP`, `X-Forwarded-Proto/Host/Port`. |
+| **Replace** | The inbound `X-Forwarded-For` is discarded and replaced with the single client IP this proxy resolved. The other standard headers are still sent. |
+| **Do not send** | The inbound `X-Forwarded-For`, `X-Real-IP` and `Forwarded` are removed and nothing is added — for origins that resolve the real client IP themselves. |
+
+A new site defaults to **Append**. The client-supplied `Forwarded` header is
+always removed. Only a direct peer inside the trusted proxy ranges (see above)
+can influence the chain; for a direct visitor the chain is just the TCP peer.
+
 ### Origin Pools
 
 An origin pool is a set of origin nodes sharing one load-balancing algorithm and origin protocol.
