@@ -1173,7 +1173,15 @@ fn effective_pq_mode<'a>(modes: impl Iterator<Item = &'a str>) -> String {
 ///
 /// `inherit` (and any older value) keeps the backend default, which is
 /// PQ-first on a capable build; the explicit modes pin the order.
-fn pq_curves(mode: &str) -> Option<String> {
+fn pq_curves(mode: &str, global: &str) -> Option<String> {
+    // `inherit` (and an empty value from an older control plane) follows the
+    // deployment-wide upstream policy; an unknown global keeps the backend
+    // default.
+    let mode = if mode.is_empty() || mode == "inherit" {
+        global
+    } else {
+        mode
+    };
     match mode {
         "prefer" => Some("X25519MLKEM768:X25519:P-256".to_string()),
         "require" => Some("X25519MLKEM768".to_string()),
@@ -1415,7 +1423,7 @@ fn convert_cached_rules(
                 // never said", and the global switch could no longer reach a
                 // pool that was created before it existed.
                 verify_cert: up.verify_cert,
-                curves: pq_curves(&up.pq_mode),
+                curves: pq_curves(&up.pq_mode, &cached.upstream_pq_mode),
                 // The pool's address family, in the only spelling
                 // `UpstreamConf` has: `ipv4` pins IPv4, while `auto` and
                 // `ipv6` leave it unset. `auto` then prefers IPv4 in the data
@@ -3155,12 +3163,22 @@ mod tests {
     #[test]
     fn pq_curves_map_the_pool_policy() {
         assert_eq!(
-            pq_curves("prefer").as_deref(),
+            pq_curves("prefer", "prefer").as_deref(),
             Some("X25519MLKEM768:X25519:P-256")
         );
-        assert_eq!(pq_curves("require").as_deref(), Some("X25519MLKEM768"));
-        assert_eq!(pq_curves("off").as_deref(), Some("X25519:P-256"));
-        assert_eq!(pq_curves("inherit"), None);
+        assert_eq!(
+            pq_curves("require", "prefer").as_deref(),
+            Some("X25519MLKEM768")
+        );
+        assert_eq!(pq_curves("off", "prefer").as_deref(), Some("X25519:P-256"));
+        // `inherit` follows the deployment policy; an empty value from an
+        // older control plane does too.
+        assert_eq!(
+            pq_curves("inherit", "off").as_deref(),
+            Some("X25519:P-256")
+        );
+        assert_eq!(pq_curves("", "require").as_deref(), Some("X25519MLKEM768"));
+        assert_eq!(pq_curves("inherit", ""), None);
     }
 
     #[cfg(not(feature = "edge"))]

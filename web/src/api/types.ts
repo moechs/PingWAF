@@ -2324,6 +2324,21 @@ export interface UpdateOriginSettingsRequest {
   verify_cert: boolean
 }
 
+/** `api::tls_settings::Model` — deployment-wide PQ defaults. */
+export interface TlsSettings {
+  id: number
+  /** Default downstream policy for a site that has not chosen one. */
+  downstream_pq_mode: 'prefer' | 'require' | 'off' | string
+  /** Policy followed by `inherit` origin pools. */
+  upstream_pq_mode: 'prefer' | 'require' | 'off' | string
+  updated_at: string
+}
+
+export interface UpdateTlsSettingsRequest {
+  downstream_pq_mode?: 'prefer' | 'require' | 'off' | string
+  upstream_pq_mode?: 'prefer' | 'require' | 'off' | string
+}
+
 export type ServerHeaderMode = 'default' | 'custom' | 'hidden'
 export interface ServerHeaderSettings { mode: ServerHeaderMode; value: string }
 export interface UpdateServerHeaderSettingsRequest { mode: ServerHeaderMode; value?: string }

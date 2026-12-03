@@ -1195,6 +1195,10 @@ message SiteConfig {
   // by group_key. New agents resolve `RuleBundle.ip_group_keys` against it;
   // legacy bundles carry the ranges per site instead.
   repeated IpGroupSnapshot ip_groups = 5;
+  // Deployment-wide upstream PQ policy (`prefer`, `require` or `off`) that
+  // origin pools with `pq_mode = inherit` follow. Empty on older servers:
+  // the agent keeps the backend default.
+  string upstream_pq_mode = 6;
 }
 
 // mode is default, custom, or hidden; value is used only for custom.

@@ -139,6 +139,10 @@ pub struct CachedRules {
     /// rather than switching every HTTPS origin to strict validation.
     #[serde(default)]
     pub origin_verify_cert: Option<bool>,
+    /// Deployment-wide upstream PQ policy (`prefer`/`require`/`off`) that
+    /// `inherit` pools follow. Empty when the server never sent it.
+    #[serde(default)]
+    pub upstream_pq_mode: String,
     /// Deployment-wide response Server header policy; None writes pingwaf.
     #[serde(default)]
     pub server_header: Option<ServerHeaderPolicy>,
@@ -181,6 +185,7 @@ impl Default for CachedRules {
             global_fail_open: None,
             global_cache: None,
             origin_verify_cert: None,
+            upstream_pq_mode: String::new(),
             server_header: None,
             tunnels: Arc::new(Vec::new()),
             tunnel_settings: None,
@@ -2231,6 +2236,7 @@ impl RuleCache {
             if let Some(verify_cert) = origin_verify_cert {
                 updated.origin_verify_cert = Some(verify_cert);
             }
+            updated.upstream_pq_mode = config.upstream_pq_mode.clone();
             if let Some(ls) = &log_settings {
                 updated.log_settings = Some(Arc::clone(ls));
             }
@@ -4144,6 +4150,7 @@ mod tests {
     fn cached_rules_clone_shares_the_heavy_fields() {
         let rules = CachedRules {
             server_header: None,
+            upstream_pq_mode: String::new(),
             tunnels: Arc::new(Vec::new()),
             tunnel_settings: None,
             sites: HashMap::new(),
@@ -5015,6 +5022,7 @@ mod tests {
     fn new_format_roundtrips() {
         let cached = CachedRules {
             server_header: None,
+            upstream_pq_mode: String::new(),
             tunnels: Arc::new(Vec::new()),
             tunnel_settings: None,
             sites: [(
@@ -5236,6 +5244,7 @@ mod tests {
         let store = |global_space_mb: Option<u32>, quota_mb: u32| {
             cache.inner.store(Arc::new(CachedRules {
                 server_header: None,
+                upstream_pq_mode: String::new(),
                 tunnels: Arc::new(Vec::new()),
                 tunnel_settings: None,
                 sites: [(DOMAIN.into(), site(quota_mb))].into_iter().collect(),

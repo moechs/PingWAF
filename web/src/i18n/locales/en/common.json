@@ -2614,7 +2614,17 @@
       "serverHeaderValue": "Server header value",
       "serverHeaderValueHint": "1–256 characters. Do not include the header name.",
       "serverHeaderScopeHint": "Applies globally to the HTTP and HTTPS listeners of every connected agent. Saving pushes the policy immediately and it applies to the next request — no agent restart is required.",
-      "serverHeaderSaved": "Server header setting saved"
+      "serverHeaderSaved": "Server header setting saved",
+      "tlsPq": "Post-quantum TLS defaults",
+      "tlsPqDescription": "Deployment-wide post-quantum key-exchange defaults. A site SSL page and an origin pool can override them.",
+      "pqDownstream": "Downstream default",
+      "pqDownstreamHint": "Used by a new site that has not chosen one; TLS 1.3 prefers X25519MLKEM768.",
+      "pqUpstream": "Upstream default",
+      "pqUpstreamHint": "Origin pools with pq_mode=inherit follow this value.",
+      "pqPrefer": "Prefer (default)",
+      "pqRequire": "Require PQ",
+      "pqOff": "Off",
+      "tlsPqSaved": "Post-quantum TLS defaults updated"
     },
     "geo": {
       "title": "Geo Restrictions",

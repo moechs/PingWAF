@@ -54,6 +54,7 @@ pub mod site_basic_auth;
 pub mod site_oidc;
 pub mod site_visitors;
 pub mod sites;
+pub mod tls_settings;
 pub mod tunnels;
 pub mod users;
 pub mod visitor_auth_states;

@@ -1389,6 +1389,13 @@ pub(crate) async fn save_tls_posture<C: ConnectionTrait>(
         None => TlsPosture::unset(),
     };
     let mut next = current.merged(req)?;
+    // A brand-new site follows the deployment's downstream default unless
+    // the request states its own policy.
+    if existing.is_none() && req.pq_mode.is_none() {
+        if let Ok(settings) = crate::api::tls_settings::load(db).await {
+            next.pq_mode = settings.downstream_pq_mode;
+        }
+    }
 
     // Whether the certificate the posture will point at after this write can
     // already serve a handshake. `next.certificate_id` (not the request's) is

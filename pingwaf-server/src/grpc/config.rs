@@ -2233,6 +2233,7 @@ pub async fn build_site_config(
                         value: value.value,
                     }),
                 ip_groups: Vec::new(),
+                upstream_pq_mode: String::new(),
             };
             config.config_hash = fingerprint(&config);
             return Ok(config);
@@ -2317,6 +2318,10 @@ pub async fn build_site_config(
         } else {
             Vec::new()
         },
+        upstream_pq_mode: crate::api::tls_settings::load(db)
+            .await
+            .map(|settings| settings.upstream_pq_mode)
+            .unwrap_or_default(),
     };
     config.config_hash = fingerprint(&config);
     Ok(config)
