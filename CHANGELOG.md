@@ -10,6 +10,15 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **TLS posture samples are recorded even when the WAF blocks the request.**
+  The sample used to be keyed by the matched location, which is empty when the
+  WAF answers before a route is selected; it is now recorded in the handshake
+  callback, keyed by the SNI, and the heartbeat resolves the domain to the
+  site. A blocked request therefore still contributes its negotiated group to
+  the posture card.
+
 ## [PingWAF 0.33.22] — 2026-12-04
 
 ### Fixed

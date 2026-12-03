@@ -1049,10 +1049,23 @@ impl ControlPlaneClient {
                     // the proxy on each new handshake.
                     tls_posture: pingap_core::tls_posture_snapshot()
                         .into_iter()
-                        .filter_map(|(location, sample)| {
-                            let site_id = location.strip_suffix("_loc")?;
+                        .filter_map(|(key, sample)| {
+                            // The handshake callback records by SNI; the
+                            // location forms remain for older samples.
+                            let site_id = key
+                                .strip_suffix("_loc")
+                                .map(str::to_string)
+                                .or_else(|| {
+                                    key.split_once("_route_")
+                                        .map(|(id, _)| id.to_string())
+                                })
+                                .or_else(|| {
+                                    rule_cache
+                                        .get_site_rules(&key)
+                                        .map(|site| site.site_id.to_string())
+                                })?;
                             Some(proto::TlsPosture {
-                                site_id: site_id.to_string(),
+                                site_id,
                                 tls_version: sample
                                     .tls_version
                                     .unwrap_or_default(),

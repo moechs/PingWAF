@@ -603,8 +603,22 @@ impl pingora::listeners::TlsAccept for GlobalCertificate {
         ssl: &SslRef,
     ) -> Option<Arc<dyn std::any::Any + Send + Sync>> {
         let group = negotiated_group(ssl)?;
+        let pq = group.contains("MLKEM");
+        // Record the sample here, keyed by the SNI: the request path cannot
+        // supply it when the WAF answers before a location is matched (a
+        // blocked request still had a handshake, and the card must see it).
+        if let Some(sni) = ssl.servername(NameType::HOST_NAME) {
+            pingap_core::record_tls_posture(
+                sni,
+                pingap_core::TlsPostureSample {
+                    tls_version: Some(ssl.version_str().to_string()),
+                    kx_group: Some(group.clone()),
+                    pq: Some(pq),
+                },
+            );
+        }
         Some(Arc::new(pingap_core::TlsKxInfo {
-            pq: group.contains("MLKEM"),
+            pq,
             group,
             source: "negotiated",
         }))
