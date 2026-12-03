@@ -2915,6 +2915,8 @@ fn spawn_tls_probe() {
         tokio::time::sleep(std::time::Duration::from_secs(30)).await;
         loop {
             probe_origins().await;
+            #[cfg(feature = "tls-rustls")]
+            probe_downstream_rustls().await;
             tokio::time::sleep(std::time::Duration::from_secs(300)).await;
         }
     });
@@ -3118,6 +3120,110 @@ impl rustls::client::danger::ServerCertVerifier for NoVerify {
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
         self.0.signature_verification_algorithms.supported_schemes()
     }
+}
+
+/// Self-probe of the local HTTPS listener for the rustls backend.
+///
+/// pingora 0.9.1's rustls `TlsRef` does not expose the negotiated group, so
+/// the OpenSSL handshake callback has no rustls counterpart. Connecting to
+/// the listener with each site's SNI measures exactly what a client sees —
+/// the listener's configured group order and the negotiated result — without
+/// a pingora patch.
+#[cfg(feature = "tls-rustls")]
+async fn probe_downstream_rustls() {
+    let Some(agent) = pingwaf_agent::PingWafAgent::instance() else {
+        return;
+    };
+    let cached = agent.rule_cache.all_sites();
+    let listen = public_listen_addr(
+        "PINGWAF_LISTEN_HTTPS_ADDR",
+        "PINGWAF_ANALYSIS_HTTPS_ADDR",
+        443,
+    );
+    let Some(addr) = loopback_probe_addr(&listen) else {
+        return;
+    };
+    for site in cached.sites.values() {
+        let Some(ssl) = site.ssl_config.as_ref() else {
+            continue;
+        };
+        if !ssl.enabled {
+            continue;
+        }
+        let site_id = site.site_id.to_string();
+        let domain = site.domain.to_string();
+        let _ = tokio::task::spawn_blocking(move || {
+            probe_downstream_one(addr, &site_id, &domain)
+        })
+        .await;
+    }
+}
+
+/// A connectable address for a listen spec (`[::]:443`, `0.0.0.0:443`,
+/// `127.0.0.1:8443`, a comma-separated list).
+#[cfg(feature = "tls-rustls")]
+fn loopback_probe_addr(listen: &str) -> Option<std::net::SocketAddr> {
+    use std::net::ToSocketAddrs;
+    let first = listen.split(',').next()?.trim();
+    let (host, port) = first.rsplit_once(':')?;
+    let port: u16 = port.parse().ok()?;
+    let host = host.trim_matches(['[', ']']);
+    let host = match host {
+        "" | "0.0.0.0" | "::" => "127.0.0.1",
+        other => other,
+    };
+    let address = if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    };
+    address.to_socket_addrs().ok()?.next()
+}
+
+#[cfg(feature = "tls-rustls")]
+fn probe_downstream_one(
+    addr: std::net::SocketAddr,
+    site_id: &str,
+    domain: &str,
+) -> Option<()> {
+    use std::sync::Arc;
+
+    let mut tcp = std::net::TcpStream::connect_timeout(
+        &addr,
+        std::time::Duration::from_secs(3),
+    )
+    .ok()?;
+    tcp.set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .ok()?;
+    let provider = Arc::new(rustls_kx_provider("prefer", "")?);
+    let config =
+        rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
+            .with_safe_default_protocol_versions()
+            .ok()?
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(NoVerify(provider)))
+            .with_no_client_auth();
+    let server_name =
+        rustls::pki_types::ServerName::try_from(domain.to_string()).ok()?;
+    let mut conn =
+        rustls::ClientConnection::new(Arc::new(config), server_name).ok()?;
+    conn.complete_io(&mut tcp).ok()?;
+    let group = conn.negotiated_key_exchange_group()?;
+    let name = format!("{:?}", group.name());
+    let version = conn.protocol_version().map(|version| match version {
+        rustls::ProtocolVersion::TLSv1_3 => "TLSv1.3".to_string(),
+        rustls::ProtocolVersion::TLSv1_2 => "TLSv1.2".to_string(),
+        other => format!("{other:?}"),
+    });
+    pingap_core::record_tls_posture(
+        &format!("{site_id}_loc"),
+        pingap_core::TlsPostureSample {
+            tls_version: version,
+            kx_group: Some(name.clone()),
+            pq: Some(name.contains("MLKEM")),
+        },
+    );
+    Some(())
 }
 
 pub(crate) async fn run_agent(config: AgentConfig) -> anyhow::Result<()> {
