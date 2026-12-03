@@ -20,9 +20,11 @@ verbatim for reference and attribution, and is not maintained here.
   `prefer-post-quantum`, and the agent binary now installs aws-lc-rs — it
   previously installed ring, which has no ML-KEM, so the rustls edge had no PQ
   at all. Origin pools pin their own policy (`inherit` follows the deployment
-  setting) and the SSL page exposes the downstream mode. The capability is
-  reported per backend (`openssl_version_number`/`pq_supported`); the full
-  negotiated-group posture panel follows in the next phase.
+  setting) and the SSL page exposes the downstream mode. The site SSL page
+  now shows a TLS posture card (protocol, preferred key exchange, PQ state,
+  certificate key/signature, backend) and the origin pools' latest probe
+  state; the negotiated-group telemetry and the upstream probe follow in the
+  next phase.
 
 ## [PingWAF 0.33.20] — 2026-12-03
 

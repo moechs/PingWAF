@@ -394,6 +394,25 @@ pub struct SslResponse {
     pub max_tls_version: Option<String>,
     /// Downstream post-quantum policy: `prefer`, `require` or `off`.
     pub pq_mode: String,
+    /// Whether the control plane's TLS backend can negotiate the hybrid PQ
+    /// group (`X25519MLKEM768`).
+    pub pq_available: bool,
+    /// The TLS backend the control plane was built with: `openssl`/`rustls`.
+    pub tls_backend: String,
+    /// The OpenSSL runtime version, when the backend is OpenSSL.
+    pub openssl_version: Option<String>,
+    /// Key type of the certificate the edge presents (`ECDSA`, `RSA`, ...).
+    pub cert_key_type: Option<String>,
+    /// Signature algorithm of the certificate the edge presents.
+    pub cert_signature_algorithm: Option<String>,
+    /// The TLS 1.3 group the listener prefers (configured; a negotiated
+    /// sample requires the edge's handshake telemetry).
+    pub downstream_kx_group: String,
+    /// `hybrid`, `classical` or `unavailable`.
+    pub downstream_pq: String,
+    /// Whether the latest origin probe of every pool negotiated PQ; `None`
+    /// when no probe has run yet.
+    pub upstream_pq: Option<bool>,
     pub self_signed: bool,
     /// Whether the certificate the edge presents for this site is the
     /// control-plane-generated leaf, so every browser warns.
@@ -420,6 +439,53 @@ pub struct SslResponse {
     pub http1_enabled: bool,
     pub http2_enabled: bool,
     pub created_at: DateTime<Utc>,
+}
+
+/// Key type and signature algorithm of a PEM certificate.
+fn cert_key_info(pem: &str) -> Option<(String, String)> {
+    let (_, pem) = x509_parser::pem::parse_x509_pem(pem.as_bytes()).ok()?;
+    let (_, cert) = x509_parser::parse_x509_certificate(&pem.contents).ok()?;
+    let key_oid = cert.public_key().algorithm.algorithm.to_id_string();
+    let key = match key_oid.as_str() {
+        "1.2.840.113549.1.1.1" => "RSA",
+        "1.2.840.10045.2.1" => "ECDSA",
+        "1.3.101.112" => "Ed25519",
+        "1.3.101.113" => "Ed448",
+        other => other,
+    };
+    let signature_oid = cert.signature_algorithm.algorithm.to_id_string();
+    let signature = match signature_oid.as_str() {
+        "1.2.840.113549.1.1.11" => "RSA-SHA256",
+        "1.2.840.113549.1.1.12" => "RSA-SHA384",
+        "1.2.840.113549.1.1.13" => "RSA-SHA512",
+        "1.2.840.10045.4.3.2" => "ECDSA-SHA256",
+        "1.2.840.10045.4.3.3" => "ECDSA-SHA384",
+        "1.2.840.10045.4.3.4" => "ECDSA-SHA512",
+        "1.3.101.112" => "Ed25519",
+        other => other,
+    };
+    Some((key.to_string(), signature.to_string()))
+}
+
+/// The TLS 1.3 group the listener is configured to prefer.
+fn configured_kx_group(pq_mode: &str) -> String {
+    if crate::tls_posture::get().pq_available && pq_mode != "off" {
+        "X25519MLKEM768".to_string()
+    } else {
+        "X25519 / P-256".to_string()
+    }
+}
+
+/// `hybrid` when PQ is configured and available, `classical` when it is
+/// switched off, `unavailable` when `require` cannot be honoured.
+fn downstream_pq_label(pq_mode: &str) -> String {
+    let available = crate::tls_posture::get().pq_available;
+    match pq_mode {
+        "off" => "classical".to_string(),
+        "require" if !available => "unavailable".to_string(),
+        _ if available => "hybrid".to_string(),
+        _ => "classical".to_string(),
+    }
 }
 
 impl From<site_ssl::Model> for SslResponse {
@@ -455,7 +521,23 @@ impl From<site_ssl::Model> for SslResponse {
             https_enabled: model.https_enabled,
             min_tls_version: model.min_tls_version,
             max_tls_version: model.max_tls_version,
-            pq_mode: model.pq_mode,
+            pq_mode: model.pq_mode.clone(),
+            pq_available: crate::tls_posture::get().pq_available,
+            tls_backend: crate::tls_posture::get().backend.clone(),
+            openssl_version: crate::tls_posture::get().openssl_version.clone(),
+            cert_key_type: model
+                .cert_pem
+                .as_deref()
+                .and_then(cert_key_info)
+                .map(|(key, _)| key),
+            cert_signature_algorithm: model
+                .cert_pem
+                .as_deref()
+                .and_then(cert_key_info)
+                .map(|(_, signature)| signature),
+            downstream_kx_group: configured_kx_group(&model.pq_mode),
+            downstream_pq: downstream_pq_label(&model.pq_mode),
+            upstream_pq: None,
             self_signed: model.self_signed,
             serving_self_signed,
             certificate_id: model.certificate_id,
@@ -3433,6 +3515,45 @@ async fn delete_route(
 }
 
 /// `GET /api/v1/sites/{site_id}/ssl`
+/// Fills the parts of the posture that need a second query: the selected
+/// certificate's key/signature and the origin pools' latest PQ probe.
+async fn enrich_ssl_response(
+    db: &sea_orm::DatabaseConnection,
+    site_id: Uuid,
+    response: &mut SslResponse,
+) -> Result<(), ApiError> {
+    if response.cert_key_type.is_none() {
+        if let Some(cert_id) = response.certificate_id {
+            if let Some(row) = site_certificates::Entity::find_by_id(cert_id)
+                .one(db)
+                .await?
+            {
+                if let Some(pem) = row.cert_pem.as_deref() {
+                    if let Some((key, signature)) = cert_key_info(pem) {
+                        response.cert_key_type = Some(key);
+                        response.cert_signature_algorithm = Some(signature);
+                    }
+                }
+            }
+        }
+    }
+
+    let pools = site_upstream_pools::Entity::find()
+        .filter(site_upstream_pools::Column::SiteId.eq(site_id))
+        .all(db)
+        .await?;
+    let mut probed = false;
+    let mut all_pq = true;
+    for pool in pools {
+        if let Some(pq) = pool.last_pq {
+            probed = true;
+            all_pq &= pq;
+        }
+    }
+    response.upstream_pq = probed.then_some(all_pq);
+    Ok(())
+}
+
 async fn show_ssl(
     State(state): State<AppState>,
     current: AuthUser,
@@ -3445,7 +3566,11 @@ async fn show_ssl(
         .filter(site_ssl::Column::SiteId.eq(id))
         .one(&state.db)
         .await?;
-    Ok(Json(row.map(SslResponse::from)))
+    let mut response = row.map(SslResponse::from);
+    if let Some(response) = response.as_mut() {
+        enrich_ssl_response(&state.db, id, response).await?;
+    }
+    Ok(Json(response))
 }
 
 /// `PUT /api/v1/sites/{site_id}/ssl` — creates or replaces the site's TLS entry.
@@ -3633,7 +3758,9 @@ async fn upsert_ssl(
     touch_site(&state, id).await?;
     notify_config_changed(&state, id, Some(&current.email)).await;
 
-    Ok(Json(model.into()))
+    let mut response: SslResponse = model.into();
+    enrich_ssl_response(&state.db, id, &mut response).await?;
+    Ok(Json(response))
 }
 
 /// `DELETE /api/v1/sites/{site_id}/ssl`
@@ -6094,6 +6221,24 @@ mod tests {
             "clone coverage lists tables that are not site-scoped: {unknown:?}"
         );
     }
+    #[test]
+    fn pq_posture_labels_follow_the_backend() {
+        // The test binary never runs the entry point that publishes the
+        // backend facts, so the static reports "unavailable"; the labels
+        // must still be well-defined for both branches.
+        let available = crate::tls_posture::get().pq_available;
+        assert_eq!(downstream_pq_label("off"), "classical");
+        if available {
+            assert_eq!(downstream_pq_label("prefer"), "hybrid");
+            assert_eq!(downstream_pq_label("require"), "hybrid");
+            assert_eq!(configured_kx_group("prefer"), "X25519MLKEM768");
+        } else {
+            assert_eq!(downstream_pq_label("prefer"), "classical");
+            assert_eq!(downstream_pq_label("require"), "unavailable");
+            assert_eq!(configured_kx_group("prefer"), "X25519 / P-256");
+        }
+    }
+
     #[test]
     fn pq_mode_is_validated() {
         assert_eq!(normalise_pq_mode(" Prefer ").unwrap(), "prefer");

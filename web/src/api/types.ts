@@ -312,6 +312,22 @@ export interface SslConfig {
   max_tls_version: TlsVersion | string | null
   /** Downstream post-quantum policy: prefer, require or off. */
   pq_mode: 'prefer' | 'require' | 'off' | string
+  /** Whether the control-plane TLS backend can negotiate X25519MLKEM768. */
+  pq_available: boolean
+  /** `openssl` or `rustls`. */
+  tls_backend: string
+  /** OpenSSL runtime version, when the backend is OpenSSL. */
+  openssl_version: string | null
+  /** Key type of the certificate the edge presents. */
+  cert_key_type: string | null
+  /** Signature algorithm of the certificate the edge presents. */
+  cert_signature_algorithm: string | null
+  /** TLS 1.3 group the listener prefers (configured). */
+  downstream_kx_group: string
+  /** `hybrid`, `classical` or `unavailable`. */
+  downstream_pq: string
+  /** Every origin pool's latest probe negotiated PQ; null = no probe yet. */
+  upstream_pq: boolean | null
   self_signed: boolean
   /**
    * Whether the certificate the edge actually presents is the generated

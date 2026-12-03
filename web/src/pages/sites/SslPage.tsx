@@ -783,6 +783,8 @@ export function SslPage() {
           deployment default and each pool's own pin. */}
       <OriginVerifyCard siteId={siteId} canWrite={canWrite} />
 
+      <TlsPostureCard siteId={siteId} />
+
       {/* HTTPS + certificate source — the posture that matters most */}
       <Card className="mb-6">
         <CardHeader
@@ -1711,3 +1713,69 @@ function Detail({
 }
 
 export default SslPage
+
+/* ── TLS posture summary: the six facts the PQ feature exposes ── */
+
+function TlsPostureCard({ siteId }: { siteId: string }) {
+  const { t } = useTranslation()
+  const query = useQuery({
+    queryKey: sslKeys.posture(siteId),
+    queryFn: () => sitesApi.getSsl(siteId),
+    enabled: Boolean(siteId),
+  })
+  const ssl = query.data
+  if (!ssl) return null
+
+  const pq =
+    ssl.downstream_pq === 'hybrid'
+      ? t('pages.ssl.pqHybrid')
+      : ssl.downstream_pq === 'unavailable'
+        ? t('pages.ssl.pqUnavailable')
+        : t('pages.ssl.pqClassical')
+  const backend = ssl.openssl_version
+    ? `OpenSSL ${ssl.openssl_version}`
+    : ssl.tls_backend
+  const cert =
+    [ssl.cert_key_type, ssl.cert_signature_algorithm]
+      .filter(Boolean)
+      .join(' / ') || t('pages.ssl.postureUnknown')
+  const upstream =
+    ssl.upstream_pq === null
+      ? t('pages.ssl.postureUnknown')
+      : ssl.upstream_pq
+        ? t('pages.ssl.postureYes')
+        : t('pages.ssl.postureNo')
+
+  const rows: Array<[string, string]> = [
+    [
+      t('pages.ssl.postureProtocol'),
+      `${ssl.min_tls_version} – ${
+        ssl.max_tls_version ?? t('pages.ssl.postureNoUpperBound')
+      }`,
+    ],
+    [t('pages.ssl.postureKx'), ssl.downstream_kx_group],
+    [t('pages.ssl.posturePq'), pq],
+    [t('pages.ssl.postureCert'), cert],
+    [t('pages.ssl.postureBackend'), backend],
+    [t('pages.ssl.postureUpstreamPq'), upstream],
+  ]
+
+  return (
+    <Card className="mb-6">
+      <CardHeader
+        title={t('pages.ssl.postureTitle')}
+        description={t('pages.ssl.postureDescription')}
+      />
+      <CardBody>
+        <dl className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-baseline justify-between gap-4 border-b border-line/60 pb-2">
+              <dt className="text-xs text-fg-subtle">{label}</dt>
+              <dd className="pw-mono text-right text-[13px] text-fg">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </CardBody>
+    </Card>
+  )
+}

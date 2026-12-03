@@ -1501,7 +1501,22 @@
       "pqModeHint": "TLS 1.3 优先协商 X25519MLKEM768；require 仅接受后量子组；off 只用经典组。",
       "pqPrefer": "优先（默认）",
       "pqRequire": "仅后量子",
-      "pqOff": "关闭"
+      "pqOff": "关闭",
+      "postureTitle": "TLS 安全姿态",
+      "postureDescription": "当前证书、密钥交换与后量子能力摘要。",
+      "postureProtocol": "TLS 协议",
+      "postureKx": "密钥交换算法",
+      "posturePq": "后量子状态",
+      "postureCert": "证书签名算法",
+      "postureBackend": "TLS 后端",
+      "postureUpstreamPq": "上游 PQ 支持",
+      "postureNoUpperBound": "无上限",
+      "postureYes": "是",
+      "postureNo": "否",
+      "postureUnknown": "未知",
+      "pqHybrid": "混合后量子（Hybrid PQ）",
+      "pqClassical": "经典（Classical）",
+      "pqUnavailable": "不可用（Unavailable）"
     },
     "traffic": {
       "aiBots": {

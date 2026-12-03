@@ -1501,7 +1501,22 @@
       "pqModeHint": "TLS 1.3 prefers X25519MLKEM768; require accepts only the PQ group; off keeps the classical order.",
       "pqPrefer": "Prefer (default)",
       "pqRequire": "Require PQ",
-      "pqOff": "Off"
+      "pqOff": "Off",
+      "postureTitle": "TLS posture",
+      "postureDescription": "A summary of the certificate, key exchange and post-quantum capability.",
+      "postureProtocol": "TLS protocol",
+      "postureKx": "Key exchange",
+      "posturePq": "Post-quantum",
+      "postureCert": "Certificate signature",
+      "postureBackend": "TLS backend",
+      "postureUpstreamPq": "Upstream PQ",
+      "postureNoUpperBound": "no upper bound",
+      "postureYes": "Yes",
+      "postureNo": "No",
+      "postureUnknown": "Unknown",
+      "pqHybrid": "Hybrid PQ",
+      "pqClassical": "Classical",
+      "pqUnavailable": "Unavailable"
     },
     "traffic": {
       "aiBots": {

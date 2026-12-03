@@ -1501,7 +1501,22 @@
       "pqModeHint": "TLS 1.3 は X25519MLKEM768 を優先します。require は PQ グループのみ、off は古典グループのみです。",
       "pqPrefer": "優先（既定）",
       "pqRequire": "PQ のみ",
-      "pqOff": "オフ"
+      "pqOff": "オフ",
+      "postureTitle": "TLS セキュリティ態勢",
+      "postureDescription": "証明書・鍵交換・耐量子能力の概要です。",
+      "postureProtocol": "TLS プロトコル",
+      "postureKx": "鍵交換",
+      "posturePq": "耐量子状態",
+      "postureCert": "証明書署名",
+      "postureBackend": "TLS バックエンド",
+      "postureUpstreamPq": "上流 PQ 対応",
+      "postureNoUpperBound": "上限なし",
+      "postureYes": "はい",
+      "postureNo": "いいえ",
+      "postureUnknown": "不明",
+      "pqHybrid": "ハイブリッド PQ",
+      "pqClassical": "古典",
+      "pqUnavailable": "利用不可"
     },
     "traffic": {
       "aiBots": {

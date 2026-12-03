@@ -1788,6 +1788,11 @@ OpenSSL needs **3.5+** (the container image ships it); on an older runtime
 `prefer` falls back to classical and `require` is refused. The rustls build
 uses the **aws-lc-rs** provider with `prefer-post-quantum`.
 
+The site's **SSL** page shows a **TLS posture** card: protocol range, the
+preferred key-exchange group, the PQ state, the served certificate's key and
+signature algorithm, and the TLS backend. The upstream row reflects the
+latest origin probe of the site's pools (unknown until a probe has run).
+
 ### Global IP Groups
 
 **IP Groups** (in the sidebar) manages named collections of IP ranges, either **global** (applied to all sites) or **per-site** (assigned to selected sites). Each group has an action: `block` or `allow`.
