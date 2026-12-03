@@ -10,6 +10,21 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.20] — 2026-12-03
+
+### Changed
+
+- **Global IP groups are sent once per configuration bundle.** The bundle
+  carries each enabled group's ranges once at the top level
+  (`SiteConfig.ip_groups`); every site references them by key
+  (`RuleBundle.ip_group_keys`, `IpAccessRule.group_key`) instead of embedding
+  the ranges in each site's bundle and again in its access rules. With three
+  sites and a 109k-CIDR group the payload drops from ~10.4 MB to ~1.6 MB and
+  no longer grows with the site count. Agents older than 0.33.20 keep the
+  legacy per-site form (so they do not silently lose the ranges); upgrade
+  them to get the smaller bundle.
+
+
 ## [PingWAF 0.33.19] — 2026-12-03
 
 ### Fixed
