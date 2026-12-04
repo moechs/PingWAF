@@ -699,6 +699,24 @@ Sites → [site] → Certificates → Add → Let's Encrypt
   - DNSPod (Tencent Cloud) — `tencent`
   - Huawei Cloud — `huawei`
   - Amazon Route 53 — `route53`
+  - Hurricane Electric — `he`
+
+Hurricane Electric uses the dns.he.net account login password for hosted DNS
+record management. Use a dedicated account instead of a personal account.
+Accounts with two-factor authentication (2FA) cannot use this form login.
+Set `username` and `password` in the DNS provider configuration. Prefer
+`$ENV:HE_Password` and set `HE_Password` in the issuing process's environment.
+
+A literal password is stored in clear text in the control-plane database under
+`acme_dns_config`, can appear in certificate API responses and backups, and
+is sent to the issuer agent in its configuration. In standalone Pingap,
+`dns_service_url` holds the literal password in clear text in the configured
+file or etcd storage. With an environment reference, these settings carry the
+reference and the issuer resolves it at runtime.
+
+This provider is best-effort. It uses the dns.he.net HTML management forms
+because there is no official hosted-record management API for this workflow.
+A page change can break zone discovery or TXT record creation and cleanup.
 
 Route 53 uses the AWS SDK credential chain of the issuing process (an EC2
 instance role on AWS, or the standard `AWS_*` environment/configuration). Set

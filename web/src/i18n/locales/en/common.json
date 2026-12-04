@@ -2737,6 +2737,7 @@
       "eventDetails": "Details",
       "dnsConfigLabel": "DNS provider credentials",
       "dnsConfigHint": "Key–value pairs passed to the provider API (e.g. token, access_key_id, access_key_secret). An `endpoint` entry overrides the API host.",
+      "dnsConfigHeHint": "Add username and password for your dns.he.net account. The issuer discovers the hosted zone automatically.",
       "dnsConfigRoute53Hint": "Set hosted_zone_id to select a public hosted zone, or omit it for discovery. The agent uses AWS credentials from its runtime, such as an EC2 instance role.",
       "dnsProviderNone": "Select a provider",
       "issuerAgent": "Issuer node",

@@ -4946,6 +4946,7 @@ dependencies = [
  "pingora",
  "pretty_assertions",
  "psl",
+ "regex",
  "reqwest 0.13.5",
  "rustls",
  "scopeguard",

@@ -155,3 +155,12 @@ describe('certificate flow i18n keys exist in every language', () => {
     }
   })
 })
+
+describe('Hurricane Electric DNS-01 setup', () => {
+  it('prefills an empty username and a masked password field', () => {
+    const page = read('src/pages/GlobalSslPage.tsx')
+    expect(page).toContain("p === 'he' ? 'Hurricane Electric' : p")
+    expect(page).toMatch(/dnsProvider === 'he'\s*\? \[\{ key: 'username', value: '' \}, \{ key: 'password', value: '' \}\]/)
+    expect(page).toContain("row.key.trim() === 'password' ? 'password' : 'text'")
+  })
+})

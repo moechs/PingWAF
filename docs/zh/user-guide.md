@@ -131,6 +131,19 @@ WAF/缓存/路由规则、TLS 姿态与证书。
 [API 参考的证书章节](../api.md#certificates)（含
 [GET /certificates/{cert_id}/usage](../api.md#get-certificatescert_idusage)）。
 
+### Hurricane Electric DNS-01
+
+添加或续期 ACME 证书时，选择 **DNS-01** 和 **Hurricane Electric**（`he`）。
+使用专用的 dns.he.net 账户，填写 `username`，并优先将 `password` 设为
+`$ENV:HE_Password`。在签发进程的环境中设置 `HE_Password`。
+启用双重验证（2FA）的账户无法使用此表单登录。
+
+直接填写的登录密码会以明文存入数据库的 `acme_dns_config`，可能出现在
+API 响应和备份中，并随配置发送给签发 agent。独立运行 Pingap 时，
+`dns_service_url` 中的字面密码会以明文写入配置文件或 etcd。
+该提供商通过 dns.he.net HTML 管理表单操作 TXT 记录，仅提供尽力支持。
+页面改动可能导致区域发现或记录操作失败。
+
 ### Sharing certificates between sites
 
 一张泛域名或多主机名证书可以服务多个站点。证书保持唯一**属主**（创建时所在的

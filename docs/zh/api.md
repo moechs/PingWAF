@@ -153,6 +153,20 @@
 仅跳过 ACME 泛域名保护，因为没有站点主机名集合可比较。
 详见：[POST /certificates](../api.md#post-certificates)。
 
+### Hurricane Electric DNS-01
+
+签发或续期关联站点的证书时，将 `acme_challenge_type` 设为 `dns-01`，
+`acme_dns_provider` 设为 `he`，并提供下列 `acme_dns_config`。
+
+```json
+{"username":"user@example.com","password":"$ENV:HE_Password"}
+```
+
+请使用专用的 dns.he.net 账户。签发进程从自身环境读取 `HE_Password`。
+直接提交的登录密码会以明文存入数据库，可能出现在 API 响应和备份中，
+并随配置发送给签发 agent。启用双重验证（2FA）的账户无法使用此表单登录。
+该提供商依赖管理页面的 HTML 结构，仅提供尽力支持。
+
 ### POST /certificates/{cert_id}/bindings
 
 授予一个站点使用该证书的权利（`{"site_id": "uuid"}`）——这正是把 PEM 放入该站点

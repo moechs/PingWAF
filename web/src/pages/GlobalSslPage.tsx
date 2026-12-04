@@ -431,7 +431,10 @@ export function GlobalSslPage() {
         payload.acme_dns_provider = form.dnsProvider
         const config = Object.fromEntries(
           form.dnsConfig
-            .map((row) => [row.key.trim(), row.value.trim()] as const)
+            .map(({ key, value }) => {
+              const name = key.trim()
+              return [name, form.dnsProvider === 'he' && name === 'password' ? value : value.trim()] as const
+            })
             .filter(([key]) => key.length > 0),
         )
         if (Object.keys(config).length > 0) {
@@ -1158,10 +1161,19 @@ export function GlobalSslPage() {
                     hint={t('pages.sslGlobal.dnsProviderHint')}
                     options={[
                       { value: '', label: t('pages.sslGlobal.dnsProviderNone') },
-                      ...ACME_DNS_PROVIDERS.map((p) => ({ value: p, label: p })),
+                      ...ACME_DNS_PROVIDERS.map((p) => ({ value: p, label: p === 'he' ? 'Hurricane Electric' : p })),
                     ]}
                     value={form.dnsProvider}
-                    onChange={(e) => setForm((f) => ({ ...f, dnsProvider: e.target.value }))}
+                    onChange={(e) => {
+                      const dnsProvider = e.target.value
+                      setForm((f) => ({
+                        ...f,
+                        dnsProvider,
+                        dnsConfig: dnsProvider === 'he'
+                          ? [{ key: 'username', value: '' }, { key: 'password', value: '' }]
+                          : f.dnsProvider === 'he' ? [] : f.dnsConfig,
+                      }))
+                    }}
                   />
                   {form.dnsProvider && (
                     <div className="flex flex-col gap-2">
@@ -1186,7 +1198,9 @@ export function GlobalSslPage() {
                       <p className="text-xs text-fg-subtle">
                         {t(form.dnsProvider === 'route53'
                           ? 'pages.sslGlobal.dnsConfigRoute53Hint'
-                          : 'pages.sslGlobal.dnsConfigHint')}
+                          : form.dnsProvider === 'he'
+                            ? 'pages.sslGlobal.dnsConfigHeHint'
+                            : 'pages.sslGlobal.dnsConfigHint')}
                       </p>
                       {form.dnsProvider === 'huawei' && (
                         <p className="text-xs text-fg-subtle">
@@ -1196,7 +1210,7 @@ export function GlobalSslPage() {
                       {form.dnsConfig.map((row, i) => (
                         <div key={i} className="flex items-start gap-2">
                           <Input
-                            placeholder="token"
+                            placeholder={form.dnsProvider === 'he' ? 'username / password' : 'token'}
                             value={row.key}
                             onChange={(e) =>
                               setForm((f) => ({
@@ -1209,6 +1223,7 @@ export function GlobalSslPage() {
                           />
                           <Input
                             placeholder="••••••"
+                            type={form.dnsProvider === 'he' && row.key.trim() === 'password' ? 'password' : 'text'}
                             value={row.value}
                             onChange={(e) =>
                               setForm((f) => ({

@@ -12,6 +12,9 @@ verbatim for reference and attribution, and is not maintained here.
 
 ### Added
 
+- Hurricane Electric DNS-01 issuance and renewal (`he`) using the dns.he.net
+  management forms. The provider discovers delegated zones, recovers existing
+  challenge TXT values, and removes matching copies after validation.
 - **Per-site response compression.** A site can now ask the edge to compress
   eligible responses for clients that advertise gzip, Brotli or Zstandard.
   The switch is off by default, lives in the console's Caching page and works

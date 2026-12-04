@@ -15,6 +15,7 @@
 use super::{AcmeDnsTask, Error, LOG_TARGET, Result, get_value_from_env};
 use crate::dns_ali::AliDnsTask;
 use crate::dns_cf::CfDnsTask;
+use crate::dns_he::HeDnsTask;
 use crate::dns_huawei::HuaweiDnsTask;
 use crate::dns_manual::{MANUAL_DNS_REMARK, ManualDnsTask};
 use crate::dns_route53::Route53DnsTask;
@@ -1155,6 +1156,7 @@ async fn new_lets_encrypt(
                     "huawei" => {
                         Box::new(HuaweiDnsTask::new(&params.dns_service_url)?)
                     },
+                    "he" => Box::new(HeDnsTask::new(&params.dns_service_url)?),
                     "route53" => {
                         Box::new(Route53DnsTask::new(&params.dns_service_url).await?)
                     },

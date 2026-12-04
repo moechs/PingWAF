@@ -661,7 +661,7 @@ pub fn ensure_acme_wildcard_supported(
     Ok(())
 }
 
-/// Validate Route 53 settings before they are stored or sent to agents.
+/// Validate managed DNS provider settings before sending them to agents.
 pub(super) fn validate_acme_dns_provider(
     provider: Option<&str>,
     challenge: Option<&str>,
@@ -676,6 +676,29 @@ pub(super) fn validate_acme_dns_provider(
         return Err(ApiError::BadRequest(
             "managed DNS-01 requires an automated DNS provider".into(),
         ));
+    }
+    if provider == "he" {
+        if challenge != Some(acme_challenge::DNS_01) {
+            return Err(ApiError::BadRequest(
+                "Hurricane Electric requires dns-01".into(),
+            ));
+        }
+        let valid =
+            config
+                .and_then(serde_json::Value::as_object)
+                .is_some_and(|map| {
+                    map.len() == 2
+                        && ["username", "password"].iter().all(|key| {
+                            map.get(*key)
+                                .and_then(serde_json::Value::as_str)
+                                .is_some_and(|value| !value.trim().is_empty())
+                        })
+                });
+        if !valid {
+            return Err(ApiError::BadRequest(
+                "Hurricane Electric configuration requires username and password".into(),
+            ));
+        }
     }
     if provider != "route53" {
         return Ok(());
@@ -701,6 +724,27 @@ pub(super) fn validate_acme_dns_provider(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn hurricane_electric_requires_dns01_and_credentials() {
+    let options = serde_json::json!({"username": "user@example.com", "password": "$ENV:HE_Password"});
+    let dns01 = Some(acme_challenge::DNS_01);
+    assert!(validate_acme_dns_provider(
+        Some("Hurricane-Electric"),
+        dns01,
+        Some(&options)
+    )
+    .is_ok());
+    assert!(
+        validate_acme_dns_provider(Some("he"), None, Some(&options)).is_err()
+    );
+    assert!(validate_acme_dns_provider(Some("he"), dns01, None).is_err());
+    let options = serde_json::json!({"username": "user", "password": "secret", "endpoint": "example.test"});
+    assert!(
+        validate_acme_dns_provider(Some("he"), dns01, Some(&options)).is_err()
+    );
 }
 
 #[cfg(test)]

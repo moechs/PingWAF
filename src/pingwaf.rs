@@ -2078,6 +2078,13 @@ fn acme_dns_service_url(
             None => base.to_string(),
         });
     }
+    if provider == "he" {
+        let mut url = url::Url::parse(pingap_config::HE_SERVICE_URL).ok()?;
+        url.query_pairs_mut()
+            .append_pair("username", config.get("username")?)
+            .append_pair("password", config.get("password")?);
+        return Some(url.to_string());
+    }
     let base = match config.get("endpoint").filter(|v| !v.is_empty()) {
         Some(v) if v.contains("://") => v.clone(),
         Some(v) => format!("https://{v}"),
@@ -6210,6 +6217,34 @@ mod tests {
         let cert = site_certificate_conf(&ssl, domains.into()).unwrap();
         assert_eq!(cert.tls_cert.as_deref(), Some("issued PEM"));
         assert!(cert.acme.is_none());
+    }
+
+    #[test]
+    fn hurricane_electric_renewal_uses_the_fixed_endpoint() {
+        let mut ssl = acme_ssl();
+        ssl.acme_challenge_type = "AcmeDns01".into();
+        ssl.acme_dns_provider = "Hurricane-Electric".into();
+        ssl.acme_dns_config = HashMap::from([
+            ("username".into(), "user+issuer@example.com".into()),
+            ("password".into(), "pass &+#".into()),
+        ]);
+
+        ssl.cert_pem = "issued PEM".into();
+        ssl.key_pem = "issued key".into();
+        let cert =
+            site_certificate_conf(&ssl, "example.com,*.example.com".into())
+                .expect("Hurricane Electric ACME config");
+        assert!(cert.acme.is_some());
+        assert_eq!(cert.tls_cert.as_deref(), Some("issued PEM"));
+        assert_eq!(cert.dns_challenge, Some(true));
+        assert_eq!(cert.dns_provider.as_deref(), Some("he"));
+        assert_eq!(
+            pingap_config::parse_he_service_url(
+                cert.dns_service_url.as_deref().expect("HE URL")
+            )
+            .unwrap(),
+            ("user+issuer@example.com".into(), "pass &+#".into()),
+        );
     }
 
     #[test]

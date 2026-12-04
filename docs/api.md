@@ -1310,7 +1310,7 @@ Add a certificate (manual upload or ACME request).
 ```
 
 `acme_challenge_type` is `http-01` or `dns-01`; `acme_dns_provider` is one of
-`cloudflare`/`cf`, `route53`, `aliyun`/`ali`, `dnspod`/`tencent`, or `huawei`
+`cloudflare`/`cf`, `route53`, `aliyun`/`ali`, `dnspod`/`tencent`, `huawei`, or `he`
 for managed DNS-01. Unknown providers, `manual` with `dns-01`, and a Route 53
 row without `dns-01` are rejected with `400`; a migration clears provider
 values the data plane never supported (`digitalocean`, `cloudxns`, `manual`)
@@ -1324,6 +1324,13 @@ and only needs `GetHostedZone`, `ListResourceRecordSets` and
 `ChangeResourceRecordSets` on the zone; discovery additionally needs
 `ListHostedZones`. A failed order reports the Route 53 error code in the
 certificate event.
+
+With `he` (Hurricane Electric), use `dns-01` and set `acme_dns_config` to
+`{"username":"user@example.com","password":"$ENV:HE_Password"}`.
+Use a dedicated dns.he.net account. The issuer reads a value prefixed with
+`$ENV:` from its environment. A literal password is stored in clear text and
+can appear in API responses and backups. The form-based provider is best-effort
+and cannot use accounts with two-factor authentication.
 
 `acme_issuer_agent_id` (optional) pins the certificate to one issuer agent.
 The agent must already be marked `acme_issuer=true` and serve the
