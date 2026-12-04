@@ -68,12 +68,31 @@ Any value in `dns_service_url` may be written as `$ENV:NAME` and is read from th
 environment, so credentials stay out of the configuration file.
 
 The provider adds the `_acme-challenge` TXT record, waits for validation, and
-removes it afterwards. Alibaba, Cloudflare, Huawei, and Tencent use the
-registrable domain determined by the public suffix list. With
-`manual` (or an empty provider) the challenge is attempted only once per
-process start, since there is nothing to poll; the TXT value is logged and
-also written to the storage category, from where the hourly sweep removes it
-a day later.
+removes it afterwards.
+
+The record name and the zone it belongs to are resolved in one place
+(`dns_zone.rs`), not by splitting the name at a dot. The public suffix list
+gives the candidate zones — `mh.example.com` and `example.com` for
+`_acme-challenge.mh.example.com` — and the provider then uses the longest zone
+it actually hosts. So a certificate for `*.mh.example.com` works whether
+`example.com` or `mh.example.com` is the hosted zone:
+
+| Hosted zone | `DomainName` / zone | `RR` / record name |
+| --- | --- | --- |
+| `example.com` | `example.com` | `_acme-challenge.mh` |
+| `mh.example.com` | `mh.example.com` | `_acme-challenge` |
+
+Alibaba and Tencent discover the zone from the provider's own "domain does not
+exist" answer, so an existing credential needs no extra permission; Cloudflare
+and Huawei query each candidate zone. When no candidate matches, the error
+names the provider, the record name and every candidate tried (plus the
+provider's refusal when it would not answer). Configuration and credentials
+are unchanged.
+
+With `manual` (or an empty provider) the challenge is attempted only once per
+process start, since there is nothing to poll; the full record name and the TXT
+value are logged, and the value is also written to the storage category, from
+where the hourly sweep removes it a day later.
 
 ### Amazon Route 53
 
@@ -172,6 +191,13 @@ pub trait AcmeDnsTask: Sync + Send {
 
 then wire the provider name into the match in `lets_encrypt.rs`. See
 `dns_cf.rs` for the smallest existing example.
+
+Resolve the zone through `dns_zone::RecordName` and either
+`resolve_zone` (probe the provider's own API, longest candidate first) or
+`select_zone` (choose from a zone list the provider returns); build the record
+with `RecordName::record`. Do not split the record name in a provider: the
+shared resolver is what keeps every provider on the same `(zone, rr)` pair and
+what makes a delegated subdomain work.
 
 ## License
 

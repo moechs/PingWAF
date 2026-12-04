@@ -694,6 +694,18 @@ the CA validates the order. Other values (`manual`, `digitalocean`, `cloudxns`)
 are not accepted for managed DNS-01; rows written before this check are
 migrated back to HTTP-01.
 
+The TXT record's zone is resolved per provider, not by splitting the hostname
+at the first dot. The public suffix list narrows the candidates
+(`mh.example.com`, `example.com` for `_acme-challenge.mh.example.com`) and the
+provider's own hosted zones decide the longest match, so a certificate for
+`*.mh.example.com` works whether `example.com` or `mh.example.com` is the
+hosted zone. Aliyun and Tencent discover the zone from the provider's
+"domain does not exist" answer, so existing credentials need no extra
+permission; Cloudflare and Huawei query each candidate. If no candidate
+matches, the failure names the provider, the record name and the candidates
+tried instead of silently calling the DNS API. No configuration change is
+needed.
+
 The control plane imports the issuer's local ACME state only when the entry is
 ACME-managed, matches the certificate row's hostname set, and is currently
 valid: expired, not-yet-valid, older-than-stored, and (unless

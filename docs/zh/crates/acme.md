@@ -55,7 +55,18 @@ buffer_days = 30
 
 `dns_service_url` 中任意值可写成 `$ENV:NAME` 并从环境读取，密钥不必进配置文件。
 
-提供商添加 `_acme-challenge` TXT、等待校验后删除。zone 取记录名的可注册域名，按公共后缀列表解析（`example.co.uk`，而不是 `co.uk`）。`manual`（或空提供商）时 challenge 每个进程启动只尝试一次，因为没有可轮询的对象；TXT 值记入日志，同时写入 storage 类别，一天后由每小时的清扫删除。
+提供商添加 `_acme-challenge` TXT、等待校验后删除。
+
+记录名与其所属 zone 只在公共模块（`dns_zone.rs`）解析，不再按第一个点截断。公共后缀列表给出候选 zone——`_acme-challenge.mh.example.com` 对应 `mh.example.com` 与 `example.com`——再由提供商选择其实际托管的最长 zone。因此 `*.mh.example.com` 在 `example.com` 或 `mh.example.com` 为托管 zone 时都能正确签发：
+
+| 实际托管 Zone | `DomainName` / Zone | `RR` / 记录名 |
+| --- | --- | --- |
+| `example.com` | `example.com` | `_acme-challenge.mh` |
+| `mh.example.com` | `mh.example.com` | `_acme-challenge` |
+
+阿里云与腾讯云根据服务商返回的“域名不存在”错误逐级探测，已有凭据无需额外权限；Cloudflare 与华为云逐个查询候选 zone。全部候选都不匹配时，错误信息会给出提供商、记录名、尝试过的候选以及服务商已知的 zone。配置与凭据格式不变。
+
+`manual`（或空提供商）时 challenge 每个进程启动只尝试一次，因为没有可轮询的对象；完整记录名与 TXT 值记入日志，TXT 值同时写入 storage 类别，一天后由每小时的清扫删除。
 
 ## 证书配置
 

@@ -12,6 +12,20 @@ verbatim for reference and attribution, and is not maintained here.
 
 ### Fixed
 
+- **DNS-01 resolves the DNS provider's hosted zone instead of cutting the
+  record name at the first dot.** `*.mh.xxx.com` publishes
+  `_acme-challenge.mh.xxx.com`; when `xxx.com` is the hosted zone the request
+  is now `DomainName=xxx.com, RR=_acme-challenge.mh` (Aliyun previously sent
+  `DomainName=mh.xxx.com` and was refused with `InvalidDomainName.NoExist`),
+  and when `mh.xxx.com` is delegated as its own zone it is
+  `DomainName=mh.xxx.com, RR=_acme-challenge`. Aliyun, Cloudflare, DNSPod,
+  Huawei Cloud and Route 53 share one resolver (`pingap-acme/src/dns_zone.rs`);
+  Aliyun and Tencent discover the zone from the provider's own "domain does
+  not exist" answer so existing credentials need no extra permission, Huawei
+  merges multiple TXT values into one recordset, and a zone that cannot be
+  determined fails with the provider, record name and candidates tried instead
+  of calling the DNS API blindly. Configuration, credentials and certificate
+  storage are unchanged.
 - **The WAF base engine no longer fails closed on every site without a
   posture row.** The generated `pingwaf:waf` plugin config omitted `mode`, and
   the plugin's `parse_mode("")` fell through to block, so a site with no

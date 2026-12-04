@@ -28,8 +28,9 @@
 //! first, and this module turns the result into the `(zone, rr)` pair every
 //! provider API takes. No provider may split the record name itself.
 
-use super::{Error, Result};
+use super::{Error, LOG_TARGET, Result};
 use std::fmt::Display;
+use tracing::warn;
 
 /// The record type of every ACME DNS-01 challenge.
 pub(crate) const TXT_RECORD_TYPE: &str = "TXT";
@@ -56,10 +57,15 @@ pub(crate) struct DnsRecord {
 
 impl DnsRecord {
     /// Builds a record once the provider has resolved its hosted zone.
-    pub(crate) fn new(fqdn: &str, zone: &str, value: &str) -> Result<Self> {
-        let fqdn = normalize_name(fqdn)?;
-        let zone = normalize_name(zone)?;
-        let rr = relative_name(&fqdn, &zone)?;
+    pub(crate) fn new(
+        provider: &str,
+        fqdn: &str,
+        zone: &str,
+        value: &str,
+    ) -> Result<Self> {
+        let fqdn = normalize_name(provider, fqdn)?;
+        let zone = normalize_name(provider, zone)?;
+        let rr = relative_name(provider, &fqdn, &zone)?;
         Ok(Self {
             fqdn,
             zone,
@@ -82,9 +88,9 @@ pub(crate) struct RecordName {
 
 impl RecordName {
     /// Parses and normalizes the full record name.
-    pub(crate) fn parse(fqdn: &str) -> Result<Self> {
-        let fqdn = normalize_name(fqdn)?;
-        let candidates = candidate_zones(&fqdn)?;
+    pub(crate) fn parse(provider: &str, fqdn: &str) -> Result<Self> {
+        let fqdn = normalize_name(provider, fqdn)?;
+        let candidates = candidate_zones(provider, &fqdn)?;
         Ok(Self { fqdn, candidates })
     }
 
@@ -103,8 +109,13 @@ impl RecordName {
     }
 
     /// Builds the record for a chosen zone.
-    pub(crate) fn record(&self, zone: &str, value: &str) -> Result<DnsRecord> {
-        DnsRecord::new(&self.fqdn, zone, value)
+    pub(crate) fn record(
+        &self,
+        provider: &str,
+        zone: &str,
+        value: &str,
+    ) -> Result<DnsRecord> {
+        DnsRecord::new(provider, &self.fqdn, zone, value)
     }
 }
 
@@ -113,29 +124,35 @@ impl RecordName {
 /// DNS is case insensitive, so the lower-case form is what gets compared
 /// against the provider's zone list and what ACME expects in the TXT value's
 /// name. A trailing dot (the absolute form) is accepted and removed.
-pub(crate) fn normalize_name(name: &str) -> Result<String> {
+pub(crate) fn normalize_name(provider: &str, name: &str) -> Result<String> {
     let name = name.trim_end_matches('.').to_ascii_lowercase();
     if name.is_empty() || name.len() > 253 {
-        return Err(invalid_name(name, "empty or longer than 253 bytes"));
+        return Err(invalid_name(
+            provider,
+            &name,
+            "empty or longer than 253 bytes",
+        ));
     }
     for label in name.split('.') {
         if label.is_empty() || label.len() > 63 {
             return Err(invalid_name(
+                provider,
                 &name,
                 "a label is empty or longer than 63 bytes",
             ));
         }
         if label.starts_with('-') || label.ends_with('-') {
             return Err(invalid_name(
+                provider,
                 &name,
                 "a label starts or ends with a hyphen",
             ));
         }
-        if !label
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
-        {
+        if !label.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_'
+        }) {
             return Err(invalid_name(
+                provider,
                 &name,
                 "a label has a character outside [a-z0-9_-]",
             ));
@@ -157,10 +174,14 @@ pub(crate) fn registrable_domain(name: &str) -> Option<String> {
 /// For `_acme-challenge.api.mh.example.com` this is
 /// `[api.mh.example.com, mh.example.com, example.com]`. The full record name
 /// is never a candidate: the relative name would be empty.
-pub(crate) fn candidate_zones(fqdn: &str) -> Result<Vec<String>> {
-    let fqdn = normalize_name(fqdn)?;
+pub(crate) fn candidate_zones(
+    provider: &str,
+    fqdn: &str,
+) -> Result<Vec<String>> {
+    let fqdn = normalize_name(provider, fqdn)?;
     let Some(registrable) = registrable_domain(&fqdn) else {
         return Err(invalid_name(
+            provider,
             &fqdn,
             "no registrable domain under the public suffix list",
         ));
@@ -176,6 +197,7 @@ pub(crate) fn candidate_zones(fqdn: &str) -> Result<Vec<String>> {
     }
     if candidates.is_empty() {
         return Err(invalid_name(
+            provider,
             &fqdn,
             "the record name has no label below its registrable domain",
         ));
@@ -195,8 +217,8 @@ pub(crate) fn select_zone<'a, T>(
     fqdn: &str,
     available: &'a [(String, T)],
 ) -> Result<(&'a str, &'a T)> {
-    let fqdn = normalize_name(fqdn)?;
-    let candidates = candidate_zones(&fqdn)?;
+    let fqdn = normalize_name(provider, fqdn)?;
+    let candidates = candidate_zones(provider, &fqdn)?;
     let mut matching: Vec<_> = available
         .iter()
         .filter(|(zone, _)| {
@@ -224,19 +246,31 @@ pub(crate) fn select_zone<'a, T>(
     Ok((best_name, &best.1))
 }
 
+/// The answer of one candidate-zone probe.
+pub(crate) enum ZoneProbe<T> {
+    /// The provider hosts the zone; `T` is what its API returned for it.
+    Found(T),
+    /// The provider says it does not host this zone; try the parent.
+    NotHosted,
+    /// The provider would not say: a credential scoped to one domain, a
+    /// rate limit, or an API failure. The parent is still tried, but if
+    /// nothing matches the error carries this refusal instead of claiming
+    /// that no zone exists.
+    Unknown(String),
+}
+
 /// Resolves the hosted zone by asking the provider about each candidate,
 /// longest first.
 ///
-/// `probe` receives the fully built record for a candidate zone and returns
-/// `Ok(Some(payload))` when the provider accepts that zone, `Ok(None)` when
-/// the provider says it does not host it, and `Err` for every other failure.
-/// Trying the longest candidate first is what makes an independently
-/// delegated subdomain (`mh.example.com`) win over its parent
-/// (`example.com`), while an account that only hosts the parent still works.
+/// `probe` receives the fully built record for a candidate zone and reports
+/// whether the provider hosts it. Trying the longest candidate first is what
+/// makes an independently delegated subdomain (`mh.example.com`) win over its
+/// parent (`example.com`), while an account that only hosts the parent still
+/// works.
 ///
-/// This probes by creating the record where the provider has no zone list
-/// API the credential may call; the first accepted candidate is the one that
-/// owns the record.
+/// This probes the provider's own API (by creating the record where there is
+/// no zone list call the credential may make); the first accepted candidate
+/// is the one that owns the record.
 pub(crate) async fn resolve_zone<T, F, Fut>(
     provider: &str,
     name: &RecordName,
@@ -245,22 +279,45 @@ pub(crate) async fn resolve_zone<T, F, Fut>(
 ) -> Result<(DnsRecord, T)>
 where
     F: FnMut(DnsRecord) -> Fut,
-    Fut: std::future::Future<Output = Result<Option<T>>>,
+    Fut: std::future::Future<Output = Result<ZoneProbe<T>>>,
 {
+    let mut unknown = None;
     for zone in name.candidates() {
-        let record = name.record(zone, value)?;
-        if let Some(payload) = probe(record.clone()).await? {
-            return Ok((record, payload));
+        let record = name.record(provider, zone, value)?;
+        match probe(record.clone()).await? {
+            ZoneProbe::Found(payload) => {
+                if let Some((zone, reason)) = &unknown {
+                    warn!(
+                        target: LOG_TARGET,
+                        provider,
+                        skipped_zone = zone,
+                        zone = record.zone,
+                        reason,
+                        "the provider could not confirm the longer candidate zone; using the shorter hosted zone it accepted"
+                    );
+                }
+                return Ok((record, payload));
+            },
+            ZoneProbe::NotHosted => {},
+            ZoneProbe::Unknown(reason) => {
+                unknown = Some((zone.clone(), reason));
+            },
         }
     }
+    let detail = match unknown {
+        Some((zone, reason)) => {
+            format!("; the provider could not answer for zone {zone}: {reason}")
+        },
+        None => String::new(),
+    };
     Err(fail(
         provider,
         "zone_lookup",
         "",
         format!(
-            "the provider does not host any zone of {}; candidates tried: [{}]. \
+            "the provider does not host any zone of {}; candidates tried: [{}]{detail}. \
              A subdomain delegated to this provider needs its own hosted zone; otherwise \
-             grant the credential permission to list zones so the longest match can be selected",
+             grant the credential permission to list or query zones so the longest match can be selected",
             name.fqdn(),
             name.candidates().join(", ")
         ),
@@ -268,12 +325,16 @@ where
 }
 
 /// The relative name of `fqdn` inside `zone`.
-pub(crate) fn relative_name(fqdn: &str, zone: &str) -> Result<String> {
-    let fqdn = normalize_name(fqdn)?;
-    let zone = normalize_name(zone)?;
+pub(crate) fn relative_name(
+    provider: &str,
+    fqdn: &str,
+    zone: &str,
+) -> Result<String> {
+    let fqdn = normalize_name(provider, fqdn)?;
+    let zone = normalize_name(provider, zone)?;
     let Some(rr) = fqdn.strip_suffix(&zone) else {
         return Err(fail(
-            "dns",
+            provider,
             "zone_lookup",
             &zone,
             format!("record name {fqdn} is not inside the zone"),
@@ -281,7 +342,7 @@ pub(crate) fn relative_name(fqdn: &str, zone: &str) -> Result<String> {
     };
     let Some(rr) = rr.strip_suffix('.') else {
         return Err(fail(
-            "dns",
+            provider,
             "zone_lookup",
             &zone,
             format!("record name {fqdn} is not inside the zone"),
@@ -289,7 +350,7 @@ pub(crate) fn relative_name(fqdn: &str, zone: &str) -> Result<String> {
     };
     if rr.is_empty() {
         return Err(fail(
-            "dns",
+            provider,
             "zone_lookup",
             &zone,
             format!("record name {fqdn} has an empty relative name"),
@@ -318,7 +379,11 @@ pub(crate) fn fail(
     zone: &str,
     message: impl Display,
 ) -> Error {
-    let zone = if zone.is_empty() { "<unresolved>" } else { zone };
+    let zone = if zone.is_empty() {
+        "<unresolved>"
+    } else {
+        zone
+    };
     Error::Fail {
         category: provider.to_string(),
         message: format!(
@@ -327,9 +392,9 @@ pub(crate) fn fail(
     }
 }
 
-fn invalid_name(name: &str, reason: &str) -> Error {
+fn invalid_name(provider: &str, name: &str, reason: &str) -> Error {
     fail(
-        "dns",
+        provider,
         "parse_record_name",
         "",
         format!("invalid record name '{name}': {reason}"),
@@ -342,7 +407,8 @@ fn no_zone_error<T>(
     candidates: &[String],
     available: &[(String, T)],
 ) -> Error {
-    let hosted: Vec<&str> = available.iter().map(|(zone, _)| zone.as_str()).collect();
+    let hosted: Vec<&str> =
+        available.iter().map(|(zone, _)| zone.as_str()).collect();
     fail(
         provider,
         "zone_lookup",
@@ -360,13 +426,16 @@ fn no_zone_error<T>(
 #[cfg(test)]
 mod tests {
     use super::{
-        DnsRecord, RecordName, candidate_zones, in_zone, normalize_name,
-        relative_name, select_zone,
+        DnsRecord, RecordName, in_zone, normalize_name, relative_name,
+        select_zone,
     };
     use pretty_assertions::assert_eq;
 
     fn candidates(name: &str) -> Vec<String> {
-        RecordName::parse(name).expect("valid name").candidates().to_vec()
+        RecordName::parse("test", name)
+            .expect("valid name")
+            .candidates()
+            .to_vec()
     }
 
     /// The table the DNS-01 bug report is built on: the zone is the
@@ -405,7 +474,8 @@ mod tests {
                 "_acme-challenge",
             ),
         ] {
-            let record = DnsRecord::new(fqdn, zone, "v").expect("record");
+            let record =
+                DnsRecord::new("test", fqdn, zone, "v").expect("record");
             assert_eq!(zone, record.zone, "{fqdn}");
             assert_eq!(rr, record.rr, "{fqdn}");
             assert_eq!("TXT", record.record_type, "{fqdn}");
@@ -438,10 +508,8 @@ mod tests {
         let suffix = [("com".to_string(), "suffix")];
         assert!(select_zone("test", fqdn, &suffix).is_err());
         // Duplicate zone names fail closed instead of picking one.
-        let duplicate = [
-            ("xxx.com".to_string(), "a"),
-            ("xxx.com".to_string(), "b"),
-        ];
+        let duplicate =
+            [("xxx.com".to_string(), "a"), ("xxx.com".to_string(), "b")];
         assert!(select_zone("test", fqdn, &duplicate).is_err());
     }
 
@@ -475,15 +543,16 @@ mod tests {
     fn test_names_are_normalized() {
         assert_eq!(
             "example.com",
-            normalize_name("EXAMPLE.com.").expect("valid")
+            normalize_name("test", "EXAMPLE.com.").expect("valid")
         );
         assert_eq!(
             "_acme-challenge.example.com",
-            normalize_name("_acme-challenge.example.com.").expect("valid")
+            normalize_name("test", "_acme-challenge.example.com.")
+                .expect("valid")
         );
-        let record = RecordName::parse("_ACME-Challenge.MH.XXX.com.")
+        let record = RecordName::parse("test", "_ACME-Challenge.MH.XXX.com.")
             .expect("valid")
-            .record("xxx.com", "v")
+            .record("test", "xxx.com", "v")
             .expect("record");
         assert_eq!("_acme-challenge.mh", record.rr);
         assert_eq!("xxx.com", record.zone);
@@ -505,24 +574,25 @@ mod tests {
             "*.example.com",
         ] {
             assert!(
-                RecordName::parse(name).is_err(),
+                RecordName::parse("test", name).is_err(),
                 "{name} should be rejected"
             );
         }
-        assert!(normalize_name(&"a".repeat(64)).is_err());
+        assert!(normalize_name("test", &"a".repeat(64)).is_err());
     }
 
     #[test]
     fn test_relative_name_requires_a_label_boundary() {
         assert_eq!(
             "_acme-challenge",
-            relative_name("_acme-challenge.example.com", "example.com")
+            relative_name("test", "_acme-challenge.example.com", "example.com")
                 .expect("relative")
         );
         assert!(
-            relative_name("_acme-challenge.example.com", "ample.com").is_err()
+            relative_name("test", "_acme-challenge.example.com", "ample.com")
+                .is_err()
         );
-        assert!(relative_name("example.com", "example.com").is_err());
+        assert!(relative_name("test", "example.com", "example.com").is_err());
     }
 
     #[test]
@@ -533,17 +603,65 @@ mod tests {
         assert!(!in_zone("example.com", "mh.example.com"));
     }
 
+    /// The probe helper tries the longest candidate first, continues past a
+    /// zone the provider does not host, and reports a refusal it could not
+    /// answer when nothing matches.
+    #[tokio::test]
+    async fn test_resolve_zone_probes_longest_first() {
+        use super::{RecordName, ZoneProbe, resolve_zone};
+        use std::sync::{Arc, Mutex};
+
+        let name = RecordName::parse("test", "_acme-challenge.api.mh.xxx.com")
+            .expect("name");
+        let tried = Arc::new(Mutex::new(Vec::new()));
+        let seen = tried.clone();
+        let (record, payload) = resolve_zone("test", &name, "v", |record| {
+            let seen = seen.clone();
+            async move {
+                seen.lock().expect("tried").push(record.zone.clone());
+                if record.zone == "xxx.com" {
+                    Ok(ZoneProbe::Found("payload"))
+                } else {
+                    Ok(ZoneProbe::NotHosted)
+                }
+            }
+        })
+        .await
+        .expect("resolved");
+        assert_eq!(
+            vec![
+                "api.mh.xxx.com".to_string(),
+                "mh.xxx.com".to_string(),
+                "xxx.com".to_string()
+            ],
+            tried.lock().expect("tried").clone()
+        );
+        assert_eq!("xxx.com", record.zone);
+        assert_eq!("_acme-challenge.api.mh", record.rr);
+        assert_eq!("payload", payload);
+
+        // A refusal that is not "not hosted" is kept for the final error.
+        let error = resolve_zone("test", &name, "v", |_record| async {
+            Ok(ZoneProbe::<&str>::Unknown("permission denied".to_string()))
+        })
+        .await
+        .expect_err("no zone")
+        .to_string();
+        assert!(
+            error.contains("api.mh.xxx.com, mh.xxx.com, xxx.com"),
+            "{error}"
+        );
+        assert!(error.contains("permission denied"), "{error}");
+    }
+
     /// The error has to say what was tried without leaking a credential.
     #[test]
     fn test_no_zone_error_is_diagnosable() {
         let available = [("example.net".to_string(), "id")];
-        let err = select_zone(
-            "ali",
-            "_acme-challenge.mh.example.com",
-            &available,
-        )
-        .expect_err("no match")
-        .to_string();
+        let err =
+            select_zone("ali", "_acme-challenge.mh.example.com", &available)
+                .expect_err("no match")
+                .to_string();
         assert!(err.contains("provider=ali"), "{err}");
         assert!(err.contains("stage=zone_lookup"), "{err}");
         assert!(err.contains("_acme-challenge.mh.example.com"), "{err}");

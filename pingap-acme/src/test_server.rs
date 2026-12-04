@@ -115,11 +115,6 @@ impl Server {
         }
     }
 
-    /// Every request received so far, in order.
-    pub(crate) fn calls(&self) -> Vec<Request> {
-        self.calls.lock().expect("calls").clone()
-    }
-
     /// Empties the call log and returns what was in it.
     pub(crate) fn take(&self) -> Vec<Request> {
         std::mem::take(&mut *self.calls.lock().expect("calls"))
