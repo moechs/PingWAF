@@ -3353,6 +3353,12 @@
       "description": "The page you are looking for doesn't exist or has been moved.",
       "backToDashboard": "Back to dashboard"
     },
+    "routeError": {
+      "title": "Something went wrong",
+      "description": "The console hit an unexpected error. Reload the page, or return to the dashboard and try again.",
+      "reload": "Reload page",
+      "backToDashboard": "Back to dashboard"
+    },
     "pathExceptions": {
       "title": "Path exceptions",
       "description": "Request paths that bypass selected protection layers.",

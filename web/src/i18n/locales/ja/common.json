@@ -3344,6 +3344,12 @@
       "description": "お探しのページは存在しないか、移動されました。",
       "backToDashboard": "ダッシュボードへ戻る"
     },
+    "routeError": {
+      "title": "問題が発生しました",
+      "description": "コンソールで予期しないエラーが発生しました。ページを再読み込みするか、ダッシュボードに戻って再試行してください。",
+      "reload": "ページを再読み込み",
+      "backToDashboard": "ダッシュボードへ戻る"
+    },
     "pathExceptions": {
       "title": "パス例外",
       "description": "選択した保護レイヤーをバイパスするリクエスト パス。",

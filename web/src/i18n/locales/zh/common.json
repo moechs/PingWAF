@@ -3353,6 +3353,12 @@
       "description": "您访问的页面不存在或已被移动。",
       "backToDashboard": "返回概览"
     },
+    "routeError": {
+      "title": "页面出错了",
+      "description": "控制台遇到未预期的错误。请刷新页面，或返回概览后重试。",
+      "reload": "刷新页面",
+      "backToDashboard": "返回概览"
+    },
     "pathExceptions": {
       "title": "路径例外",
       "description": "对匹配的请求路径跳过选定的防护层。",

@@ -4379,7 +4379,7 @@ List IP groups (paginated), each with a `site_count`.
 
 ### POST /ip-groups
 
-Create an IP group (up to 10000 ranges). Requires write access (`admin`).
+Create an IP group (up to 250000 ranges). Requires write access (`admin`).
 
 Every `ip_ranges` entry is trimmed, deduplicated and must be a valid IP address or CIDR (e.g. `203.0.113.7` or `198.51.100.0/24`); anything else — `10.0.0.0/33`, `2001:db8::/129`, `10.0.0.0/abc` — is rejected with `400` and a message naming the offending value. The same validation applies to `PUT /ip-groups/{group_id}`.
 
@@ -4403,7 +4403,7 @@ Get an IP group with its `site_count`.
 
 ### PUT /ip-groups/{group_id}
 
-Update an IP group (all fields optional). Requires write access (`admin`).
+Update an IP group (all fields optional). Requires write access (`admin`). Omitting `ip_ranges` leaves the stored ranges unchanged — the console relies on that for subscription groups, whose ranges the sync scheduler owns.
 
 ### DELETE /ip-groups/{group_id}
 
@@ -4426,7 +4426,7 @@ Replace the site associations of a per-site group. Refused with `400` for global
 
 ### POST /ip-groups/{group_id}/sync
 
-Trigger an immediate subscription sync from `source_url`. Requires write access (`admin`). On success the fetched ranges replace the stored ones; on failure the previous ranges are kept, the error is recorded in `last_sync_error`, and the API returns `502`.
+Trigger an immediate subscription sync from `source_url`. Requires write access (`admin`). On success the fetched ranges replace the stored ones; on failure the previous ranges are kept, the error is recorded in `last_sync_error`, and the API returns `502`. A source returning more than 250000 ranges is rejected the same way, so a group the sync stores stays editable.
 
 **Response (200):**
 ```json

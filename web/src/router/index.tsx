@@ -21,6 +21,7 @@ import { AccountPage } from '@/pages/AccountPage'
 import { ProfilePage } from '@/pages/ProfilePage'
 import { SystemPage } from '@/pages/SystemPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { RouteErrorPage } from '@/pages/RouteErrorPage'
 import { BotPage as BotProtectionPage } from '@/pages/sites/BotPage'
 import {
   ProtectionPage,
@@ -67,6 +68,9 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+    // A render error shows the recoverable console error page instead of
+    // React Router's developer screen (issue #135).
+    errorElement: <RouteErrorPage />,
   },
   {
     path: '/',
@@ -75,6 +79,7 @@ export const router = createBrowserRouter([
         <AppLayout />
       </RequireAuth>
     ),
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <Navigate to="/dashboard" replace /> },
       { path: 'dashboard', element: <DashboardPage /> },

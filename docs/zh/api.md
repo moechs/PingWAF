@@ -361,7 +361,7 @@ ip.src not in ip.src.group("blocked_ranges-abcdef123456")
 
 ### POST /ip-groups
 
-创建组（最多 10000 条网段），需要 `admin`。`ip_ranges` 每项会去空格、去重，且必须是合法
+创建组（最多 250000 条网段），需要 `admin`。`ip_ranges` 每项会去空格、去重，且必须是合法
 IP 或 CIDR（如 `203.0.113.7`、`198.51.100.0/24`）；`10.0.0.0/33`、`2001:db8::/129` 等
 返回 `400` 并指明出错的值。`PUT /ip-groups/{group_id}` 使用同一套校验。
 
@@ -381,7 +381,7 @@ IP 或 CIDR（如 `203.0.113.7`、`198.51.100.0/24`）；`10.0.0.0/33`、`2001:d
 
 ### PUT /ip-groups/{group_id}
 
-更新组，字段均可选，需要 `admin`。重命名不会改变 `group_key`。
+更新组，字段均可选，需要 `admin`。重命名不会改变 `group_key`。省略 `ip_ranges` 时保留已存网段——控制台对订阅组正是这样处理的，其网段由同步调度器维护。
 
 ### DELETE /ip-groups/{group_id}
 
@@ -403,7 +403,8 @@ IP 或 CIDR（如 `203.0.113.7`、`198.51.100.0/24`）；`10.0.0.0/33`、`2001:d
 ### POST /ip-groups/{group_id}/sync
 
 立即从 `source_url` 同步，需要 `admin`。成功时拉取到的网段替换已存值；失败时保留旧值、把
-错误写入 `last_sync_error`，接口返回 `502`。
+错误写入 `last_sync_error`，接口返回 `502`。来源返回超过 250000 条网段时同样按失败处理，
+保证同步写入的组仍可编辑。
 
 ```json
 { "id": "uuid", "synced_at": "2024-01-01T12:00:00Z", "ip_count": 15 }

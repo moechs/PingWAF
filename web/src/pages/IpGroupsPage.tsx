@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -29,6 +35,7 @@ import type {
   CreateIpGroupRequest,
   IpGroupResponse,
   Site,
+  UpdateIpGroupRequest,
 } from '@/api/types'
 import { IP_GROUP_ACTIONS } from '@/api/types'
 
@@ -51,6 +58,14 @@ const SYNC_INTERVAL_OPTIONS = [
 ] as const
 
 const SYNC_INTERVAL_DEFAULT = '1440'
+
+/** One IP/CIDR per line; commas and semicolons are accepted too. */
+function splitIpRanges(text: string): string[] {
+  return text
+    .split(/[\n,;]/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
 
 export function IpGroupsPage() {
   const { t } = useTranslation()
@@ -430,7 +445,12 @@ interface GroupDialogProps {
   onSaved: () => void
 }
 
-function GroupDialog({ initial, sites, onClose, onSaved }: GroupDialogProps) {
+export function GroupDialog({
+  initial,
+  sites,
+  onClose,
+  onSaved,
+}: GroupDialogProps) {
   const { t } = useTranslation()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -449,47 +469,61 @@ function GroupDialog({ initial, sites, onClose, onSaved }: GroupDialogProps) {
     String(initial?.sync_interval_minutes ?? SYNC_INTERVAL_DEFAULT),
   )
   const [enabled, setEnabled] = useState(initial?.enabled ?? true)
-  const [ipText, setIpText] = useState(initial?.ip_ranges.join('\n') ?? '')
+  // The textarea value the dialog opened with; an edit that leaves it alone
+  // does not resend the ranges (a 100k-line subscription group would be
+  // rejected by the API's manual-payload cap, and the ranges are owned by the
+  // sync scheduler anyway).
+  const initialIpText = useMemo(
+    () => (initial?.ip_ranges ?? []).join('\n'),
+    [initial],
+  )
+  const [ipText, setIpText] = useState(initialIpText)
   const [selectedSites, setSelectedSites] = useState<Set<string>>(
     () => new Set(),
   )
 
-  // Load associated sites for edit mode
-  useQuery({
+  // Load associated sites for edit mode. Initialising the selection is a
+  // side effect of the query result, not of rendering: doing it in `select`
+  // called setState during render, which React 19 rejects with "Too many
+  // re-renders" (error #301) as soon as the checkbox enabled this query.
+  const sitesQuery = useQuery({
     queryKey: ipGroupKeys.sites(initial?.id ?? ''),
     queryFn: () => ipGroupsApi.listSites(initial!.id),
     enabled: isEdit && !isGlobal,
-    select: (data) => {
-      setSelectedSites(new Set(data.map((s) => s.id)))
-      return data
-    },
+    staleTime: Infinity,
   })
+  const sitesInitialized = useRef(false)
+  useEffect(() => {
+    if (!sitesQuery.data || sitesInitialized.current) return
+    sitesInitialized.current = true
+    setSelectedSites(new Set(sitesQuery.data.map((site) => site.id)))
+  }, [sitesQuery.data])
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      const ipRanges = ipText
-        .split(/[\n,;]/)
-        .map((l) => l.trim())
-        .filter(Boolean)
-
-      const payload: CreateIpGroupRequest = {
+      const base = {
         name: name.trim(),
         description: description.trim() || null,
-        ip_ranges: ipRanges,
         action,
         is_global: isGlobal,
         enabled,
       }
-      if (!isBuiltin) {
-        payload.source_url = sourceUrl.trim() || null
-        // 0 = manual; the server maps it to a null interval.
-        payload.sync_interval_minutes = sourceUrl.trim()
-          ? Number(syncInterval)
-          : 0
-      }
+      const source = isBuiltin
+        ? {}
+        : {
+            source_url: sourceUrl.trim() || null,
+            // 0 = manual; the server maps it to a null interval.
+            sync_interval_minutes: sourceUrl.trim()
+              ? Number(syncInterval)
+              : 0,
+          }
 
       if (isEdit && initial) {
-        await ipGroupsApi.update(initial.id, payload)
+        const update: UpdateIpGroupRequest = { ...base, ...source }
+        if (ipText !== initialIpText) {
+          update.ip_ranges = splitIpRanges(ipText)
+        }
+        await ipGroupsApi.update(initial.id, update)
         if (!isGlobal) {
           await ipGroupsApi.setSites(
             initial.id,
@@ -497,6 +531,11 @@ function GroupDialog({ initial, sites, onClose, onSaved }: GroupDialogProps) {
           )
         }
       } else {
+        const payload: CreateIpGroupRequest = {
+          ...base,
+          ...source,
+          ip_ranges: splitIpRanges(ipText),
+        }
         const created = await ipGroupsApi.create(payload)
         if (!isGlobal) {
           await ipGroupsApi.setSites(created.id, Array.from(selectedSites))
@@ -512,27 +551,31 @@ function GroupDialog({ initial, sites, onClose, onSaved }: GroupDialogProps) {
       queryClient.invalidateQueries({ queryKey: ipGroupKeys.all })
       onSaved()
     },
-    onError: () =>
+    onError: (error) =>
       toast.error(
-        isEdit
-          ? t('pages.ipGroups.updateFailed')
-          : t('pages.ipGroups.createFailed'),
+        error.message ||
+          (isEdit
+            ? t('pages.ipGroups.updateFailed')
+            : t('pages.ipGroups.createFailed')),
       ),
   })
 
+  // A 100k-line group is validated after the textarea has painted: typing
+  // stays responsive, and the count catches up a frame later.
+  const deferredIpText = useDeferredValue(ipText)
   const ipValidation = useMemo(() => {
-    const lines = ipText
-      .split(/[\n,;]/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-    const invalid = lines.filter((l) => validateIpCidr(l) !== null)
+    const lines = splitIpRanges(deferredIpText)
+    let invalid = 0
+    for (const line of lines) {
+      if (validateIpCidr(line) !== null) invalid += 1
+    }
     return { total: lines.length, invalid }
-  }, [ipText])
+  }, [deferredIpText])
 
   const canSave =
     name.trim().length > 0 &&
     (ipValidation.total > 0 || sourceUrl.trim().length > 0) &&
-    ipValidation.invalid.length === 0
+    ipValidation.invalid === 0
 
   const toggleSite = (id: string) =>
     setSelectedSites((prev) => {
@@ -593,10 +636,10 @@ function GroupDialog({ initial, sites, onClose, onSaved }: GroupDialogProps) {
             <span className="text-fg-subtle">
               {t('pages.ipGroups.ipCount', { count: ipValidation.total })}
             </span>
-            {ipValidation.invalid.length > 0 && (
+            {ipValidation.invalid > 0 && (
               <span className="text-danger">
                 {t('pages.ipGroups.ipInvalid', {
-                  count: ipValidation.invalid.length,
+                  count: ipValidation.invalid,
                 })}
               </span>
             )}

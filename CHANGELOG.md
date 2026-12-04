@@ -12,6 +12,18 @@ verbatim for reference and attribution, and is not maintained here.
 
 ### Fixed
 
+- **Editing a large subscription IP group no longer crashes the console.**
+  The edit dialog initialized the selected sites inside React Query's
+  `select` callback, which calls `setState` during render; toggling "Apply
+  globally (all sites)" enabled that query and React 19 stopped the route with
+  "Too many re-renders" (error #301), including on the next open of the same
+  group. The selection is now initialized from an effect, range validation is
+  deferred so a 100k-line textarea stays responsive, and an edit that does not
+  touch the ranges no longer resends them — which is what made a
+  subscription-synced group unsaveable against the API's 10,000-range
+  manual-payload cap. That cap is now 250,000 and shared with the subscription
+  sync, and the router has a custom error page instead of React Router's
+  developer screen.
 - **DNS-01 resolves the DNS provider's hosted zone instead of cutting the
   record name at the first dot.** `*.mh.xxx.com` publishes
   `_acme-challenge.mh.xxx.com`; when `xxx.com` is the hosted zone the request
