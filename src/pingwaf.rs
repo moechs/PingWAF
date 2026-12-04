@@ -2908,21 +2908,18 @@ pub async fn run(mode: RunMode) -> anyhow::Result<()> {
 /// report or shut the data plane down.
 /// Periodically probes every origin pool's TLS handshake and records the
 /// negotiated key-exchange group for the agent heartbeat.
-#[cfg(any(feature = "openssl", feature = "tls-rustls"))]
 fn spawn_tls_probe() {
     tokio::spawn(async {
         // Let the first configuration sync land before probing.
         tokio::time::sleep(std::time::Duration::from_secs(30)).await;
         loop {
             probe_origins().await;
-            #[cfg(feature = "tls-rustls")]
-            probe_downstream_rustls().await;
+            probe_downstream().await;
             tokio::time::sleep(std::time::Duration::from_secs(300)).await;
         }
     });
 }
 
-#[cfg(any(feature = "openssl", feature = "tls-rustls"))]
 async fn probe_origins() {
     let Some(agent) = pingwaf_agent::PingWafAgent::instance() else {
         return;
@@ -2941,59 +2938,12 @@ async fn probe_origins() {
     }
 }
 
-/// One probe: connect to the pool's first origin with a PQ-preferring TLS
+/// One probe: connect to the pool's first origin with a PQ-preferring rustls
 /// client and record the negotiated group. Verification is off on purpose:
 /// the probe asks "what group does the origin negotiate", and a self-signed
-/// origin must still answer it.
-#[cfg(feature = "openssl")]
-fn probe_origin(
-    pool: &pingwaf_agent::cache::UpstreamConfig,
-    global: &str,
-) -> Option<()> {
-    use std::net::ToSocketAddrs;
-
-    if pool.sni.is_empty()
-        || pool.peers.is_empty()
-        || !pool.tunnel_id.is_empty()
-    {
-        return None;
-    }
-    let address = &pool.peers[0].address;
-    let address = if address.contains(':') {
-        address.clone()
-    } else {
-        format!("{address}:443")
-    };
-    let sock_addr = address.to_socket_addrs().ok()?.next()?;
-    let tcp = std::net::TcpStream::connect_timeout(
-        &sock_addr,
-        std::time::Duration::from_secs(3),
-    )
-    .ok()?;
-    tcp.set_read_timeout(Some(std::time::Duration::from_secs(5)))
-        .ok()?;
-    let mut builder =
-        openssl::ssl::SslConnector::builder(openssl::ssl::SslMethod::tls())
-            .ok()?;
-    builder.set_verify(openssl::ssl::SslVerifyMode::NONE);
-    if let Some(curves) = pq_curves(&pool.pq_mode, global) {
-        builder.set_groups_list(&curves).ok()?;
-    }
-    let connector = builder.build();
-    let stream = connector.connect(&pool.sni, tcp).ok()?;
-    let group = pingap_certificate::negotiated_group(stream.ssl())?;
-    let pq = group.contains("MLKEM");
-    pingap_core::record_upstream_posture(pingap_core::UpstreamTlsPosture {
-        pool_id: pool.pool_id.clone(),
-        kx_group: Some(group),
-        pq: Some(pq),
-    });
-    Some(())
-}
-
-/// One probe with the rustls backend: same intent as the OpenSSL probe, but
-/// the group order comes from the aws-lc-rs provider's `kx_groups`.
-#[cfg(feature = "tls-rustls")]
+/// origin must still answer it. Using the rustls client here keeps the probe
+/// independent of how the server binary linked OpenSSL (the release builds a
+/// static OpenSSL whose symbols `dlsym(RTLD_DEFAULT)` cannot see).
 fn probe_origin(
     pool: &pingwaf_agent::cache::UpstreamConfig,
     global: &str,
@@ -3047,7 +2997,6 @@ fn probe_origin(
 }
 
 /// The rustls provider with the group order the pool asked for.
-#[cfg(feature = "tls-rustls")]
 fn rustls_kx_provider(
     mode: &str,
     global: &str,
@@ -3070,11 +3019,9 @@ fn rustls_kx_provider(
 
 /// Accepts any origin certificate: the probe only asks which group the
 /// origin negotiates, so a self-signed origin must still answer.
-#[cfg(feature = "tls-rustls")]
 #[derive(Debug)]
 struct NoVerify(Arc<rustls::crypto::CryptoProvider>);
 
-#[cfg(feature = "tls-rustls")]
 impl rustls::client::danger::ServerCertVerifier for NoVerify {
     fn verify_server_cert(
         &self,
@@ -3129,8 +3076,7 @@ impl rustls::client::danger::ServerCertVerifier for NoVerify {
 /// the listener with each site's SNI measures exactly what a client sees —
 /// the listener's configured group order and the negotiated result — without
 /// a pingora patch.
-#[cfg(feature = "tls-rustls")]
-async fn probe_downstream_rustls() {
+async fn probe_downstream() {
     let Some(agent) = pingwaf_agent::PingWafAgent::instance() else {
         return;
     };
@@ -3161,7 +3107,6 @@ async fn probe_downstream_rustls() {
 
 /// A connectable address for a listen spec (`[::]:443`, `0.0.0.0:443`,
 /// `127.0.0.1:8443`, a comma-separated list).
-#[cfg(feature = "tls-rustls")]
 fn loopback_probe_addr(listen: &str) -> Option<std::net::SocketAddr> {
     use std::net::ToSocketAddrs;
     let first = listen.split(',').next()?.trim();
@@ -3180,7 +3125,6 @@ fn loopback_probe_addr(listen: &str) -> Option<std::net::SocketAddr> {
     address.to_socket_addrs().ok()?.next()
 }
 
-#[cfg(feature = "tls-rustls")]
 fn probe_downstream_one(
     addr: std::net::SocketAddr,
     site_id: &str,
@@ -3239,7 +3183,6 @@ pub(crate) async fn run_agent(config: AgentConfig) -> anyhow::Result<()> {
         let _ = start_tunnel_listener(&addr, &config.cache_dir).await;
     }
     let agent = pingwaf_agent::start_agent(config).await?;
-    #[cfg(any(feature = "openssl", feature = "tls-rustls"))]
     spawn_tls_probe();
     // Opt-in self-upgrade: follows the control plane's build, then re-execs
     // this process (see `pingwaf_agent::upgrade`).

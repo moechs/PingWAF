@@ -5764,7 +5764,6 @@ dependencies = [
  "mimalloc",
  "nanoid",
  "nix",
- "openssl",
  "pingap-acme",
  "pingap-cache",
  "pingap-certificate",
