@@ -464,6 +464,15 @@ pingwaf-tunnel status [--config PATH]
 替换照常工作。
 详见：[Response Body Replacement](../user-guide.md#response-body-replacement)。
 
+## 缓存与响应压缩（Cache & response compression）
+
+站点可在控制台 **缓存 → 响应压缩** 开启按站点的响应压缩：客户端支持 gzip、Brotli 或 Zstandard 时，边缘压缩符合条件的响应。开关默认关闭，与缓存规则无关（缓存命中时同样生效）。
+
+- `no-transform`、`206`/`Content-Range` 与 `text/event-stream` 响应不压缩（事件流被压缩器缓冲会延迟推送）。
+- 普通响应补 `Vary: Accept-Encoding`，避免共享缓存把未压缩响应复用给接受压缩的客户端。
+- 压缩可能放大 BREACH 类侧信道：响应中同时含机密信息和用户可控输入时请保持关闭。
+- 配置经 `PUT /sites/{site_id}/cache/settings` 的 `response_compression_enabled` 字段保存。
+
 ## 安全相关摘要（Security）
 
 > 本节是中文摘要，完整细节以英文原文为准；逐项加固步骤见

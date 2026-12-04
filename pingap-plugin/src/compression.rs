@@ -211,6 +211,22 @@ impl Compression {
     }
 }
 
+/// Turns the downstream compressor off for this response.
+///
+/// Used for responses that must be passed through byte-for-byte: a range
+/// response (Pingora has already selected the range), a `no-transform`
+/// response, and a long-lived event stream.
+fn disable_compression(session: &mut Session) {
+    if let Some(compression) = session
+        .downstream_modules_ctx
+        .get_mut::<ResponseCompression>()
+        && compression.is_header_phase()
+    {
+        compression.adjust_level(0);
+        compression.adjust_decompression(false);
+    }
+}
+
 #[async_trait]
 impl Plugin for Compression {
     /// Returns the unique hash key for this plugin instance
@@ -338,14 +354,24 @@ impl Plugin for Compression {
         {
             // The downstream module runs after this filter, including on
             // cache hits, where Pingora has already selected the byte range.
-            if let Some(compression) = session
-                .downstream_modules_ctx
-                .get_mut::<ResponseCompression>()
-                && compression.is_header_phase()
-            {
-                compression.adjust_level(0);
-                compression.adjust_decompression(false);
-            }
+            disable_compression(session);
+            return Ok(ResponsePluginResult::Unchanged);
+        }
+
+        // A compressor would buffer an event stream until its window fills,
+        // delaying every event. Leave these responses identity-encoded.
+        let is_event_stream = response
+            .headers
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| {
+                value
+                    .trim_start()
+                    .to_ascii_lowercase()
+                    .starts_with("text/event-stream")
+            });
+        if is_event_stream {
+            disable_compression(session);
             return Ok(ResponsePluginResult::Unchanged);
         }
 
@@ -610,6 +636,106 @@ zstd_level = 6
                 assert!(compression.get_info().is_none());
             }
         }
+    }
+
+    /// Runs the plugin and Pingora's downstream module for one response.
+    ///
+    /// `extra` lets a case carry the headers a cache hit is delivered with
+    /// (`Age`, `X-Cache`, the stored `Cache-Control`): the proxy calls the same
+    /// response filter on a hit, so this is the boundary the site switch relies
+    /// on.
+    async fn compressed_response(
+        plugin: &Compression,
+        accept_encoding: &str,
+        content_type: &str,
+        extra: &[(&'static str, &'static str)],
+    ) -> ResponseHeader {
+        let mut modules = HttpModules::new();
+        modules.add_module(ResponseCompressionBuilder::enable(0));
+        let request = format!(
+            "GET / HTTP/1.1\r\nHost: example.test\r\nAccept-Encoding: {accept_encoding}\r\n\r\n"
+        );
+        let io = Builder::new().read(request.as_bytes()).build();
+        let mut session = Session::new_h1_with_modules(Box::new(io), &modules);
+        session.read_request().await.unwrap();
+        let mut ctx = Ctx::default();
+        plugin
+            .handle_request(PluginStep::EarlyRequest, &mut session, &mut ctx)
+            .await
+            .unwrap();
+        let request = session.req_header().clone();
+        session
+            .downstream_modules_ctx
+            .get_mut::<ResponseCompression>()
+            .unwrap()
+            .request_filter(&request);
+
+        let mut response = ResponseHeader::build(200, None).unwrap();
+        response.insert_header(CONTENT_TYPE, content_type).unwrap();
+        response.insert_header(CONTENT_LENGTH, "64").unwrap();
+        for (name, value) in extra {
+            response.insert_header(*name, *value).unwrap();
+        }
+        plugin
+            .handle_response(&mut session, &mut ctx, &mut response)
+            .await
+            .unwrap();
+        session
+            .downstream_modules_ctx
+            .get_mut::<ResponseCompression>()
+            .unwrap()
+            .response_header_filter(&mut response, false);
+        response
+    }
+
+    /// A cached response is delivered through the same response filter as a
+    /// miss: the switch must still compress it and advertise the variance.
+    #[tokio::test]
+    async fn cached_responses_are_still_compressed() {
+        let config = toml::from_str::<PluginConf>("gzip_level = 6").unwrap();
+        let plugin = Compression::new(&config).unwrap();
+        let response = compressed_response(
+            &plugin,
+            "gzip",
+            "text/html",
+            &[
+                ("age", "12"),
+                ("x-cache", "HIT"),
+                ("cache-control", "public, max-age=60"),
+            ],
+        )
+        .await;
+        assert_eq!(
+            Some("gzip"),
+            response
+                .headers
+                .get(CONTENT_ENCODING)
+                .map(|value| value.to_str().unwrap())
+        );
+        assert_eq!(
+            Some("Accept-Encoding"),
+            response
+                .headers
+                .get(VARY)
+                .map(|value| value.to_str().unwrap())
+        );
+    }
+
+    /// A compressor buffers an event stream until its window fills, so the
+    /// plugin must leave `text/event-stream` identity-encoded.
+    #[tokio::test]
+    async fn event_streams_are_left_uncompressed() {
+        let config = toml::from_str::<PluginConf>("gzip_level = 6").unwrap();
+        let plugin = Compression::new(&config).unwrap();
+        let response = compressed_response(
+            &plugin,
+            "gzip",
+            "text/event-stream",
+            &[("cache-control", "no-cache")],
+        )
+        .await;
+        assert!(!response.headers.contains_key(CONTENT_ENCODING));
+        assert!(!response.headers.contains_key(VARY));
     }
 
     #[tokio::test]

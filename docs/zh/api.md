@@ -602,6 +602,16 @@ curl -k -H "Authorization: Bearer $TOKEN" \
 
 详见：[Response body replacement (`response_replace`)](../api.md#response-body-replacement-response_replace)。
 
+## Site cache settings（站点缓存设置）
+
+`GET /sites/{site_id}/cache/settings` 返回站点缓存设置，`PUT` 做局部更新（字段均可选）。其中：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `response_compression_enabled` | bool | 是否在边缘压缩该站点的响应；默认 `false`。与缓存规则无关，缓存命中时同样生效。`no-transform`、`206`/`Content-Range` 与 `text/event-stream` 不压缩。 |
+
+其余字段（`max_file_size_mb`、`type_limits`、`cache_type_policy`、`image_optimization`）与英文 API 参考一致。
+
 ## MCP server（MCP 服务）
 
 > 完整英文原文见 [`docs/api.md` → MCP server](../api.md#mcp-server)；本节为关键契约的中文镜像。
