@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.24] — 2026-12-04
+
 ### Fixed
 
 - **The TLS posture probe no longer depends on OpenSSL's group-name symbol.**
@@ -18,6 +20,7 @@ verbatim for reference and attribution, and is not maintained here.
   The downstream self-probe and the origin probe now use the rustls client for
   both TLS backends; the server-side handshake callback remains a best-effort
   extra for dynamically linked builds.
+
 
 ## [PingWAF 0.33.23] — 2026-12-04
 
