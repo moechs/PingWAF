@@ -19,6 +19,10 @@ verbatim for reference and attribution, and is not maintained here.
   posture — answered the block page even when the site was set to monitor or
   off. The generated config now states the documented `monitor` default; a
   site's explicit `block` still blocks.
+- **A client that sends no SNI no longer fails the handshake.** The listener
+  marks the first site's certificate as the default, so a health check or an
+  old client without SNI receives a certificate (and the usual name-mismatch
+  warning at the client) instead of an alert.
 - **`pq_mode = require` raises the TLS floor to 1.3.** ML-KEM exists only in
   TLS 1.3, and the mode previously left TLS 1.2 enabled: a classical client
   completed an ECDHE handshake that the group list never saw, so the

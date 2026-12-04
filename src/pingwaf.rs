@@ -1214,6 +1214,10 @@ fn convert_cached_rules(
     let mut upstreams: HashMap<String, UpstreamConf> = HashMap::new();
     let mut locations: HashMap<String, LocationConf> = HashMap::new();
     let mut certificates: HashMap<String, CertificateConf> = HashMap::new();
+    // The listener needs one default certificate for clients that send no SNI
+    // (or an unmatched one). Without it the handshake is refused outright, so
+    // the first site's leaf is marked as the default and answers those.
+    let mut have_default_cert = false;
     let mut location_names: Vec<String> = Vec::new();
     // PEM bundle of the CAs every mTLS-enabled site trusts. The listener
     // verifies client certificates as a whole, so the anchor is the union
@@ -1706,7 +1710,13 @@ fn convert_cached_rules(
                 );
                 d.join(",")
             };
-            let cert = site_certificate_conf(ssl, domains.clone());
+            let mut cert = site_certificate_conf(ssl, domains.clone());
+            if let Some(ref mut cert) = cert
+                && !have_default_cert
+            {
+                cert.is_default = Some(true);
+                have_default_cert = true;
+            }
             if let Some(cert) = cert {
                 certificates.insert(format!("{site_id}_cert"), cert);
             } else {
@@ -3484,7 +3494,7 @@ mod tests {
     use pingwaf_agent::cache::{
         CacheRule as AgentCacheRule, CachedRules, GlobalCacheSettings,
         OidcAccessRule, OidcHeaderClaim, ProxyTrustConfig, ResponseReplaceRule,
-        RouteConfig, SiteRules, UpstreamConfig, UpstreamPeer,
+        RouteConfig, SiteRules, SslConfig, UpstreamConfig, UpstreamPeer,
     };
 
     /// Parses an invocation the way [`crate::cli::parse_pingwaf_cli`] does,
@@ -5042,6 +5052,62 @@ mod tests {
         // failed attempt left the proxy between the two.
         assert!(tracker.is_due("v1", start));
         assert_eq!(reload_retry_delay(u32::MAX), RELOAD_RETRY_MAX);
+    }
+
+    /// A client that sends no SNI (health checks, old scanners) gets the
+    /// first site's leaf as the listener default instead of a refused
+    /// handshake. The provider registers exactly one certificate as the
+    /// default, keyed `*`.
+    #[test]
+    fn first_certificate_is_the_default_for_no_sni_clients() {
+        let key = rcgen::KeyPair::generate().expect("key");
+        let params =
+            rcgen::CertificateParams::new(vec!["a.example.com".to_string()])
+                .expect("params");
+        let cert = params.self_signed(&key).expect("cert");
+        let mut site = site_rules("site1", "a.example.com");
+        site.ssl_config = Some(SslConfig {
+            cert_pem: cert.pem(),
+            key_pem: key.serialize_pem(),
+            acme_enabled: false,
+            acme_email: String::new(),
+            acme_challenge_type: String::new(),
+            acme_dns_provider: String::new(),
+            acme_dns_config: Default::default(),
+            min_tls_version: "1.2".to_string(),
+            hsts_enabled: false,
+            hsts_max_age: 0,
+            always_use_https: false,
+            enabled: true,
+            max_tls_version: String::new(),
+            self_signed: false,
+            mtls_enabled: false,
+            mtls_client_ca: String::new(),
+            certificate_id: String::new(),
+            mtls_revoked_fingerprints: Vec::new(),
+            mtls_organization: String::new(),
+            mtls_require_client_cert: None,
+            pq_mode: "prefer".to_string(),
+            http1_enabled: None,
+            http2_enabled: None,
+        });
+        let config = cached_rules_to_pingap_config(
+            &one_site_cache(site),
+            Path::new("/tmp/pingwaf-test-cache"),
+        )
+        .expect("config should build");
+        let defaults: Vec<_> = config
+            .certificates
+            .values()
+            .filter(|cert| cert.is_default == Some(true))
+            .collect();
+        assert_eq!(defaults.len(), 1);
+        assert!(
+            defaults[0]
+                .domains
+                .as_deref()
+                .is_some_and(|domains| domains.contains("a.example.com"))
+        );
     }
 
     #[test]
