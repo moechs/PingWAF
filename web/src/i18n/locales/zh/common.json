@@ -1265,6 +1265,10 @@
         "other": "其他类型",
         "html": "HTML 页面"
       },
+      "compressionTitle": "响应压缩",
+      "compressionSwitch": "在边缘压缩响应",
+      "compressionHint": "客户端支持时，使用 gzip、Brotli 或 Zstandard 压缩符合条件的响应。无论是否开启缓存均可使用。",
+      "compressionSaved": "响应压缩设置已保存",
       "imageOptimTitle": "图片优化",
       "imageOptimHint": "把 JPEG / PNG 响应重新编码为浏览器已支持且更小的格式。在缓存之后执行：命中缓存直接返回已存内容，未命中则在返回前优化。",
       "imageOptimSwitch": "返回时优化图片",

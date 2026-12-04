@@ -77,6 +77,7 @@ pub mod sites {
         /// switch, output formats and encoder qualities. `None` = never
         /// configured; an object with `enabled = false` is a deliberate off.
         pub image_optimization: Option<Json>,
+        pub response_compression_enabled: bool,
         /// The site sits behind a CDN / reverse proxy: security features key
         /// on the forwarded-header client IP, not the direct TCP peer.
         pub trust_proxy_headers: bool,

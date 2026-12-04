@@ -646,6 +646,7 @@ fn site_cache_settings_to_proto(
         && type_limits.is_none()
         && type_policy.is_none()
         && image_optimization.is_none()
+        && !site.response_compression_enabled
     {
         return None;
     }
@@ -656,6 +657,7 @@ fn site_cache_settings_to_proto(
         type_max_file_size_mb: type_limits.unwrap_or_default(),
         type_policy,
         image_optimization,
+        response_compression_enabled: site.response_compression_enabled,
     })
 }
 

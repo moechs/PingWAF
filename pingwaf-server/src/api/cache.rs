@@ -500,6 +500,8 @@ pub struct CacheSettingsResponse {
     /// Image optimization policy (`image_optim` plugin). `None` = never
     /// configured; a policy with `enabled = false` is a deliberate off.
     pub image_optimization: Option<ImageOptimization>,
+    /// Compress eligible HTTP responses at the edge.
+    pub response_compression_enabled: bool,
     /// The global single-file ceiling every site-level value is clamped
     /// against — shown so the UI can state the effective limit.
     pub global_max_file_size_mb: i32,
@@ -532,6 +534,8 @@ pub struct UpdateCacheSettingsRequest {
     /// it (the data plane stops optimizing).
     #[serde(default, deserialize_with = "deserialize_explicit_null")]
     pub image_optimization: Option<Option<ImageOptimization>>,
+    #[serde(default)]
+    pub response_compression_enabled: Option<bool>,
 }
 
 /// Per-site image optimization policy, applied by the data plane's
@@ -825,6 +829,7 @@ async fn settings_view(
         type_limits,
         cache_type_policy,
         image_optimization,
+        response_compression_enabled: model.response_compression_enabled,
         global_max_file_size_mb: global.max_file_size_mb,
         cache_enabled: rules.iter().any(|rule| rule.enabled),
         rule_count: rules.len(),
@@ -950,6 +955,14 @@ async fn update_settings(
             enabled = policy.as_ref().is_some_and(|p| p.enabled),
             "site image optimization updated"
         );
+        changed = true;
+    }
+
+    if let Some(enabled) = payload.response_compression_enabled {
+        let mut active: site::ActiveModel = model.into();
+        active.response_compression_enabled = Set(enabled);
+        active.update(&state.db).await?;
+        tracing::info!(site_id = %id, enabled, "site response compression updated");
         changed = true;
     }
 
@@ -1295,6 +1308,19 @@ mod tests {
     /// A legal cache-rule expression, matching the shape the built-in rules
     /// in `defaults.rs` use.
     const OK_EXPR: &str = r#"http.request.uri.path starts_with "/api/""#;
+
+    #[test]
+    fn response_compression_can_be_omitted_or_switched_off() {
+        for (json, expected) in [
+            ("{}", None),
+            (r#"{"response_compression_enabled":true}"#, Some(true)),
+            (r#"{"response_compression_enabled":false}"#, Some(false)),
+        ] {
+            let request: UpdateCacheSettingsRequest =
+                serde_json::from_str(json).unwrap();
+            assert_eq!(request.response_compression_enabled, expected);
+        }
+    }
 
     #[test]
     fn the_update_request_distinguishes_absent_from_null() {

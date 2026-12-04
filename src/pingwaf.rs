@@ -1564,6 +1564,16 @@ fn convert_cached_rules(
             &mut plugins,
         ));
 
+        // Downstream compression negotiates the content encoding after
+        // cache lookup, including for responses served from the cache.
+        if site
+            .cache_settings
+            .as_ref()
+            .is_some_and(|settings| settings.response_compression_enabled)
+        {
+            site_plugins.push("pingap:compression".to_string());
+        }
+
         if let Some(key) = fallback_key {
             let loc_name = format!("{site_id}_loc");
             locations.insert(
@@ -5393,6 +5403,42 @@ mod tests {
                 ),
                 "location {name} must reference the cache plugin"
             );
+        }
+    }
+
+    #[test]
+    fn response_compression_follows_the_site_setting_on_all_routes() {
+        let mut site = site_rules("site1", "a.example.com");
+        let mut default_pool = pool("pool1", vec![peer("10.0.0.1:8080")]);
+        default_pool.is_default = true;
+        site.upstreams = vec![default_pool];
+        site.routes = vec![route("assets", "prefix", "/assets", "pool1")];
+
+        for enabled in [false, true, false] {
+            if enabled || site.cache_settings.is_some() {
+                site.cache_settings =
+                    Some(pingwaf_agent::cache::SiteCacheSettings {
+                        response_compression_enabled: enabled,
+                        ..Default::default()
+                    });
+            }
+            let config = cached_rules_to_pingap_config(
+                &one_site_cache(site.clone()),
+                Path::new("/var/lib/pingwaf/cache"),
+            )
+            .expect("config should build");
+            assert_eq!(config.locations.len(), 2);
+            for (name, location) in &config.locations {
+                let plugins = location.plugins.as_ref().expect("site plugins");
+                assert_eq!(
+                    plugins.iter().any(|plugin| plugin == "pingap:compression"),
+                    enabled,
+                    "location {name} must follow the site's compression setting"
+                );
+                assert!(
+                    !plugins.iter().any(|plugin| plugin == CACHE_PLUGIN_NAME)
+                );
+            }
         }
     }
 

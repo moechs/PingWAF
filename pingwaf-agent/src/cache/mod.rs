@@ -944,6 +944,8 @@ pub struct SiteCacheSettings {
     /// Image optimization policy; `None` = never configured.
     #[serde(default)]
     pub image_optimization: Option<ImageOptimization>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub response_compression_enabled: bool,
 }
 
 /// Per-site image optimization, mirrored from `SiteCacheSettings`.
@@ -3480,6 +3482,7 @@ impl RuleCache {
                 .image_optimization
                 .as_ref()
                 .map(Self::convert_image_optimization),
+            response_compression_enabled: s.response_compression_enabled,
         }
     }
 

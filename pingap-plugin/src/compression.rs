@@ -19,8 +19,8 @@ use super::{
 use async_trait::async_trait;
 use http::HeaderValue;
 use http::header::{
-    ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE,
-    TRANSFER_ENCODING,
+    ACCEPT_ENCODING, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_RANGE,
+    CONTENT_TYPE, TRANSFER_ENCODING, VARY,
 };
 use pingap_config::PluginConf;
 use pingap_core::HTTP_HEADER_TRANSFER_CHUNKED;
@@ -28,6 +28,7 @@ use pingap_core::{
     Ctx, ModifyResponseBody, Plugin, PluginStep, RequestPluginResult,
     ResponseBodyPluginResult, ResponsePluginResult, new_internal_error,
 };
+use pingora::cache::cache_control::{CacheControl, DirectiveKey};
 use pingora::http::ResponseHeader;
 use pingora::modules::http::compression::ResponseCompression;
 use pingora::protocols::http::compression::{Algorithm, Encode};
@@ -310,6 +311,64 @@ impl Plugin for Compression {
 
         Ok(RequestPluginResult::Continue)
     }
+    async fn handle_response(
+        &self,
+        session: &mut Session,
+        _ctx: &mut Ctx,
+        response: &mut ResponseHeader,
+    ) -> pingora::Result<ResponsePluginResult> {
+        if !self.support_compression
+            || self.mode == UPSTREAM_RESPONSE_COMPRESS_MODE
+            || response.status.is_informational()
+        {
+            return Ok(ResponsePluginResult::Unchanged);
+        }
+
+        let no_transform =
+            CacheControl::from_resp_headers(response).is_some_and(|control| {
+                control.has_directive(&DirectiveKey::NoTransform)
+            }) || CacheControl::from_req_headers(session.req_header())
+                .is_some_and(|control| {
+                    control.has_directive(&DirectiveKey::NoTransform)
+                });
+
+        if no_transform
+            || response.status == http::StatusCode::PARTIAL_CONTENT
+            || response.headers.contains_key(CONTENT_RANGE)
+        {
+            // The downstream module runs after this filter, including on
+            // cache hits, where Pingora has already selected the byte range.
+            if let Some(compression) = session
+                .downstream_modules_ctx
+                .get_mut::<ResponseCompression>()
+                && compression.is_header_phase()
+            {
+                compression.adjust_level(0);
+                compression.adjust_decompression(false);
+            }
+            return Ok(ResponsePluginResult::Unchanged);
+        }
+
+        // Pingora emits Vary when the encoder is enabled. Emit it for plain
+        // responses too, so a shared cache doesn't reuse the identity
+        // response for requests that accept compression.
+        if response.headers.contains_key(CONTENT_ENCODING)
+            || !response.headers.contains_key(CONTENT_TYPE)
+            || response.headers.get_all(VARY).iter().any(|value| {
+                value.as_bytes().split(|byte| *byte == b',').any(|name| {
+                    let name = name.trim_ascii();
+                    name == b"*"
+                        || name.eq_ignore_ascii_case(b"accept-encoding")
+                })
+            })
+        {
+            return Ok(ResponsePluginResult::Unchanged);
+        }
+        response.append_header(VARY, "Accept-Encoding")?;
+
+        Ok(ResponsePluginResult::Modified)
+    }
+
     fn handle_upstream_response(
         &self,
         session: &mut Session,
@@ -419,6 +478,7 @@ register_plugin!("compression", Compression);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use http::header::CACHE_CONTROL;
     use pingap_config::PluginConf;
     use pingap_core::{Ctx, PluginStep, RequestPluginResult};
     use pingora::modules::http::HttpModules;
@@ -447,6 +507,109 @@ zstd_level = 6
         assert_eq!(9, params.gzip_level);
         assert_eq!(8, params.br_level);
         assert_eq!(6, params.zstd_level);
+    }
+
+    #[tokio::test]
+    async fn downstream_compression_negotiates_and_preserves_origin_responses()
+    {
+        use std::io::Read;
+
+        let config = toml::from_str::<PluginConf>("gzip_level = 6").unwrap();
+        let plugin = Compression::new(&config).unwrap();
+        let body =
+            bytes::Bytes::from_static(b"Example response from the origin. ");
+        let mut modules = HttpModules::new();
+        modules.add_module(ResponseCompressionBuilder::enable(0));
+
+        for (
+            accept_encoding,
+            status,
+            origin_encoding,
+            cache_control,
+            expected,
+        ) in [
+            ("gzip", 200, None, None, Some("gzip")),
+            ("identity", 200, None, None, None),
+            ("gzip;q=0", 200, None, None, None),
+            ("gzip", 200, Some("br"), None, Some("br")),
+            ("gzip", 206, None, None, None),
+            ("gzip", 200, None, Some("public, no-transform"), None),
+        ] {
+            let request = format!(
+                "GET / HTTP/1.1\r\nHost: example.test\r\nAccept-Encoding: {accept_encoding}\r\n\r\n"
+            );
+            let io = Builder::new().read(request.as_bytes()).build();
+            let mut session =
+                Session::new_h1_with_modules(Box::new(io), &modules);
+            session.read_request().await.unwrap();
+            let mut ctx = Ctx::default();
+            plugin
+                .handle_request(
+                    PluginStep::EarlyRequest,
+                    &mut session,
+                    &mut ctx,
+                )
+                .await
+                .unwrap();
+
+            let request = session.req_header().clone();
+            session
+                .downstream_modules_ctx
+                .get_mut::<ResponseCompression>()
+                .unwrap()
+                .request_filter(&request);
+
+            let mut response = ResponseHeader::build(status, None).unwrap();
+            response.insert_header(CONTENT_TYPE, "text/plain").unwrap();
+            response
+                .insert_header(CONTENT_LENGTH, body.len().to_string())
+                .unwrap();
+            if let Some(value) = origin_encoding {
+                response.insert_header(CONTENT_ENCODING, value).unwrap();
+            }
+            if let Some(value) = cache_control {
+                response.insert_header(CACHE_CONTROL, value).unwrap();
+            }
+            plugin
+                .handle_response(&mut session, &mut ctx, &mut response)
+                .await
+                .unwrap();
+            let compression = session
+                .downstream_modules_ctx
+                .get_mut::<ResponseCompression>()
+                .unwrap();
+            compression.response_header_filter(&mut response, false);
+
+            let encoding = response
+                .headers
+                .get(CONTENT_ENCODING)
+                .map(|value| value.to_str().unwrap());
+            assert_eq!(
+                expected, encoding,
+                "Accept-Encoding: {accept_encoding}, status: {status}"
+            );
+            if status == 200
+                && origin_encoding.is_none()
+                && cache_control.is_none()
+            {
+                assert_eq!(
+                    response.headers.get(VARY).unwrap(),
+                    "Accept-Encoding"
+                );
+            }
+            if encoding == Some("gzip") {
+                let compressed = compression
+                    .response_body_filter(Some(&body), true)
+                    .unwrap();
+                let mut decoded = Vec::new();
+                flate2::read::GzDecoder::new(compressed.as_ref())
+                    .read_to_end(&mut decoded)
+                    .unwrap();
+                assert_eq!(body.as_ref(), decoded.as_slice());
+            } else {
+                assert!(compression.get_info().is_none());
+            }
+        }
     }
 
     #[tokio::test]

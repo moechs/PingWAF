@@ -1265,6 +1265,10 @@
         "other": "Other types",
         "html": "HTML pages"
       },
+      "compressionTitle": "Response compression",
+      "compressionSwitch": "Compress responses at the edge",
+      "compressionHint": "Use gzip, Brotli, or Zstandard for eligible responses when the client supports it. Works with caching on or off.",
+      "compressionSaved": "Response compression setting saved",
       "imageOptimTitle": "Image optimization",
       "imageOptimHint": "Re-encode JPEG and PNG responses into a smaller format the browser already accepts. Runs after the cache: a hit is served as stored, a miss is optimized on the way out.",
       "imageOptimSwitch": "Optimize images on the way out",

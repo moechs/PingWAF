@@ -1004,6 +1004,7 @@ mod tests {
             cache_type_limits_mb: None,
             cache_type_policy: None,
             image_optimization: None,
+            response_compression_enabled: false,
             trust_proxy_headers: false,
             trusted_header: crate::models::trusted_header::DEFAULT.to_string(),
             trust_last_hop: true,

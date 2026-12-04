@@ -1265,6 +1265,10 @@
         "other": "その他",
         "html": "HTML ページ"
       },
+      "compressionTitle": "レスポンス圧縮",
+      "compressionSwitch": "エッジでレスポンスを圧縮",
+      "compressionHint": "クライアントが対応している場合、対象のレスポンスを gzip、Brotli、または Zstandard で圧縮します。キャッシュの有効・無効に関係なく動作します。",
+      "compressionSaved": "レスポンス圧縮設定を保存しました",
       "imageOptimTitle": "画像最適化",
       "imageOptimHint": "JPEG / PNG のレスポンスを、ブラウザが既に受け取れるより小さい形式に再エンコードします。キャッシュの後に実行され、ヒットは保存済みのまま、ミスは返す前に最適化されます。",
       "imageOptimSwitch": "返却時に画像を最適化",
