@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.23] — 2026-12-04
+
 ### Fixed
 
 - **TLS posture samples are recorded even when the WAF blocks the request.**
@@ -19,9 +21,8 @@ verbatim for reference and attribution, and is not maintained here.
   site. A blocked request therefore still contributes its negotiated group to
   the posture card.
 
-## [PingWAF 0.33.22] — 2026-12-04
 
-### Fixed
+## [PingWAF 0.33.22] — 2026-12-04
 
 ### Fixed
 
