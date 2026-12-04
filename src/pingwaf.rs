@@ -1241,6 +1241,14 @@ fn convert_cached_rules(
     // plane exposes no site-level downstream timeout yet (the generated
     // listeners use pingap defaults). Exposing one later only has to feed
     // waf_body_stage_timeout_secs below.
+    // The documented default for a site without a WAF posture row is
+    // monitor, never block: the plugin-level mode is the base engine that
+    // answers for such a site, and leaving it unset made `parse_mode("")`
+    // fail closed (block) on every site without an explicit mode.
+    waf_conf.insert(
+        "mode".to_string(),
+        toml::Value::String("monitor".to_string()),
+    );
     waf_conf.insert(
         "body_stage_timeout_secs".to_string(),
         toml::Value::Integer(waf_body_stage_timeout_secs(None)),
@@ -5049,12 +5057,12 @@ mod tests {
         )
         .expect("config should build");
 
-        let category = config
-            .plugins
-            .get("pingwaf:waf")
-            .and_then(|c| c.get("category"))
-            .and_then(|v| v.as_str());
+        let waf = config.plugins.get("pingwaf:waf").expect("waf plugin");
+        let category = waf.get("category").and_then(|v| v.as_str());
         assert_eq!(category, Some("waf"));
+        // A site without a posture row must land on the documented monitor
+        // default, not the plugin's fail-closed parse of an empty mode.
+        assert_eq!(waf.get("mode").and_then(|v| v.as_str()), Some("monitor"));
 
         assert!(config.locations.contains_key("site1_loc"));
         assert!(config.locations.contains_key("site1_route_r1"));

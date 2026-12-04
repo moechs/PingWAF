@@ -1788,6 +1788,12 @@ OpenSSL needs **3.5+** (the container image ships it); on an older runtime
 `prefer` falls back to classical and `require` is refused. The rustls build
 uses the **aws-lc-rs** provider with `prefer-post-quantum`.
 
+A `pq_mode` change is pushed to the edge immediately but takes effect when
+the data plane rebuilds its TLS listener, i.e. on the next edge restart; a
+running listener keeps the groups it started with. Plan a restart when
+switching to `require` (or away from it) so a non-PQ peer is refused from the
+moment the console says it is.
+
 The site's **SSL** page shows a **TLS posture** card: protocol, the
 negotiated key-exchange group (or the configured preference before the first
 handshake sample arrives), the PQ state, the served certificate's key and

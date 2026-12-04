@@ -10,6 +10,21 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The WAF base engine no longer fails closed on every site without a
+  posture row.** The generated `pingwaf:waf` plugin config omitted `mode`, and
+  the plugin's `parse_mode("")` fell through to block, so a site with no
+  `waf_settings` row — or any config push that did not carry the per-site
+  posture — answered the block page even when the site was set to monitor or
+  off. The generated config now states the documented `monitor` default; a
+  site's explicit `block` still blocks.
+- **`pq_mode = require` raises the TLS floor to 1.3.** ML-KEM exists only in
+  TLS 1.3, and the mode previously left TLS 1.2 enabled: a classical client
+  completed an ECDHE handshake that the group list never saw, so the
+  PQ-only promise was bypassable. The listener now sets the minimum protocol
+  version to 1.3 for that mode.
+
 ## [PingWAF 0.33.25] — 2026-12-04
 
 ### Fixed

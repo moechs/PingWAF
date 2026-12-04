@@ -300,6 +300,22 @@ impl GlobalCertificate {
     }
 }
 
+/// The floor the listener must enforce for `params`.
+///
+/// `require` promises PQ-only key exchange, and ML-KEM exists only in TLS 1.3:
+/// a TLS 1.2 client would otherwise complete a classical ECDHE handshake that
+/// the group list never sees, so that mode raises the floor to 1.3 regardless
+/// of the site's min-version setting.
+#[cfg(feature = "openssl")]
+fn effective_min_tls_version(
+    params: &TlsSettingParams,
+) -> Result<Option<pingora::tls::ssl::SslVersion>, Error> {
+    if params.pq_mode.as_deref() == Some("require") {
+        return Ok(Some(pingora::tls::ssl::SslVersion::TLS1_3));
+    }
+    convert_tls_version(&params.tls_min_version)
+}
+
 #[cfg(feature = "openssl")]
 impl GlobalCertificate {
     /// The listener's TLS settings. A cipher list, cipher suite or protocol
@@ -332,7 +348,8 @@ impl GlobalCertificate {
                 .set_ciphersuites(cipher_suites)
                 .map_err(|e| invalid("set cipher suites", &e))?;
         }
-        if let Some(version) = convert_tls_version(&params.tls_min_version)? {
+        let min_version = effective_min_tls_version(params)?;
+        if let Some(version) = min_version {
             tls_settings
                 .set_min_proto_version(Some(version))
                 .map_err(|e| invalid("set tls min proto version", &e))?;
@@ -736,6 +753,40 @@ mod tests {
             assert_eq!(pq_groups("prefer").unwrap(), None);
             assert!(pq_groups("require").is_err());
         }
+    }
+
+    #[cfg(feature = "openssl")]
+    #[test]
+    fn require_raises_the_tls_floor_to_1_3() {
+        use pingora::tls::ssl::SslVersion;
+
+        let mut params = TlsSettingParams {
+            server_name: "example.com".to_string(),
+            enabled_h2: true,
+            http1_enabled: true,
+            cipher_list: None,
+            cipher_suites: None,
+            tls_min_version: Some("tlsv1.2".to_string()),
+            tls_max_version: None,
+            client_ca_pem: None,
+            pq_mode: Some("require".to_string()),
+        };
+        assert_eq!(
+            effective_min_tls_version(&params).expect("valid"),
+            Some(SslVersion::TLS1_3)
+        );
+
+        // prefer/off keep the configured floor.
+        params.pq_mode = Some("prefer".to_string());
+        assert_eq!(
+            effective_min_tls_version(&params).expect("valid"),
+            Some(SslVersion::TLS1_2)
+        );
+        params.pq_mode = None;
+        assert_eq!(
+            effective_min_tls_version(&params).expect("valid"),
+            Some(SslVersion::TLS1_2)
+        );
     }
 
     /// Issue #132: a hostname that reaches the edge without a certificate used
