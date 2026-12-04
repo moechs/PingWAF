@@ -1214,10 +1214,6 @@ fn convert_cached_rules(
     let mut upstreams: HashMap<String, UpstreamConf> = HashMap::new();
     let mut locations: HashMap<String, LocationConf> = HashMap::new();
     let mut certificates: HashMap<String, CertificateConf> = HashMap::new();
-    // The listener needs one default certificate for clients that send no SNI
-    // (or an unmatched one). Without it the handshake is refused outright, so
-    // the first site's leaf is marked as the default and answers those.
-    let mut have_default_cert = false;
     let mut location_names: Vec<String> = Vec::new();
     // PEM bundle of the CAs every mTLS-enabled site trusts. The listener
     // verifies client certificates as a whole, so the anchor is the union
@@ -1245,10 +1241,11 @@ fn convert_cached_rules(
     // plane exposes no site-level downstream timeout yet (the generated
     // listeners use pingap defaults). Exposing one later only has to feed
     // waf_body_stage_timeout_secs below.
-    // The documented default for a site without a WAF posture row is
-    // monitor, never block: the plugin-level mode is the base engine that
-    // answers for such a site, and leaving it unset made `parse_mode("")`
-    // fail closed (block) on every site without an explicit mode.
+    // The plugin-level base engine answers for a site whose per-site WAF
+    // config is absent; the documented fallback for that case is monitor, and
+    // leaving the mode unset made `parse_mode("")` fail closed (block). The
+    // control plane's aggregate rule-mode derivation can still pick block for
+    // a site with block rules, and an explicit block still blocks.
     waf_conf.insert(
         "mode".to_string(),
         toml::Value::String("monitor".to_string()),
@@ -1710,13 +1707,7 @@ fn convert_cached_rules(
                 );
                 d.join(",")
             };
-            let mut cert = site_certificate_conf(ssl, domains.clone());
-            if let Some(ref mut cert) = cert
-                && !have_default_cert
-            {
-                cert.is_default = Some(true);
-                have_default_cert = true;
-            }
+            let cert = site_certificate_conf(ssl, domains.clone());
             if let Some(cert) = cert {
                 certificates.insert(format!("{site_id}_cert"), cert);
             } else {
@@ -1900,6 +1891,17 @@ fn convert_cached_rules(
         if location.client_max_body_size.is_none() {
             location.client_max_body_size = "16MB".parse().ok();
         }
+    }
+
+    // The listener needs one default certificate for clients that send no
+    // SNI (or an unmatched one). Pick it deterministically — the smallest
+    // domain — because `cached.sites` is a HashMap and iterating it would
+    // otherwise flip the default between restarts.
+    if let Some((_, cert)) = certificates
+        .iter_mut()
+        .min_by(|a, b| a.1.domains.cmp(&b.1.domains))
+    {
+        cert.is_default = Some(true);
     }
 
     PingapConfig {
@@ -5054,21 +5056,19 @@ mod tests {
         assert_eq!(reload_retry_delay(u32::MAX), RELOAD_RETRY_MAX);
     }
 
-    /// A client that sends no SNI (health checks, old scanners) gets the
-    /// first site's leaf as the listener default instead of a refused
-    /// handshake. The provider registers exactly one certificate as the
-    /// default, keyed `*`.
-    #[test]
-    fn first_certificate_is_the_default_for_no_sni_clients() {
+    fn self_signed(domain: &str) -> (String, String) {
         let key = rcgen::KeyPair::generate().expect("key");
-        let params =
-            rcgen::CertificateParams::new(vec!["a.example.com".to_string()])
-                .expect("params");
+        let params = rcgen::CertificateParams::new(vec![domain.to_string()])
+            .expect("params");
         let cert = params.self_signed(&key).expect("cert");
-        let mut site = site_rules("site1", "a.example.com");
-        site.ssl_config = Some(SslConfig {
-            cert_pem: cert.pem(),
-            key_pem: key.serialize_pem(),
+        (cert.pem(), key.serialize_pem())
+    }
+
+    fn site_ssl(domain: &str) -> SslConfig {
+        let (cert_pem, key_pem) = self_signed(domain);
+        SslConfig {
+            cert_pem,
+            key_pem,
             acme_enabled: false,
             acme_email: String::new(),
             acme_challenge_type: String::new(),
@@ -5090,24 +5090,56 @@ mod tests {
             pq_mode: "prefer".to_string(),
             http1_enabled: None,
             http2_enabled: None,
-        });
+        }
+    }
+
+    fn default_certificate_domains(config: &PingapConfig) -> Vec<String> {
+        config
+            .certificates
+            .values()
+            .filter(|cert| cert.is_default == Some(true))
+            .filter_map(|cert| cert.domains.clone())
+            .collect()
+    }
+
+    /// A client that sends no SNI (health checks, old scanners) gets the
+    /// listener default instead of a refused handshake. The provider registers
+    /// exactly one certificate as the default, keyed `*`.
+    #[test]
+    fn first_certificate_is_the_default_for_no_sni_clients() {
+        let mut site = site_rules("site1", "a.example.com");
+        site.ssl_config = Some(site_ssl("a.example.com"));
         let config = cached_rules_to_pingap_config(
             &one_site_cache(site),
             Path::new("/tmp/pingwaf-test-cache"),
         )
         .expect("config should build");
-        let defaults: Vec<_> = config
-            .certificates
-            .values()
-            .filter(|cert| cert.is_default == Some(true))
-            .collect();
+        let defaults = default_certificate_domains(&config);
         assert_eq!(defaults.len(), 1);
-        assert!(
-            defaults[0]
-                .domains
-                .as_deref()
-                .is_some_and(|domains| domains.contains("a.example.com"))
-        );
+        assert!(defaults[0].contains("a.example.com"));
+    }
+
+    /// The default must not depend on HashMap iteration order: the smallest
+    /// domain wins, so the certificate a no-SNI client sees is stable across
+    /// restarts and config syncs.
+    #[test]
+    fn the_smallest_domain_is_the_default_certificate() {
+        let mut site_a = site_rules("site-a", "a.example.com");
+        site_a.ssl_config = Some(site_ssl("a.example.com"));
+        let mut site_b = site_rules("site-b", "b.example.com");
+        site_b.ssl_config = Some(site_ssl("b.example.com"));
+        let mut cached = one_site_cache(site_b);
+        cached
+            .sites
+            .insert(site_a.site_id.clone(), Arc::new(site_a));
+        let config = cached_rules_to_pingap_config(
+            &cached,
+            Path::new("/tmp/pingwaf-test-cache"),
+        )
+        .expect("config should build");
+        let defaults = default_certificate_domains(&config);
+        assert_eq!(defaults.len(), 1);
+        assert!(defaults[0].contains("a.example.com"));
     }
 
     #[test]

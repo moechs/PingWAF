@@ -7175,6 +7175,27 @@ ml_threshold = 0.75
         assert!(v.matched_rules.contains(&"PINGWAF-1010".to_string()));
     }
 
+    /// The site-level posture reaches the plugin: a row with `mode=monitor`
+    /// selects the site engine and its mode, while a site without a posture
+    /// row falls back to the plugin-level base engine (whose generated config
+    /// states the documented monitor default, not the old fail-closed block).
+    #[test]
+    fn site_level_mode_reaches_the_engine() {
+        let mut cfg = cache_waf_config(false, Vec::new(), Vec::new());
+        cfg.mode = CacheWafMode::Monitor;
+        cfg.custom_rules =
+            vec![custom_rule("block-it", CacheWafMode::Block, "blocked")];
+        let rules = site_rules(Some(cfg));
+        let ctx = SiteContext::build(&rules);
+        assert_eq!(ctx.waf_mode, Some(CacheWafMode::Monitor));
+        assert!(matches!(ctx.choice(&rules), EngineChoice::Site(_)));
+
+        let no_posture = site_rules(None);
+        let base = SiteContext::build(&no_posture);
+        assert_eq!(base.waf_mode, None);
+        assert!(matches!(base.choice(&no_posture), EngineChoice::Base));
+    }
+
     fn custom_rule(id: &str, mode: CacheWafMode, needle: &str) -> WafRule {
         WafRule {
             id: id.into(),

@@ -92,7 +92,10 @@ mod dns_huawei;
 mod dns_manual;
 mod dns_route53;
 mod dns_tencent;
+mod dns_zone;
 mod lets_encrypt;
+#[cfg(test)]
+mod test_server;
 
 pub use lets_encrypt::{handle_lets_encrypt, new_lets_encrypt_service};
 

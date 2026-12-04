@@ -316,6 +316,22 @@ fn effective_min_tls_version(
     convert_tls_version(&params.tls_min_version)
 }
 
+/// The ceiling the listener must enforce for `params`.
+///
+/// `require` forces TLS 1.3 at both ends: a site that still carries a
+/// `max_tls_version` of 1.2 would otherwise leave the listener with
+/// `min = 1.3, max = 1.2`, which OpenSSL accepts but then fails every
+/// handshake — a site that looks configured but serves nothing.
+#[cfg(feature = "openssl")]
+fn effective_max_tls_version(
+    params: &TlsSettingParams,
+) -> Result<Option<pingora::tls::ssl::SslVersion>, Error> {
+    if params.pq_mode.as_deref() == Some("require") {
+        return Ok(Some(pingora::tls::ssl::SslVersion::TLS1_3));
+    }
+    convert_tls_version(&params.tls_max_version)
+}
+
 #[cfg(feature = "openssl")]
 impl GlobalCertificate {
     /// The listener's TLS settings. A cipher list, cipher suite or protocol
@@ -359,10 +375,9 @@ impl GlobalCertificate {
                     .clear_options(pingora::tls::ssl::SslOptions::NO_TLSV1_1);
             }
         }
+        let max_version = effective_max_tls_version(params)?;
         tls_settings
-            .set_max_proto_version(convert_tls_version(
-                &params.tls_max_version,
-            )?)
+            .set_max_proto_version(max_version)
             .map_err(|e| invalid("set tls max proto version", &e))?;
 
         if let Some(min_version) = tls_settings.min_proto_version() {
@@ -785,6 +800,20 @@ mod tests {
         params.pq_mode = None;
         assert_eq!(
             effective_min_tls_version(&params).expect("valid"),
+            Some(SslVersion::TLS1_2)
+        );
+
+        // The ceiling moves with the floor: require must never leave the
+        // listener with min 1.3 / max 1.2, which accepts no protocol at all.
+        params.tls_max_version = Some("tlsv1.2".to_string());
+        params.pq_mode = Some("require".to_string());
+        assert_eq!(
+            effective_max_tls_version(&params).expect("valid"),
+            Some(SslVersion::TLS1_3)
+        );
+        params.pq_mode = Some("prefer".to_string());
+        assert_eq!(
+            effective_max_tls_version(&params).expect("valid"),
             Some(SslVersion::TLS1_2)
         );
     }

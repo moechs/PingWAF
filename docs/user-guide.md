@@ -1779,7 +1779,7 @@ fallback:
 | Mode | Downstream / upstream behaviour |
 |------|---------------------------------|
 | **Prefer** (default) | Offers `X25519MLKEM768` first, then `X25519`/`P-256`; a client or origin without PQ support still connects. |
-| **Require** | Accepts only the hybrid group (TLS 1.3). Non-PQ peers fail the handshake. |
+| **Require** | OpenSSL downstream listener: accepts only the hybrid group (TLS 1.3); non-PQ peers fail the handshake. The rustls backend and origin pools keep TLS 1.2 (see below). |
 | **Off** | Classical groups only. |
 
 The downstream mode is set on the site's **SSL** page; each origin pool has
@@ -1787,6 +1787,15 @@ its own policy on the pool dialog (`Inherit` follows the deployment default).
 OpenSSL needs **3.5+** (the container image ships it); on an older runtime
 `prefer` falls back to classical and `require` is refused. The rustls build
 uses the **aws-lc-rs** provider with `prefer-post-quantum`.
+
+The TLS 1.3 floor is enforced by the **OpenSSL downstream listener**. The
+rustls backend ignores `require`/`off` (it keeps the provider's PQ-first
+default and TLS 1.2), and an origin pool's `require` only pins the TLS 1.3
+group list, so a TLS 1.2 origin can still complete a classical handshake;
+pingora 0.9.1 exposes no version floor for those two paths. With `require`,
+the listener forces both the TLS floor and ceiling to 1.3, so a site's
+`max_tls_version=1.2` is raised instead of leaving a range that accepts no
+protocol.
 
 A `pq_mode` change is pushed to the edge immediately but takes effect when
 the data plane rebuilds its TLS listener, i.e. on the next edge restart; a

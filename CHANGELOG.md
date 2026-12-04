@@ -20,14 +20,18 @@ verbatim for reference and attribution, and is not maintained here.
   off. The generated config now states the documented `monitor` default; a
   site's explicit `block` still blocks.
 - **A client that sends no SNI no longer fails the handshake.** The listener
-  marks the first site's certificate as the default, so a health check or an
-  old client without SNI receives a certificate (and the usual name-mismatch
-  warning at the client) instead of an alert.
-- **`pq_mode = require` raises the TLS floor to 1.3.** ML-KEM exists only in
-  TLS 1.3, and the mode previously left TLS 1.2 enabled: a classical client
-  completed an ECDHE handshake that the group list never saw, so the
-  PQ-only promise was bypassable. The listener now sets the minimum protocol
-  version to 1.3 for that mode.
+  marks the certificate with the smallest domain as the default (deterministic
+  even though the site map is a HashMap), so a health check or an old client
+  without SNI receives a certificate (and the usual name-mismatch warning at
+  the client) instead of an alert.
+- **`pq_mode = require` forces TLS 1.3 on the OpenSSL downstream listener.**
+  ML-KEM exists only in TLS 1.3, and the mode previously left TLS 1.2 enabled:
+  a classical client completed an ECDHE handshake that the group list never
+  saw, so the PQ-only promise was bypassable. Both the minimum and maximum
+  protocol version are now 1.3 for that mode (a site's `max_tls_version=1.2`
+  is raised, not left as an unsatisfiable range). The rustls backend and
+  origin pools do not get a version floor — pingora 0.9.1 exposes none — so
+  they still negotiate TLS 1.2.
 
 ## [PingWAF 0.33.25] — 2026-12-04
 
