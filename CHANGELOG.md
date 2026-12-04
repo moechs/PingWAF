@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.27] — 2026-12-04
+
 ### Added
 
 - Hurricane Electric DNS-01 issuance and renewal (`he`) using the dns.he.net
