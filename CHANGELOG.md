@@ -10,12 +10,15 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.25] — 2026-12-04
+
 ### Fixed
 
 - **The TLS posture probes also run in all-in-one mode.** All-in-one starts
   the embedded agent directly instead of going through `run_agent`, so the
   probe task was never spawned there and the posture stayed empty; the probe
   is now started in both paths.
+
 
 ## [PingWAF 0.33.24] — 2026-12-04
 
