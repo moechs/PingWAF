@@ -2875,6 +2875,10 @@ pub async fn run(mode: RunMode) -> anyhow::Result<()> {
 
             // Start the data plane proxy if the agent is running
             let proxy_handle = if let Some(ref agent) = agent {
+                // The TLS posture probes live here as well as in `run_agent`:
+                // all-in-one starts the embedded agent directly, so a probe
+                // spawned only in `run_agent` never runs in the demo mode.
+                spawn_tls_probe();
                 let rule_cache = Arc::clone(&agent.rule_cache);
                 Some(tokio::spawn(async move {
                     if let Err(e) = start_data_plane(rule_cache).await {
