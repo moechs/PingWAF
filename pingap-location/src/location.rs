@@ -411,10 +411,43 @@ fn parse_match_conditions(
         .unwrap_or_default()
 }
 
+/// An IPv4-mapped prefix is the IPv4 network it stands for.
+///
+/// `::ffff:192.168.1.0/120` is `192.168.1.0/24`. The client address is
+/// rewritten by [`normalize_client_ip`] before it is compared, and an
+/// [`IpNet`] never contains an address of the other family, so a mapped
+/// prefix has to be stored in the IPv4 form its lookups use or it matches
+/// nothing. A prefix shorter than 96 also holds addresses that are not
+/// mapped, and stays IPv6. An IPv4 network is returned as it was written.
+///
+/// Keep this in sync with the other copies of `canonical_net` in the tree;
+/// the `< 96` guard is load-bearing (a shorter prefix also covers non-mapped
+/// addresses).
+fn canonical_net(net: IpNet) -> IpNet {
+    let IpNet::V6(v6) = net else {
+        return net;
+    };
+    if v6.prefix_len() < 96 {
+        return net;
+    }
+    let Some(addr) = v6.network().to_ipv4_mapped() else {
+        return net;
+    };
+    // 96..=128 minus 96 is 0..=32, which an IPv4 prefix accepts.
+    IpNet::V4(
+        ipnet::Ipv4Net::new(addr, v6.prefix_len() - 96)
+            .expect("mapped prefix is 0..=32"),
+    )
+}
+
 /// Compiles `match_ip_ranges` into networks. A bare address is read as a
 /// host route; an entry that is neither an address nor a CIDR network is a
 /// configuration error, so a typo cannot quietly turn a gated location into
 /// one that matches nobody (or everybody).
+///
+/// A range written in the IPv4-mapped form is compiled as the IPv4 network it
+/// stands for, the same normalisation [`normalize_client_ip`] applies to the
+/// client, so `::ffff:192.168.1.0/120` matches `192.168.1.7`.
 fn parse_ip_conditions(list: &Option<Vec<String>>) -> Result<Vec<IpNet>> {
     let Some(items) = list else {
         return Ok(vec![]);
@@ -425,7 +458,11 @@ fn parse_ip_conditions(list: &Option<Vec<String>>) -> Result<Vec<IpNet>> {
         .filter(|item| !item.is_empty())
         .map(|item| {
             item.parse::<IpNet>()
-                .or_else(|_| item.parse::<IpAddr>().map(IpNet::from))
+                .map(canonical_net)
+                .or_else(|_| {
+                    item.parse::<IpAddr>()
+                        .map(|ip| IpNet::from(normalize_client_ip(ip)))
+                })
                 .map_err(|_| Error::Invalid {
                     message: format!("ip or cidr: {item}"),
                 })
@@ -2158,6 +2195,78 @@ mod tests {
         assert_eq!(
             false,
             lo_and.match_conditions(&req, Some("192.168.1.1".parse().unwrap()))
+        );
+    }
+
+    /// A `match_ip_ranges` entry written in the IPv4-mapped form is the IPv4
+    /// network it stands for, because the client address is normalised the
+    /// same way. It used to be stored as IPv6 and match nothing.
+    #[test]
+    fn test_match_conditions_ip_mapped_prefix() {
+        let req = RequestHeader::build("GET", b"/", None).unwrap();
+
+        let lo = ip_location(vec!["::ffff:192.168.1.0/120"]);
+        for client in ["192.168.1.7", "::ffff:192.168.1.7"] {
+            assert_eq!(
+                true,
+                lo.match_conditions(&req, Some(client.parse().unwrap())),
+                "{client}"
+            );
+        }
+        for client in ["192.168.2.1", "::ffff:192.168.2.1", "2001:db8::1"] {
+            assert_eq!(
+                false,
+                lo.match_conditions(&req, Some(client.parse().unwrap())),
+                "{client}"
+            );
+        }
+
+        // A single mapped address is the IPv4 host it stands for.
+        let host = ip_location(vec!["::ffff:10.1.2.3"]);
+        assert_eq!(
+            true,
+            host.match_conditions(&req, Some("10.1.2.3".parse().unwrap()))
+        );
+        assert_eq!(
+            false,
+            host.match_conditions(&req, Some("10.1.2.4".parse().unwrap()))
+        );
+
+        // A range written as IPv4 is unchanged.
+        let v4 = ip_location(vec!["192.168.1.0/24"]);
+        assert_eq!(
+            true,
+            v4.match_conditions(&req, Some("192.168.1.7".parse().unwrap()))
+        );
+        assert_eq!(
+            true,
+            v4.match_conditions(
+                &req,
+                Some("::ffff:192.168.1.7".parse().unwrap())
+            )
+        );
+        assert_eq!(
+            false,
+            v4.match_conditions(&req, Some("192.168.2.7".parse().unwrap()))
+        );
+
+        // A prefix shorter than 96 also covers addresses that are not mapped,
+        // so it stays IPv6: `::/0` matches every IPv6 client and no IPv4 one.
+        let v6_all = ip_location(vec!["::/0"]);
+        assert_eq!(
+            true,
+            v6_all.match_conditions(&req, Some("2001:db8::1".parse().unwrap()))
+        );
+        assert_eq!(
+            false,
+            v6_all.match_conditions(&req, Some("8.8.8.8".parse().unwrap()))
+        );
+        assert_eq!(
+            false,
+            v6_all.match_conditions(
+                &req,
+                Some("::ffff:8.8.8.8".parse().unwrap())
+            )
         );
     }
 

@@ -171,7 +171,12 @@ export interface Site {
   tls?: SiteTlsSummary | null
   /** Site sits behind a CDN/proxy: derive the client IP from `trusted_header`. */
   trust_proxy_headers: boolean
-  /** Forwarded header trusted when `trust_proxy_headers` is on. */
+  /**
+   * Header the client IP is read from when `trust_proxy_headers` is on: one
+   * of `x-forwarded-for` / `x-real-ip` / `cf-connecting-ip` /
+   * `true-client-ip`, or any other valid header name a CDN sets (e.g.
+   * `cdn-src-ip`). A non-XFF name is read as a single value.
+   */
   trusted_header: string
   /** Trust only the most recent hop of `x-forwarded-for`. */
   trust_last_hop: boolean
@@ -410,7 +415,11 @@ export interface UpdateSiteRequest {
   plan?: string
   /** Site sits behind a CDN/proxy: derive the client IP from `trusted_header`. */
   trust_proxy_headers?: boolean
-  /** Forwarded header trusted when `trust_proxy_headers` is on. */
+  /**
+   * Header the client IP is read from; trimmed and lower-cased by the server.
+   * Any valid HTTP header name is accepted, an empty string resets it to
+   * `x-forwarded-for`.
+   */
   trusted_header?: string
   /** Trust only the most recent hop of `x-forwarded-for`. */
   trust_last_hop?: boolean

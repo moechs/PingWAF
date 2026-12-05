@@ -143,13 +143,38 @@ trusted header instead:
 | Setting | Description |
 |---------|-------------|
 | Front-end CDN / reverse proxy | Enables header-based client IP resolution |
-| Trusted header | Which header carries the client IP; defaults to `X-Forwarded-For` (`CF-Connecting-IP`, `X-Real-IP`, `True-Client-IP` and `Forwarded` are also offered) |
-| Trust last hop only | Use only the right-most value of the header and discard everything else |
+| Trusted header | Which header carries the client IP. `X-Forwarded-For` is the default; `CF-Connecting-IP`, `X-Real-IP` and `True-Client-IP` are presets, and **Custom…** accepts any other header your CDN sets (e.g. `cdn-src-ip`) |
+| Trust last hop only | Use only the right-most `X-Forwarded-For` value and discard everything else. Ignored for any other header |
+| Trusted proxy ranges | Addresses/CIDRs (or IP groups) whose connections may set the trusted header; empty trusts no one |
 
 With trust enabled, IP block lists, rate limiting (CC), access rules and the
 client IP recorded in logs are all derived from that header. Only enable it
 when every request really passes through the proxy — otherwise visitors could
 spoof their IP by sending the header themselves.
+
+**Custom trusted header.** A CDN that does not use one of the four presets
+(e.g. it sets `CDN-Src-IP`) is configured by choosing **Custom…** and typing
+the name. The value is trimmed and lower-cased, must be a valid HTTP header
+name of at most 64 characters, and is read as a **single** address — a request
+carrying that header twice falls back to the TCP peer instead of picking one.
+Names that cannot carry a client IP are refused with `400`: hop-by-hop and
+framing headers (`connection`, `transfer-encoding`, `host`,
+`content-length`, …), credential headers (`authorization`, `cookie`,
+`set-cookie`) and the standardized `Forwarded` header. `Forwarded` is
+rejected because the data plane does not parse its `for=` syntax; use
+`X-Forwarded-For`, which carries the same information in the de-facto format.
+Clearing the field (or turning trust off) resets it to `X-Forwarded-For`.
+
+**Trusted peers are required.** The header is believed only when the direct
+TCP peer falls inside the trusted proxy ranges; every other connection keeps
+its own address and the header is ignored. Two consequences follow:
+
+- The ranges must list the proxy hop that actually connects to the edge —
+  Cloudflare's edge ranges (use the built-in IP group) for a Cloudflare
+  front, the load balancer's subnet for an internal one.
+- Keep the ranges as narrow as possible. A broad range (`0.0.0.0/0`, a whole
+  cloud region) lets any host inside it forge the header and impersonate a
+  visitor's IP, which defeats IP block lists and CC rules.
 
 ### Forwarded headers to the origin
 

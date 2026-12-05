@@ -92,8 +92,14 @@ fn cache_directory(conf: &PluginConf) -> String {
 // Singleton instances using OnceCell for thread-safe lazy initialization
 // Predictor: Determines if a response should be cached based on patterns/rules
 static PREDICTOR: OnceLock<Predictor<32>> = OnceLock::new();
-// EvictionManager: Handles removing entries when cache is full using LRU strategy
-static EVICTION_MANAGER: OnceLock<Manager> = OnceLock::new();
+// EvictionManager: Handles removing entries when cache is full using LRU
+// strategy. `session.cache.enable` wants a `&'static` manager, so one is leaked
+// per distinct `max_size` and reused from then on. Keying by size (instead of
+// one process-wide instance) is what lets a hot reload that changes `max_size`
+// take effect; the number of leaked managers stays bounded by the number of
+// distinct sizes ever configured, not by the number of reloads.
+static EVICTION_MANAGERS: LazyLock<Mutex<HashMap<u64, &'static Manager>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 // CacheLock: Prevents multiple requests from generating the same cache entry
 // simultaneously. `session.cache.enable` wants a `&'static` lock, so one is
 // leaked per distinct duration and reused from then on — bounded by the number
@@ -466,18 +472,32 @@ pub struct Cache {
     cache_rules_sweep: HostCacheSweep,
 }
 
-/// Helper function to initialize or retrieve the eviction manager singleton.
-/// This manager handles the LRU (Least Recently Used) cache eviction strategy.
+/// Helper function to initialize or retrieve the eviction manager for a cache
+/// size. This manager handles the LRU (Least Recently Used) cache eviction
+/// strategy.
 ///
 /// # Returns
-/// Returns a static reference to the Manager instance that handles cache eviction.
+/// Returns a static reference to the Manager instance that handles cache
+/// eviction for exactly `cache_max_size` bytes.
 ///
 /// # Implementation Details
-/// - Uses the configured cache size from current config if available
-/// - Falls back to MAX_MEMORY_SIZE (100MB) if not configured
-/// - Ensures only one instance is created using OnceCell
+/// - Managers are keyed by `max_size`, so a hot reload that changes the size
+///   gets a manager sized for the new value instead of the one the first
+///   configuration created. The old manager stays alive (it is `&'static`)
+///   but is no longer handed out.
+/// - Each distinct size is created once and leaked, which is what the
+///   `&'static` requirement of `session.cache.enable` needs.
 fn get_eviction_manager(cache_max_size: u64) -> &'static Manager {
-    EVICTION_MANAGER.get_or_init(|| Manager::new(cache_max_size as usize))
+    let mut managers = EVICTION_MANAGERS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(manager) = managers.get(&cache_max_size) {
+        return manager;
+    }
+    let manager: &'static Manager =
+        Box::leak(Box::new(Manager::new(cache_max_size as usize)));
+    managers.insert(cache_max_size, manager);
+    manager
 }
 
 /// Returns the cache lock for `lock`, creating it on first use.
@@ -1941,5 +1961,40 @@ purge_ip_list = ["192.168.1.1"]
             ],
             cookies
         );
+    }
+
+    /// Regression: the eviction manager used to be one process-wide
+    /// `OnceLock`, so the first `max_size` ever seen won for good and a hot
+    /// reload that resized the cache kept evicting against the old ceiling.
+    /// Managers are keyed by size now: a new size gets a new manager, the
+    /// same size reuses the one it already has.
+    #[test]
+    fn test_eviction_manager_keyed_by_max_size() {
+        // Sizes no other test configures, so the assertions cannot see a
+        // manager another test already admitted entries into.
+        let small = get_eviction_manager(1_234_567);
+        let large = get_eviction_manager(98_765_432);
+        assert!(
+            !std::ptr::eq(small, large),
+            "a new max_size must get a new eviction manager"
+        );
+        assert!(
+            std::ptr::eq(small, get_eviction_manager(1_234_567)),
+            "the same max_size must reuse its eviction manager"
+        );
+
+        // The capacities are independent: an entry that does not fit the
+        // small ceiling is evicted from it, and fits the large one.
+        let admit = |manager: &'static Manager, size: usize| {
+            manager.admit(
+                pingora::cache::eviction::CacheEntryKey::default(),
+                size,
+                std::time::SystemTime::now() + Duration::from_secs(60),
+            )
+        };
+        assert_eq!(1, admit(small, 2_000_000).len());
+        assert_eq!(0, small.total_size());
+        assert!(admit(large, 2_000_000).is_empty());
+        assert_eq!(2_000_000, large.total_size());
     }
 }

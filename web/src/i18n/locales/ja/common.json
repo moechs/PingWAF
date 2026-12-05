@@ -3292,7 +3292,18 @@
         "headerXff": "X-Forwarded-For（デフォルト）",
         "headerRealIp": "X-Real-IP",
         "headerCf": "CF-Connecting-IP（Cloudflare）",
-        "headerTrueClient": "True-Client-IP"
+        "headerTrueClient": "True-Client-IP",
+        "headerCustom": "カスタム…",
+        "headerCustomLabel": "カスタムヘッダー名",
+        "headerCustomHint": "CDN が設定する任意の HTTP ヘッダー名（例: cdn-src-ip）。保存時に前後の空白を除去して小文字化し、データプレーンは単一の値として読み取ります。",
+        "lastHopXffOnly": "X-Forwarded-For のみに適用されます。カスタムヘッダーは単一のアドレスとして読まれ、重複したヘッダーは接続元アドレスにフォールバックします。",
+        "headerErrors": {
+          "empty": "CDN がクライアント IP を格納するヘッダー名を入力してください",
+          "tooLong": "ヘッダー名は 64 文字以内で指定してください",
+          "invalidChars": "ヘッダー名に使えるのは英数字と !#$%&'*+-.^_`|~ のみです",
+          "denied": "このヘッダーはクライアント IP の取得には使えません（ホップバイホップ・フレーミング・認証情報系のヘッダーです）",
+          "forwarded": "標準の Forwarded ヘッダーは解析されません。X-Forwarded-For を使用してください"
+        }
       },
       "verifyCertDisabledHint": "「HTTPS オリジン」をオンにすると証明書検証を設定できます（HTTP オリジンには TLS ハンドシェイクがなく、検証対象がありません）。",
       "certFollowGlobal": "証明書検証：デプロイ既定に従う",

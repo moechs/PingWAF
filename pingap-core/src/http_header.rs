@@ -19,7 +19,7 @@ use arc_swap::ArcSwapOption;
 use bytes::BytesMut;
 use http::header;
 use http::{HeaderName, HeaderValue};
-use ipnet::IpNet;
+use ipnet::{IpNet, Ipv4Net};
 use pingora::http::RequestHeader;
 use pingora::proxy::Session;
 use snafu::{ResultExt, Snafu};
@@ -450,6 +450,35 @@ pub fn get_remote_addr(session: &Session) -> Option<(String, u16)> {
         .map(|addr| (canonical_ip(addr.ip()).to_string(), addr.port()))
 }
 
+/// An IPv4-mapped prefix is the IPv4 network it stands for.
+///
+/// `::ffff:192.168.1.0/120` is `192.168.1.0/24`. A peer address is
+/// canonicalised before it is compared (see [`canonical_ip`]), and an
+/// [`IpNet`] never contains an address of the other family, so a mapped
+/// prefix has to be stored in the IPv4 form its lookups use or it matches
+/// nothing. A prefix shorter than 96 also holds addresses that are not
+/// mapped, and stays IPv6. An IPv4 network is returned as it was written.
+///
+/// Keep this in sync with the other copies of `canonical_net` in the tree;
+/// the `< 96` guard is load-bearing (a shorter prefix also covers non-mapped
+/// addresses).
+fn canonical_net(net: IpNet) -> IpNet {
+    let IpNet::V6(v6) = net else {
+        return net;
+    };
+    if v6.prefix_len() < 96 {
+        return net;
+    }
+    let Some(addr) = v6.network().to_ipv4_mapped() else {
+        return net;
+    };
+    // 96..=128 minus 96 is 0..=32, which an IPv4 prefix accepts.
+    IpNet::V4(
+        Ipv4Net::new(addr, v6.prefix_len() - 96)
+            .expect("mapped prefix is 0..=32"),
+    )
+}
+
 /// Parsed trusted downstream proxy addresses: individual IPs plus CIDR
 /// networks. Kept small and local since it is only used by `get_client_ip`.
 struct TrustedProxies {
@@ -465,9 +494,12 @@ impl TrustedProxies {
         let mut ips = AHashSet::new();
         for item in values {
             if let Ok(net) = IpNet::from_str(item) {
-                nets.push(net);
+                // The peer is canonicalised before it is compared, so a
+                // mapped prefix (and a mapped single address) has to be
+                // stored as the IPv4 network / address it stands for.
+                nets.push(canonical_net(net));
             } else if let Ok(ip) = IpAddr::from_str(item) {
-                ips.insert(ip);
+                ips.insert(ip.to_canonical());
             }
         }
         Self { nets, ips }
@@ -475,6 +507,8 @@ impl TrustedProxies {
 
     /// Returns true if `peer` is one of the trusted proxies.
     fn contains(&self, peer: IpAddr) -> bool {
+        // The entries are stored canonical, so the lookup has to be too.
+        let peer = peer.to_canonical();
         self.ips.contains(&peer)
             || self.nets.iter().any(|net| net.contains(&peer))
     }
@@ -665,8 +699,14 @@ impl ProxyTrust {
                 .filter_map(|range| {
                     let raw = range.trim();
                     raw.parse::<IpNet>()
-                        .map(|net| net.trunc())
-                        .or_else(|_| raw.parse::<IpAddr>().map(IpNet::from))
+                        // Same reason as `TrustedProxies::parse`: peers are
+                        // compared in canonical form, so a mapped prefix has
+                        // to be the IPv4 network it stands for.
+                        .map(|net| canonical_net(net).trunc())
+                        .or_else(|_| {
+                            raw.parse::<IpAddr>()
+                                .map(|ip| IpNet::from(ip.to_canonical()))
+                        })
                         .ok()
                 })
                 .collect(),
@@ -676,6 +716,9 @@ impl ProxyTrust {
     /// Whether the direct peer is allowed to influence the client-IP
     /// resolution. An empty range list trusts nothing.
     pub fn peer_is_trusted(&self, peer: IpAddr) -> bool {
+        // The ranges are stored canonical (`canonical_net`), so a mapped
+        // peer has to be collapsed to its IPv4 form before the comparison.
+        let peer = peer.to_canonical();
         self.trusted_ranges.iter().any(|net| net.contains(&peer))
     }
 }
@@ -1234,6 +1277,38 @@ mod tests {
         assert_eq!("http", identity.scheme);
     }
 
+    /// Issue #138: `forwarded_identity` is the path the proxy uses for the
+    /// per-site WAF/rate-limit identity, so a custom trusted header must work
+    /// there too — not only in `resolve_client_ip_with_trust`.
+    #[tokio::test]
+    async fn forwarded_identity_reads_a_custom_trusted_header() {
+        let trust =
+            ProxyTrust::new(true, "cdn-src-ip", true, &["10.0.0.0/8".into()]);
+        let ctx = Ctx::default();
+        let session = new_test_session_with_peer(
+            &["Host: example.test", "CDN-Src-IP: 203.0.113.10"],
+            "/",
+            "10.0.0.2".parse().unwrap(),
+        )
+        .await;
+        let identity =
+            forwarded_identity(&session, &ctx, Some(&trust)).unwrap();
+        assert_eq!("203.0.113.10", identity.client);
+        assert_eq!("203.0.113.10, 10.0.0.2", identity.chain);
+
+        // The same header from an untrusted peer is ignored.
+        let session = new_test_session_with_peer(
+            &["Host: example.test", "CDN-Src-IP: 203.0.113.10"],
+            "/",
+            "198.51.100.9".parse().unwrap(),
+        )
+        .await;
+        let identity =
+            forwarded_identity(&session, &ctx, Some(&trust)).unwrap();
+        assert_eq!("198.51.100.9", identity.client);
+        assert_eq!("198.51.100.9", identity.chain);
+    }
+
     #[tokio::test]
     async fn test_resolve_client_ip_with_trust() {
         // The mock peer sits inside the trusted ranges, so forwarded
@@ -1298,6 +1373,89 @@ mod tests {
         // resolution.
         let session = new_test_session(&["Host: github.com"], "/").await;
         assert_eq!(None, resolve_client_ip_with_trust(&session, &trust));
+    }
+
+    /// Issue #138: a site may name its own trusted forwarded header — a CDN
+    /// that sends `CDN-Src-IP` instead of `X-Forwarded-For`. The header is
+    /// read only for a peer inside the site's trusted ranges, and anything
+    /// unusable falls back to the peer rather than to a client-supplied value.
+    #[tokio::test]
+    async fn test_resolve_client_ip_with_custom_header() {
+        let ranges = &["10.0.0.0/8".to_string()];
+        let trust = ProxyTrust::new(true, "cdn-src-ip", true, ranges);
+
+        // A trusted proxy's custom header is the client IP. The header name
+        // is matched case-insensitively; the policy keeps it lower-case.
+        let session = new_test_session_with_peer(
+            &["Host: app.test", "CDN-Src-IP: 203.0.113.10"],
+            "/",
+            "10.0.0.1".parse().unwrap(),
+        )
+        .await;
+        assert_eq!(
+            Some("203.0.113.10".to_string()),
+            resolve_client_ip_with_trust(&session, &trust)
+        );
+
+        // A peer outside the trusted ranges controls its own header, so the
+        // header is ignored and the peer itself is the client IP.
+        let session = new_test_session_with_peer(
+            &["Host: app.test", "CDN-Src-IP: 203.0.113.10"],
+            "/",
+            "203.0.113.50".parse().unwrap(),
+        )
+        .await;
+        assert_eq!(
+            Some("203.0.113.50".to_string()),
+            resolve_client_ip_with_trust(&session, &trust)
+        );
+
+        // Duplicate fields are ambiguous (a client could try to smuggle a
+        // second value through): fall back to the peer.
+        let session = new_test_session_with_peer(
+            &[
+                "Host: app.test",
+                "CDN-Src-IP: 203.0.113.10",
+                "CDN-Src-IP: 203.0.113.11",
+            ],
+            "/",
+            "10.0.0.1".parse().unwrap(),
+        )
+        .await;
+        assert_eq!(
+            Some("10.0.0.1".to_string()),
+            resolve_client_ip_with_trust(&session, &trust)
+        );
+
+        // A value that is not an address is never surfaced; the peer wins.
+        let session = new_test_session_with_peer(
+            &["Host: app.test", "CDN-Src-IP: not-an-ip"],
+            "/",
+            "10.0.0.1".parse().unwrap(),
+        )
+        .await;
+        assert_eq!(
+            Some("10.0.0.1".to_string()),
+            resolve_client_ip_with_trust(&session, &trust)
+        );
+
+        // `last_hop_only` selects an entry of the `X-Forwarded-For` list; a
+        // single-value header has no hops, so it changes nothing here.
+        for last_hop_only in [true, false] {
+            let trust =
+                ProxyTrust::new(true, "cdn-src-ip", last_hop_only, ranges);
+            let session = new_test_session_with_peer(
+                &["Host: app.test", "CDN-Src-IP: 203.0.113.10"],
+                "/",
+                "10.0.0.1".parse().unwrap(),
+            )
+            .await;
+            assert_eq!(
+                Some("203.0.113.10".to_string()),
+                resolve_client_ip_with_trust(&session, &trust),
+                "last_hop_only = {last_hop_only}"
+            );
+        }
     }
 
     #[tokio::test]
@@ -1772,6 +1930,51 @@ mod tests {
         // Not an address: handed back unchanged so callers keep their own
         // error handling.
         assert_eq!(canonical_ip_str("unknown"), "unknown");
+    }
+
+    /// A trusted-proxy range written in the IPv4-mapped form is the IPv4
+    /// network it stands for, because the peer it is compared against has
+    /// already been canonicalised. `::/0` is still every IPv6 address only.
+    #[test]
+    fn test_trusted_proxies_mapped_prefix() {
+        let parse = |value: &str| value.parse::<IpAddr>().unwrap();
+
+        // The same network, written in the mapped form.
+        let trusted = TrustedProxies::parse(&["::ffff:192.168.1.0/120".into()]);
+        assert!(trusted.contains(parse("192.168.1.7")));
+        assert!(trusted.contains(parse("::ffff:192.168.1.7")));
+        assert!(!trusted.contains(parse("192.168.2.1")));
+        assert!(!trusted.contains(parse("2001:db8::1")));
+
+        // A single mapped address is the IPv4 host it stands for.
+        let trusted = TrustedProxies::parse(&["::ffff:203.0.113.7".into()]);
+        assert!(trusted.contains(parse("203.0.113.7")));
+        assert!(trusted.contains(parse("::ffff:203.0.113.7")));
+        assert!(!trusted.contains(parse("203.0.113.8")));
+
+        // A prefix shorter than 96 also covers addresses that are not mapped,
+        // so it stays IPv6-only: no IPv4 peer matches `::/0`.
+        let v6_all = TrustedProxies::parse(&["::/0".into()]);
+        assert!(v6_all.contains(parse("fe80::1")));
+        assert!(!v6_all.contains(parse("8.8.8.8")));
+        assert!(!v6_all.contains(parse("::ffff:8.8.8.8")));
+
+        // A prefix written as IPv4 is unchanged.
+        let v4 = TrustedProxies::parse(&["192.168.1.0/24".into()]);
+        assert!(v4.contains(parse("192.168.1.7")));
+        assert!(v4.contains(parse("::ffff:192.168.1.7")));
+        assert!(!v4.contains(parse("192.168.2.7")));
+
+        // The per-site policy normalises its ranges the same way.
+        let trust = ProxyTrust::new(
+            true,
+            "x-forwarded-for",
+            false,
+            &["::ffff:10.0.0.0/120".to_string()],
+        );
+        assert!(trust.peer_is_trusted(parse("10.0.0.1")));
+        assert!(trust.peer_is_trusted(parse("::ffff:10.0.0.1")));
+        assert!(!trust.peer_is_trusted(parse("10.0.1.1")));
     }
 
     /// An IPv4 client behind the dual-stack `[::]` listener must still resolve

@@ -10,6 +10,39 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Added
+
+- **Custom per-site trusted header.** Site → Basic → Proxy trust now offers the
+  four presets plus a `Custom…` entry, so a CDN that reports the visitor IP in
+  its own header (for example `CDN-Src-IP`, `Fastly-Client-IP` or
+  `X-Azure-ClientIP`) can be used. The name is trimmed, lower-cased and
+  validated as a 1–64 character HTTP token; hop-by-hop, framing and credential
+  headers are rejected, as is the standardized `Forwarded` syntax this proxy
+  does not parse. The header is only honoured when the direct TCP peer is in
+  the site's trusted ranges or IP groups, and `trust_last_hop` applies only to
+  `x-forwarded-for`; the existing four presets keep their behaviour.
+- **`uri_block` plugin.** Blocks scanner and sensitive-file probes by path and
+  query regex, matching the raw and the normalized URI (percent-decoding, dot
+  segments, `//`, backslash and `;parameters`), with method filters, presets
+  and a dry-run mode.
+- **`maintenance` plugin.** Answers a location with a maintenance notice
+  (status, `Retry-After`, message or HTML) while letting operators through by
+  trusted IP/CIDR or a shared-secret header (constant-time compare).
+
+### Fixed
+
+- **IPv4-mapped prefixes now match their IPv4 network.** A range written as
+  `::ffff:192.168.1.0/120` is stored as `192.168.1.0/24` in `IpRules` and the
+  trusted-proxy ranges, and lookups canonicalize both the peer and the
+  configured value, so trusted proxies, IP allow/deny lists, rate-limit IP
+  lists, location IP conditions, the WAF CIDR matchers and bot-verification
+  ranges no longer silently miss it. IPv4-written prefixes are stored
+  unchanged, and `::/0` remains IPv6-only.
+- **The cache eviction manager follows `max_size` on hot reload.** The manager
+  was created once for the first configured size, so a reload that resized the
+  memory cache kept evicting against the old capacity; it is now keyed by the
+  configured size.
+
 ## [PingWAF 0.33.27] — 2026-12-04
 
 ### Added

@@ -65,7 +65,7 @@ says whether the protection already exists here.
 |---|---|---|---|
 | `fd6fe1a3` | Match locations against a **normalised path** (`/%61dmin`, `//admin`, `/public/../admin` no longer bypass `/admin` plugins) | **missing** (no `normalize_path`) | port first; add the upstream unit matrix |
 | `cc2e68a0` | 16 audit findings: admin auth bypass, cache keyed without host, directory traversal, ACME token leak, spoofable client IP behind trusted proxies, unhealthy backends still 503 | mostly present (cache key includes host: `pingap-proxy/src/server.rs:2261`), rest needs per-item review | review item by item; port the gaps |
-| `44e75ed5`, `22d4196a` | Client IP spoofing via non-ASCII XFF; cache key loses host after h2 rewrite; ipv4-mapped prefixes matched as IPv4 | implementation differs (own `ProxyTrust`) | audit `ProxyTrust` against these cases |
+| `44e75ed5`, `22d4196a` | Client IP spoofing via non-ASCII XFF; cache key loses host after h2 rewrite; ipv4-mapped prefixes matched as IPv4 | `22d4196a` ported (2026-12): `IpRules`, `TrustedProxies`, `ProxyTrust`, location IP conditions, WAF CIDR/IpGroup and bot-verification ranges canonicalize mapped prefixes; `44e75ed5` non-ASCII XFF still needs an audit | done for `22d4196a`; review `44e75ed5` |
 | `2d895b21` | Merge split `Cookie` headers; reject targets that are neither path nor URL | missing | port |
 
 ### P1 — stability / correctness
@@ -80,10 +80,10 @@ says whether the protection already exists here.
 
 `e3aeab27`, `56ee9ed9`, `8aa7f853`, `4b402362`, `dc2a540e` add option validation
 and reload hardening; `8082ab84` rejects duplicate plugin categories. Feature
-work (`maintenance`, `uri_block`, `mirror`, `request_headers`,
-`bandwidth_limit`, JA4, `hmac_auth`, unix socket, PROXY protocol to upstream,
-`strict_sni` 421) is **not ported** and is tracked in `UPSTREAM.md`; porting is
-a product decision, not a sync obligation.
+`maintenance` and `uri_block` were ported in 2026-12. The remaining feature
+work (`mirror`, `request_headers`, `bandwidth_limit`, JA4, `hmac_auth`, unix
+socket, PROXY protocol to upstream, `strict_sni` 421) is **not ported** and is
+tracked in `UPSTREAM.md`; porting is a product decision, not a sync obligation.
 
 ## Upstream bugs found in this pass
 

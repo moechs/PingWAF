@@ -616,6 +616,29 @@ curl -k -H "Authorization: Bearer $TOKEN" \
 
 详见：[Response body replacement (`response_replace`)](../api.md#response-body-replacement-response_replace)。
 
+## Sites：trusted_header（自定义信任头）
+
+站点 `PUT /sites/{site_id}` 的 `trusted_header` 指定解析客户端 IP 的请求头。
+`x-forwarded-for` 为默认值，`cf-connecting-ip` / `x-real-ip` / `true-client-ip`
+是控制台预设，**其他任意请求头名**同样接受（如 `cdn-src-ip`）。
+
+- 写入时去除首尾空白并转小写；必须是合法 HTTP 请求头名（RFC 7230 token 字符，
+  最长 64 字符）；空字符串表示**重置为默认值** `x-forwarded-for`。
+- 以下名称以 `400` 拒绝，因为它们无法承载客户端地址：
+  - 逐跳 / 分帧头：`connection`、`keep-alive`、`proxy-authenticate`、
+    `proxy-authorization`、`te`、`trailer`、`transfer-encoding`、`upgrade`、
+    `host`、`content-length`、`expect`；
+  - 凭证类头：`authorization`、`cookie`、`set-cookie`；
+  - 标准 `forwarded` 头：数据面**不解析**其 `for=` 语法，配了也解析不出地址——
+    请改用 `x-forwarded-for`。
+- 非 `x-forwarded-for` 的头按**单值**读取：同一请求出现两次该头时回退为 TCP 对端
+  地址；因此 `trust_last_hop` 只对 `x-forwarded-for` 生效（取最右一跳）。
+- 信任仍是**严格**的：只有直连对端落在 `trusted_proxy_ranges`（或
+  `trusted_proxy_group_ids` 引用组的范围）内才采信该头，范围为空表示不信任任何
+  转发头。范围应尽量收窄，过宽（如 `0.0.0.0/0`）会让范围内任意主机伪造客户端 IP。
+
+详见：[PUT /sites/{site_id}](../api.md#put-sitessite_id)。
+
 ## Site cache settings（站点缓存设置）
 
 `GET /sites/{site_id}/cache/settings` 返回站点缓存设置，`PUT` 做局部更新（字段均可选）。其中：

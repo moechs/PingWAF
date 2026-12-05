@@ -1538,13 +1538,16 @@ fn parse_entry_net(ip: &str) -> Option<ipnet::IpNet> {
     let net = ip.parse::<ipnet::IpNet>().ok()?;
     match net {
         ipnet::IpNet::V6(v6) => match v6.addr().to_ipv4_mapped() {
-            Some(v4) => ipnet::IpNet::new(
+            // A mapped prefix shorter than 96 also covers non-mapped
+            // addresses; it cannot be collapsed, and `prefix_len - 96`
+            // would underflow. Keep the IPv6 net.
+            Some(v4) if v6.prefix_len() >= 96 => ipnet::IpNet::new(
                 std::net::IpAddr::V4(v4),
                 v6.prefix_len() - 96,
             )
             .ok(),
             // A real IPv6 range: keep it as-is.
-            None => Some(net),
+            _ => Some(net),
         },
         v4 => Some(v4),
     }
@@ -4621,6 +4624,20 @@ mod tests {
         assert!(cache.is_ip_blocked("site-1", "::ffff:203.0.113.5"));
         assert!(cache.is_ip_blocked("site-1", "::ffff:203.0.114.9"));
         assert!(!cache.is_ip_blocked("site-1", "::ffff:203.0.115.1"));
+    }
+
+    #[test]
+    fn parse_entry_net_keeps_short_mapped_prefixes_as_ipv6() {
+        // A mapped prefix shorter than 96 also covers non-mapped addresses;
+        // collapsing it would underflow `prefix_len - 96` (panic in debug,
+        // silently dropped block in release). It stays IPv6.
+        let net: ipnet::IpNet = "::ffff:0:0/95".parse().unwrap();
+        assert_eq!(Some(net), parse_entry_net("::ffff:0:0/95"));
+        // /96 and longer still collapse to the IPv4 network.
+        assert_eq!(
+            Some("192.168.1.0/24".parse().unwrap()),
+            parse_entry_net("::ffff:192.168.1.0/120")
+        );
     }
 
     #[test]

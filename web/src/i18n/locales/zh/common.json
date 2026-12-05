@@ -3292,7 +3292,18 @@
         "headerXff": "X-Forwarded-For（默认）",
         "headerRealIp": "X-Real-IP",
         "headerCf": "CF-Connecting-IP（Cloudflare）",
-        "headerTrueClient": "True-Client-IP"
+        "headerTrueClient": "True-Client-IP",
+        "headerCustom": "自定义…",
+        "headerCustomLabel": "自定义请求头名称",
+        "headerCustomHint": "填写 CDN 实际设置的任意请求头名，例如 cdn-src-ip。保存时自动去空格并转小写；数据面按单值读取该头。",
+        "lastHopXffOnly": "仅对 X-Forwarded-For 生效：自定义头按单值读取，出现重复头时回退为连接地址。",
+        "headerErrors": {
+          "empty": "请填写 CDN 用于携带客户端 IP 的请求头名称",
+          "tooLong": "请求头名称最多 64 个字符",
+          "invalidChars": "请求头名称只能包含字母、数字与 !#$%&'*+-.^_`|~",
+          "denied": "该请求头不能用于解析客户端 IP：它属于逐跳、分帧或凭证类请求头",
+          "forwarded": "标准 Forwarded 头不被解析——请改用 X-Forwarded-For"
+        }
       },
       "downstreamTimeout": {
         "title": "下游超时",

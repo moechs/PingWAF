@@ -3292,7 +3292,18 @@
         "headerXff": "X-Forwarded-For (default)",
         "headerRealIp": "X-Real-IP",
         "headerCf": "CF-Connecting-IP (Cloudflare)",
-        "headerTrueClient": "True-Client-IP"
+        "headerTrueClient": "True-Client-IP",
+        "headerCustom": "Custom…",
+        "headerCustomLabel": "Custom header name",
+        "headerCustomHint": "Any HTTP header name your CDN sets, e.g. cdn-src-ip. Trimmed and lower-cased; the data plane reads it as a single address.",
+        "lastHopXffOnly": "Only applies to X-Forwarded-For: a custom header is read as a single address, and a duplicated header falls back to the peer address.",
+        "headerErrors": {
+          "empty": "Enter the header name your CDN sets for the client IP",
+          "tooLong": "The header name must be at most 64 characters",
+          "invalidChars": "A header name may only contain letters, digits and !#$%&'*+-.^_`|~",
+          "denied": "This header cannot carry the client IP: it is a hop-by-hop, framing or credential header",
+          "forwarded": "The standardized Forwarded header is not parsed — use X-Forwarded-For instead"
+        }
       },
       "downstreamTimeout": {
         "title": "Downstream timeout",

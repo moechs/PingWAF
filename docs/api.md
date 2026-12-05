@@ -608,11 +608,24 @@ per-agent site scope. `forwarded_headers` replaces the outbound mode
 
 Reverse-proxy trust fields: set `trust_proxy_headers: true` when the site is
 behind a CDN/reverse proxy and `trusted_header` names the header the client IP
-is resolved from (`x-forwarded-for` default; `cf-connecting-ip`, `x-real-ip`,
-`true-client-ip`, `forwarded` accepted). `trust_last_hop: true` restricts the
-lookup to the right-most value. With trust enabled, IP block lists, rate
-limiting and logged client IPs derive from that header instead of the TCP
-peer.
+is resolved from. `x-forwarded-for` is the default; `cf-connecting-ip`,
+`x-real-ip` and `true-client-ip` are the presets the console offers, and any
+other header name a CDN sets (`cdn-src-ip`, …) is accepted too. The value is
+trimmed and lower-cased, must be a valid HTTP header name (RFC 7230 token
+characters, at most 64 characters) and an empty string resets it to
+`x-forwarded-for`. Three groups of names are refused with `400` because they
+cannot carry a client address: hop-by-hop/framing headers (`connection`,
+`keep-alive`, `proxy-authenticate`, `proxy-authorization`, `te`, `trailer`,
+`transfer-encoding`, `upgrade`, `host`, `content-length`, `expect`),
+credential headers (`authorization`, `cookie`, `set-cookie`), and the
+standardized `forwarded` header — its `for=` syntax is **not** parsed, so a
+site configured with it would resolve nothing; use `x-forwarded-for` instead.
+
+A custom (non-`x-forwarded-for`) header is read as a **single** value: a
+request carrying it twice falls back to the TCP peer. `trust_last_hop: true`
+therefore only affects `x-forwarded-for`, where it restricts the lookup to the
+right-most entry. With trust enabled, IP block lists, rate limiting and logged
+client IPs derive from that header instead of the TCP peer.
 
 Trust is **strict**: the direct TCP peer must fall inside `trusted_proxy_ranges`
 (a list of CIDRs, e.g. `173.245.48.0/20`) for the trusted header to be
@@ -5465,8 +5478,8 @@ request.
 | `waf_enabled` | bool | Inspect API requests with the embedded WAF engine. |
 | `waf_mode` | string | `block` or `monitor`; monitor only records matches (they show up as `observed_waf`). |
 | `trust_proxy_headers` | bool | Use `trusted_header` for the access-log/WAF client IP when the TCP peer is in `trusted_proxy_ranges`. |
-| `trusted_header` | string | Lower-case forwarded header name, max 64 ASCII characters. Default `x-forwarded-for`. |
-| `trust_last_hop` | bool | Read the last header value (nearest proxy) instead of the first. |
+| `trusted_header` | string | Header name the client IP is read from — any valid HTTP header name (trimmed, lower-cased, max 64 ASCII characters), not only the presets. Default `x-forwarded-for`. |
+| `trust_last_hop` | bool | Read the last header value (nearest proxy) instead of the first; only meaningful for `x-forwarded-for`, which is the only multi-valued header read here. |
 | `trusted_proxy_ranges` | string[] | Addresses/CIDRs allowed to supply the forwarded header; empty trusts no peer. |
 | `force` | bool | Apply a change the lockout guard below would refuse. |
 
@@ -5597,10 +5610,11 @@ control-plane-local (see the note at the top of [Settings](#settings)).
 }
 ```
 
-`trusted_header` is the forwarding header trusted for the client IP
-(`null` keeps the TCP peer address, which a proxy would mask);
-`trust_last_hop` reads the last header value (the one the closest proxy
-appended) instead of the first; `online_geo_url` is a geo API template in
+`trusted_header` is the forwarding header trusted for the client IP — any
+valid HTTP header name, trimmed and lower-cased on write (`null` keeps the TCP
+peer address, which a proxy would mask); `trust_last_hop` reads the last
+header value (the one the closest proxy appended) instead of the first, and
+only applies to `x-forwarded-for`; `online_geo_url` is a geo API template in
 which `{ip}` is replaced with the looked-up address (`countryCode` in the
 response is required, region/city optional); `geoip_local_enabled` prefers
 the uploaded mmdb (see below) over the online API.

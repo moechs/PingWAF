@@ -2764,17 +2764,12 @@ async fn update(
         active.trust_proxy_headers = Set(value);
     }
     if let Some(header) = payload.trusted_header {
-        let header = header.trim().to_ascii_lowercase();
-        if !header.is_empty() && !trusted_header::is_valid(&header) {
-            return Err(ApiError::BadRequest(format!(
-                "unknown trusted header '{header}'"
-            )));
-        }
-        active.trusted_header = Set(if header.is_empty() {
-            trusted_header::DEFAULT.to_string()
-        } else {
-            header
-        });
+        // Trim/lower-case, validate the name and reset an empty value to the
+        // default. The error message is operator-facing, so it says which
+        // name was refused and why.
+        active.trusted_header =
+            Set(trusted_header::normalize(&header)
+                .map_err(ApiError::BadRequest)?);
     }
     if let Some(value) = payload.trust_last_hop {
         active.trust_last_hop = Set(value);
