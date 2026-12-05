@@ -1,0 +1,219 @@
+# PingWAF Multi-stage Dockerfile (optimized)
+# ─────────────────────────────────────────────────────────────────────────────
+# Stage 1: Build the React frontend (npm cache mount)
+# Stage 2: Build the Rust binary (warm-up layer for dependency precompilation)
+# Stage 3: Minimal runtime image (behavior contract unchanged)
+#
+# Dedicated to .github/workflows/docker-publish.yml. Copied from `Dockerfile`
+# with the tunnel warm-up fix; upstream edits to `Dockerfile` do not flow here
+# automatically — re-sync manually when bumping versions or workspace crates.
+#
+# Runtime contract — ports and capabilities:
+# The runtime stage grants CAP_NET_BIND_SERVICE to the binary as a *file*
+# capability, so the unprivileged `pingwaf` user (USER below) can bind 80/443
+# under plain `docker run`, Kubernetes, or a hand-written compose file. Default
+# networking is bridge + explicit port mapping.
+#
+# If startup still fails with
+#   bind() failed on 0.0.0.0:443 … Permission denied
+# the file capability did not survive the runtime policy (no-new-privileges,
+# rootless Docker, a read-only bind mount over the binary, some PodSecurity
+# defaults). Add the capability at runtime instead:
+#   docker run --cap-add=NET_BIND_SERVICE …
+#   compose:  cap_add: [NET_BIND_SERVICE]
+# or share the host network namespace with `--network host` / compose
+# `network_mode: host` (port mapping no longer applies). See
+# docs/deployment.md → "Binding Ports 80/443 in Containers".
+
+# ─── Stage 1: Frontend ───────────────────────────────────────────────────────
+# Base images pull from mirror.gcr.io (a Docker Hub mirror that does not
+# rate-limit library images): GitHub Actions runners share IP ranges and hit Docker
+# Hub's anonymous pull limit (HTTP 429) intermittently, which fails the
+# image resolve step before any layer cache can help.
+# Node version is pinned in lockstep with ci.yml / release.yml; bump this
+# patch version when a Node security release ships.
+FROM mirror.gcr.io/library/node:26.12.1-alpine AS frontend-builder
+
+WORKDIR /app/web
+
+# Copy the manifest first: source changes then only invalidate the layer below.
+COPY web/package.json web/package-lock.json web/.npmrc ./
+
+# The cache mount keeps npm downloads out of the image layer.
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --ignore-scripts
+
+COPY web/ ./
+RUN npm run build
+
+# ─── Stage 2: Rust Builder ───────────────────────────────────────────────────
+FROM mirror.gcr.io/library/rust:1.99.1-bookworm AS builder
+
+# SYNC: keep this list in lockstep with ci.yml / release.yml
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    protobuf-compiler \
+    libprotobuf-dev \
+    cmake \
+    libclang-dev \
+    pkg-config \
+    libssl-dev \
+    nasm \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# The warm-up build needs these inputs copied in first:
+#   - build.rs (declared by the root Cargo.toml; without it cargo fails immediately)
+#   - pingwaf-proto/proto/ (its build.rs generates gRPC stubs from control_plane.proto)
+#   - root Cargo.toml/lock plus all 27 member manifests
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY pingwaf-proto/proto/ pingwaf-proto/proto/
+
+# Copy all workspace member Cargo.toml files for dependency resolution
+COPY pingap-core/Cargo.toml pingap-core/
+COPY pingap-util/Cargo.toml pingap-util/
+COPY pingap-config/Cargo.toml pingap-config/
+COPY pingap-cache/Cargo.toml pingap-cache/
+COPY pingap-certificate/Cargo.toml pingap-certificate/
+COPY pingap-discovery/Cargo.toml pingap-discovery/
+COPY pingap-health/Cargo.toml pingap-health/
+COPY pingap-location/Cargo.toml pingap-location/
+COPY pingap-logger/Cargo.toml pingap-logger/
+COPY pingap-plugin/Cargo.toml pingap-plugin/
+COPY pingap-proxy/Cargo.toml pingap-proxy/
+COPY pingap-upstream/Cargo.toml pingap-upstream/
+COPY pingap-acme/Cargo.toml pingap-acme/
+COPY pingap-performance/Cargo.toml pingap-performance/
+COPY pingap-otel/Cargo.toml pingap-otel/
+COPY pingap-sentry/Cargo.toml pingap-sentry/
+COPY pingap-pyroscope/Cargo.toml pingap-pyroscope/
+COPY pingap-imageoptim/Cargo.toml pingap-imageoptim/
+COPY pingap-webhook/Cargo.toml pingap-webhook/
+COPY pingwaf-proto/Cargo.toml pingwaf-proto/
+COPY pingwaf-profiler/Cargo.toml pingwaf-profiler/
+COPY pingwaf-system/Cargo.toml pingwaf-system/
+COPY pingwaf-server/Cargo.toml pingwaf-server/
+COPY pingwaf-agent/Cargo.toml pingwaf-agent/
+COPY pingwaf-waf/Cargo.toml pingwaf-waf/
+COPY pingwaf-challenge/Cargo.toml pingwaf-challenge/
+COPY pingwaf-tunnel/Cargo.toml pingwaf-tunnel/
+
+# Dummy sources let Cargo resolve every manifest and prebuild third-party deps.
+# The root and seven member [[bench]] targets need benches/bench.rs at parse time,
+# even though `cargo build` does not build benches. pingwaf-tunnel also declares
+# [[bin]] src/main.rs, whose path cargo build validates.
+RUN mkdir -p src && echo "fn main() {}" > src/main.rs \
+    && mkdir -p benches && echo "fn main() {}" > benches/bench.rs \
+    && for dir in pingap-core pingap-util pingap-config pingap-cache \
+       pingap-certificate pingap-discovery pingap-health pingap-location \
+       pingap-logger pingap-plugin pingap-proxy pingap-upstream pingap-acme \
+       pingap-performance pingap-otel pingap-sentry pingap-pyroscope \
+       pingap-imageoptim pingap-webhook pingwaf-profiler pingwaf-system \
+       pingwaf-server \
+       pingwaf-agent \
+       pingwaf-waf pingwaf-challenge pingwaf-tunnel; do \
+       mkdir -p "$dir/src" && echo "" > "$dir/src/lib.rs"; \
+    done \
+    && for bench_dir in pingap-core pingap-cache pingap-util pingap-location \
+       pingap-logger pingap-proxy pingap-upstream; do \
+       mkdir -p "$bench_dir/benches" && echo "fn main() {}" > "$bench_dir/benches/bench.rs"; \
+    done \
+    && mkdir -p pingwaf-proto/src && echo "" > pingwaf-proto/src/lib.rs \
+    && mkdir -p pingwaf-tunnel/src && echo "fn main() {}" > pingwaf-tunnel/src/main.rs
+
+# Prebuild dependencies into this layer so buildx caches third-party .rlibs.
+# `|| true` tolerates compile errors from dummy sources; the rlib check below
+# still fails the build if nothing was produced.
+RUN cargo build --locked --release --features full || true; \
+    ls target/release/deps/*.rlib >/dev/null 2>&1 \
+      || { echo "ERROR: dependency warm-up produced no rlib — check build log above" >&2; exit 1; }
+
+# Real sources: changes here invalidate this and later layers, not the warm-up layer.
+COPY src/ src/
+COPY benches/ benches/
+# src/plugin/admin.rs embeds dist/ via rust-embed (resolved against the root
+# crate's manifest dir /app), so the folder must exist at compile time.
+COPY dist/ dist/
+COPY pingap-core/ pingap-core/
+COPY pingap-util/ pingap-util/
+COPY pingap-config/ pingap-config/
+COPY pingap-cache/ pingap-cache/
+COPY pingap-certificate/ pingap-certificate/
+COPY pingap-discovery/ pingap-discovery/
+COPY pingap-health/ pingap-health/
+COPY pingap-location/ pingap-location/
+COPY pingap-logger/ pingap-logger/
+COPY pingap-plugin/ pingap-plugin/
+COPY pingap-proxy/ pingap-proxy/
+COPY pingap-upstream/ pingap-upstream/
+COPY pingap-acme/ pingap-acme/
+COPY pingap-performance/ pingap-performance/
+COPY pingap-otel/ pingap-otel/
+COPY pingap-sentry/ pingap-sentry/
+COPY pingap-pyroscope/ pingap-pyroscope/
+COPY pingap-imageoptim/ pingap-imageoptim/
+COPY pingap-webhook/ pingap-webhook/
+COPY pingwaf-proto/ pingwaf-proto/
+COPY pingwaf-profiler/ pingwaf-profiler/
+COPY pingwaf-system/ pingwaf-system/
+COPY pingwaf-server/ pingwaf-server/
+COPY pingwaf-agent/ pingwaf-agent/
+COPY pingwaf-waf/ pingwaf-waf/
+COPY pingwaf-challenge/ pingwaf-challenge/
+COPY pingwaf-tunnel/ pingwaf-tunnel/
+
+# Frontend assets embedded by pingwaf-server/src/frontend.rs (rust-embed folder ../web/dist/).
+COPY --from=frontend-builder /app/web/dist/ web/dist/
+
+# Final build: touch sources so workspace crates rebuild; third-party .rlibs
+# from the warm-up layer stay cached (target/ lives in the earlier layer and
+# later COPY layers do not overwrite it).
+RUN find . -path ./target -prune -o -name '*.rs' -print0 | xargs -0 --no-run-if-empty touch \
+    && cargo build --locked --release --bin pingwaf --features full
+
+# ─── Stage 3: Runtime (behavior contract unchanged) ───────────────────────────
+# Must use trixie (glibc 2.40) to match the builder's glibc.
+FROM mirror.gcr.io/library/debian:trixie-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    libcap2-bin \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd -r -m -s /usr/sbin/nologin pingwaf \
+    && mkdir -p /etc/pingwaf /var/lib/pingwaf \
+    && chown -R pingwaf:pingwaf /var/lib/pingwaf /etc/pingwaf
+
+# Allocator retention (purge delay) is now derived at startup from the
+# memory ceiling (cgroup limit → host total): <1GB → 0ms, 1-4GB → 250ms,
+# 4-16GB → 500ms, >16GB → 1000ms. Override with
+# PINGWAF_MALLOC_PURGE_DELAY_MS (explicit) or MIMALLOC_PURGE_DELAY — see
+# src/allocator_tune.rs. No fixed ENV here on purpose: a pinned 1000ms
+# kept freed pages resident on small hosts and fed the OOM incidents.
+
+COPY --from=builder /app/target/release/pingwaf /usr/local/bin/pingwaf
+COPY pingwaf.toml /etc/pingwaf/pingwaf.toml
+
+# Bind 80/443 as the unprivileged user below: the file capability travels with
+# the binary, so no runtime flag is required. The assertion fails the build
+# instead of shipping an image that panics on startup with
+# `bind() failed on 0.0.0.0:443`. Must stay after the COPY (a later COPY would
+# replace the file and drop the xattr) and before USER.
+RUN setcap cap_net_bind_service=+ep /usr/local/bin/pingwaf \
+    && getcap /usr/local/bin/pingwaf | grep -q cap_net_bind_service
+
+EXPOSE 80 443 9080 9090
+
+VOLUME ["/var/lib/pingwaf"]
+
+# ./data/cache (PINGWAF_CACHE_DIR default) and the ACME state file are
+# relative paths; anchor them in the writable, volume-backed directory.
+WORKDIR /var/lib/pingwaf
+
+USER pingwaf
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl --connect-timeout 2 --max-time 3 -sf http://localhost:9080/healthz || exit 1
+
+ENTRYPOINT ["pingwaf"]
+CMD ["all-in-one"]
