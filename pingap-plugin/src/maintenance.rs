@@ -25,7 +25,7 @@ use pingap_config::PluginConf;
 use pingap_core::{
     Ctx, HTTP_HEADER_CONTENT_HTML, HTTP_HEADER_CONTENT_TEXT, HttpHeader,
     HttpResponse, Plugin, PluginStep, RequestPluginResult, constant_time_eq,
-    convert_header, ensure_client_ip,
+    convert_header, ensure_verified_client_ip,
 };
 use pingap_util::IpRules;
 use pingora::proxy::Session;
@@ -206,7 +206,7 @@ impl Plugin for Maintenance {
         // proxies, the peer's without them.
         if let Some(rules) = &self.allow_ip_rules
             && rules
-                .is_match(ensure_client_ip(session, ctx))
+                .is_match(ensure_verified_client_ip(session, ctx))
                 .unwrap_or(false)
         {
             return Ok(RequestPluginResult::Continue);
@@ -271,6 +271,9 @@ mod tests {
         session.read_request().await.unwrap();
         set_peer(&mut session, peer);
         let mut ctx = Ctx::default();
+        // The proxy records the peer address here when the request comes
+        // in; `ensure_verified_client_ip` reads it without trusted proxies.
+        ctx.conn.remote_addr = Some(peer.to_string());
         match plugin
             .handle_request(PluginStep::Request, &mut session, &mut ctx)
             .await
@@ -383,6 +386,35 @@ allow_header = "X-Maintenance-Pass: s3cret"
         assert_eq!(true, respond(&plugin, "1.1.1.1", "").await.is_none());
         let plugin = new_plugin("enabled = true").unwrap();
         assert_eq!(true, respond(&plugin, "1.1.1.1", "").await.is_some());
+    }
+
+    /// Regression: without `basic.trusted_proxies` the allow list is checked
+    /// against the peer, never a forwarded header. A request from loopback -
+    /// which the unconfigured client-IP resolution does believe - used to
+    /// pass by claiming an allowed address in `X-Forwarded-For`.
+    #[tokio::test]
+    async fn test_allow_ip_list_ignores_forged_forwarded_for() {
+        let plugin = new_plugin(
+            r#"
+allow_ip_list = ["10.0.0.0/8"]
+"#,
+        )
+        .unwrap();
+        // The allowed address itself is let through.
+        assert_eq!(true, respond(&plugin, "10.2.3.4", "").await.is_none());
+        // A loopback peer's forwarded header is not believed: the peer is
+        // what is checked, and it is not on the list.
+        for headers in [
+            "X-Forwarded-For: 10.2.3.4\r\n",
+            "X-Real-IP: 10.2.3.4\r\n",
+            "X-Forwarded-For: 10.2.3.4\r\nX-Real-IP: 10.2.3.4\r\n",
+        ] {
+            assert_eq!(
+                true,
+                respond(&plugin, "127.0.0.1", headers).await.is_some(),
+                "{headers}"
+            );
+        }
     }
 
     #[test]

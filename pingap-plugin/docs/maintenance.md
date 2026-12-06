@@ -57,25 +57,22 @@ Cache-Control: private, no-store
 
 ## Client IP resolution
 
-`allow_ip_list` is compared against `pingap_core::get_client_ip`, the same
-address every other IP rule of the proxy keys on:
+`allow_ip_list` is compared against
+`pingap_core::ensure_verified_client_ip`, which decides by
+`basic.trusted_proxies`:
 
-- With `basic.trusted_proxies` configured, the forwarded headers
-  (`X-Forwarded-For` / `X-Real-IP`) are honoured only when the direct peer is one
-  of those proxies; every other connection resolves to its own peer address.
-- Without that list, forwarded headers are honoured only for a loopback or
-  private-range peer — the usual same-host or private-network load balancer. A
-  client arriving directly from a public address controls its own forwarded
-  headers, so it is always taken by its peer address.
+- **Set:** the client IP, resolved through the trusted proxies as described
+  under [`ip_restriction`](ip_restriction.md#client-ip-resolution). In PingWAF,
+  a site with its own proxy-trust policy has already resolved that address
+  (a custom trusted header included) into `ctx.conn.client_ip`, and it is the
+  one compared.
+- **Not set:** the address of the connection itself. `X-Forwarded-For` and
+  `X-Real-IP` are not looked at — without trusted proxies they are whatever the
+  request says, and this list is what lets a request past the maintenance
+  notice.
 
-In PingWAF, a site with per-site proxy trust enabled resolves the address with
-that policy first (including a custom trusted header); the resolved value is
-stored in `ctx.conn.client_ip`, and `allow_ip_list` compares against it. The
-global `basic.trusted_proxies` resolution above only applies when the site has
-no per-site policy.
-
-An `X-Forwarded-For` from anyone else is what the request claims and is not
-looked at.
+So a maintenance pass sent through a load balancer or CDN needs that proxy
+listed in `trusted_proxies`; otherwise the address checked is the proxy's own.
 
 ```toml
 [basic]

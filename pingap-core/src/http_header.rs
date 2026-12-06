@@ -568,6 +568,32 @@ fn is_plausible_internal_proxy(peer: IpAddr) -> bool {
     }
 }
 
+/// Whether `basic.trusted_proxies` is set.
+#[inline]
+pub fn has_trusted_proxies() -> bool {
+    TRUSTED_PROXIES_ENABLED.load(Ordering::Relaxed)
+}
+
+/// The address to check a request by when the check grants something to the
+/// few, such as the allow list of the cache's `PURGE`.
+///
+/// With trusted proxies configured this is the client ip, which a client
+/// can not choose then. Without them the forwarded headers are simply what
+/// the request says, so the address is the peer's own: a list that allows
+/// `127.0.0.1` used to be satisfied by a request from a loopback or
+/// private-range peer - a load balancer on the private network - carrying
+/// `X-Forwarded-For: 127.0.0.1`, so any client behind it passed the check.
+#[inline]
+pub fn ensure_verified_client_ip<'a>(
+    session: &Session,
+    ctx: &'a mut Ctx,
+) -> &'a str {
+    if has_trusted_proxies() {
+        return ensure_client_ip(session, ctx);
+    }
+    ctx.conn.remote_addr.as_deref().unwrap_or_default()
+}
+
 /// Ensures `ctx.conn.client_ip` is populated and returns a borrowed reference.
 ///
 /// Prefer this on the request path over calling [`get_client_ip`] repeatedly —
@@ -1078,6 +1104,91 @@ pub fn remove_query_from_header(
     req_header.set_uri(new_uri);
 
     Ok(())
+}
+
+/// Whether `path` has anything for `normalize_path` to do: a `%`, an empty
+/// segment (`//`), or a segment that is `.` or `..`.
+fn path_needs_normalizing(path: &[u8]) -> bool {
+    let mut after_slash = false;
+    for (index, byte) in path.iter().enumerate() {
+        match byte {
+            b'%' => return true,
+            b'/' if after_slash => return true,
+            b'.' if after_slash => {
+                let rest = &path[index + 1..];
+                let rest = rest.strip_prefix(b".").unwrap_or(rest);
+                if rest.first().is_none_or(|next| *next == b'/') {
+                    return true;
+                }
+            },
+            _ => {},
+        }
+        after_slash = *byte == b'/';
+    }
+    false
+}
+
+/// The path of a request in the form it is matched by: percent-encoding
+/// decoded, `.` and `..` segments resolved, repeated slashes merged.
+///
+/// Which location a request belongs to is decided on this form, because it
+/// is the form most upstreams go on to serve. Matching the path as it was
+/// sent let `/%61dmin`, `//admin` and `/public/../admin` slip past a
+/// location for `/admin`, and whatever plugins guard it, on their way to
+/// an upstream that reads all three as `/admin`. Only the matching uses
+/// it; the request is forwarded as it came.
+///
+/// A path with nothing to change, which is nearly every path, is returned
+/// as it is.
+pub fn normalize_path(path: &str) -> Cow<'_, str> {
+    let bytes = path.as_bytes();
+    if !path.starts_with('/') || !path_needs_normalizing(bytes) {
+        return Cow::Borrowed(path);
+    }
+    let hex = |byte: Option<&u8>| {
+        byte.and_then(|byte| (*byte as char).to_digit(16))
+            .map(|value| value as u8)
+    };
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%'
+            && let (Some(high), Some(low)) =
+                (hex(bytes.get(index + 1)), hex(bytes.get(index + 2)))
+        {
+            decoded.push(high << 4 | low);
+            index += 3;
+        } else {
+            decoded.push(bytes[index]);
+            index += 1;
+        }
+    }
+
+    let mut segments: Vec<&[u8]> = vec![];
+    // Whether the path ends in a directory, `/a/` as well as `/a/.`.
+    let mut trailing_slash = false;
+    for segment in decoded.split(|byte| *byte == b'/') {
+        trailing_slash = true;
+        match segment {
+            b"" | b"." => {},
+            b".." => {
+                segments.pop();
+            },
+            _ => {
+                segments.push(segment);
+                trailing_slash = false;
+            },
+        }
+    }
+    let mut normalized = Vec::with_capacity(decoded.len());
+    for segment in segments.iter() {
+        normalized.push(b'/');
+        normalized.extend_from_slice(segment);
+    }
+    if trailing_slash || normalized.is_empty() {
+        normalized.push(b'/');
+    }
+    Cow::Owned(String::from_utf8_lossy(&normalized).into_owned())
 }
 
 /// Takes `names` out of what the `Connection` header of a request
@@ -1831,6 +1942,63 @@ mod tests {
                 .unwrap();
         remove_query_from_header(&mut req, "apikey").unwrap();
         assert_eq!("/?name=pingap", req.uri.to_string());
+    }
+
+    #[test]
+    fn test_normalize_path() {
+        // Nothing to do: the very same string comes back.
+        for path in [
+            "/",
+            "/admin",
+            "/admin/",
+            "/a/b.c/d",
+            "/.well-known/acme-challenge/token",
+            "/.env",
+            "/a/..b/c",
+            "/a/b../c",
+            "/a/...",
+            "*",
+            "",
+        ] {
+            assert_eq!(
+                true,
+                matches!(normalize_path(path), Cow::Borrowed(value) if value == path),
+                "{path}"
+            );
+        }
+        for (path, expected) in [
+            // what a location for `/admin` used to miss
+            ("/%61dmin", "/admin"),
+            ("/%61dmin/users", "/admin/users"),
+            ("//admin", "/admin"),
+            ("/./admin", "/admin"),
+            ("/public/../admin", "/admin"),
+            ("/public/%2e%2e/admin", "/admin"),
+            ("/public/%2E%2E%2Fadmin", "/admin"),
+            ("/public/..%2fadmin/x", "/admin/x"),
+            // above the root is the root
+            ("/../../admin", "/admin"),
+            ("/..", "/"),
+            ("/.", "/"),
+            ("//", "/"),
+            // the end of the path keeps its shape
+            ("/admin//", "/admin/"),
+            ("/admin/.", "/admin/"),
+            ("/admin/x/..", "/admin/"),
+            ("/admin/x/../", "/admin/"),
+            // decoded once, not until nothing is left to decode
+            ("/%2561dmin", "/%61dmin"),
+            // not an escape: left alone
+            ("/100%", "/100%"),
+            ("/a%zzb", "/a%zzb"),
+            ("/a%4", "/a%4"),
+            ("/%E6%96%87%E6%A1%A3/menu", "/文档/menu"),
+            ("/a%20b", "/a b"),
+        ] {
+            assert_eq!(expected, normalize_path(path), "{path}");
+        }
+        // Bytes that are no text still give a path to match against.
+        assert_eq!("/\u{fffd}/x", normalize_path("/%ff/x"));
     }
 
     #[tokio::test]

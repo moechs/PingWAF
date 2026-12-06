@@ -228,10 +228,13 @@ fn path_needs_normalizing(path: &[u8]) -> bool {
 /// container drops the `;parameters` of a segment before it looks at the
 /// path, and IIS takes `\` for `/`.
 ///
-/// This is a local copy of the upstream `pingap_core::normalize_path`, kept in
-/// the plugin because the location matching of this fork does not normalize
-/// the path (and so nothing else in the tree has a use for it yet). It is
-/// used for matching only: the request is forwarded as it came.
+/// It stays a local variant of [`pingap_core::normalize_path`] rather than
+/// calling it: the core form is for location matching and must not read a
+/// backslash as a slash or drop `;parameters`, since neither is what the
+/// path means to a location. A WAF, on the other hand, has to see the path
+/// as the various upstreams would read it, and a superset is the safe side
+/// for a block list. It is used for matching only: the request is forwarded
+/// as it came.
 fn normalized_path(path: &str) -> Option<Vec<u8>> {
     let bytes = path.as_bytes();
     if !path.starts_with('/') || !path_needs_normalizing(bytes) {

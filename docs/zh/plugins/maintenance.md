@@ -55,17 +55,12 @@ Cache-Control: private, no-store
 
 ## 客户端 IP 解析
 
-`allow_ip_list` 比对的是 `pingap_core::get_client_ip`，也就是代理里其他所有 IP 规则所用的同一个地址：
+`allow_ip_list` 比对的是 `pingap_core::ensure_verified_client_ip`，取哪个地址由 `basic.trusted_proxies` 决定：
 
-- 配置了 `basic.trusted_proxies` 时，只有对端地址属于这些代理的连接才采信转发头（`X-Forwarded-For` / `X-Real-IP`），其他连接一律用对端地址。
-- 没有配置该列表时，只有对端是回环或内网地址（常见的同机、内网负载均衡）才采信转发头。直接来自公网地址的客户端可以自己控制转发头，因此始终按对端地址认定。
+- **已配置：** 取客户端 IP，按 [`ip_restriction`](ip_restriction.md#客户端-ip-解析) 里说明的规则经可信代理解析。若 PingWAF 站点开启了按站点的代理信任（包括自定义 trusted header），该策略解析出的地址已写入 `ctx.conn.client_ip`，校验的就是它。
+- **未配置：** 取连接本身的对端地址，不看 `X-Forwarded-For` 和 `X-Real-IP`。没有可信代理时这两个头只是请求自己的说法，而这个列表恰恰是让请求越过维护通知的凭据。
 
-在 PingWAF 中，站点开启按站点的代理信任时，会优先用该策略（包括自定义
-trusted header）解析地址；结果写入 `ctx.conn.client_ip`，`allow_ip_list`
-与之比较。只有站点没有按站点策略时，才使用上面的全局
-`basic.trusted_proxies` 解析。
-
-其他来源的 `X-Forwarded-For` 只是请求自己的说法，不会被采用。
+因此，经过负载均衡或 CDN 发送的维护放行请求，需要把该代理写进 `trusted_proxies`；否则校验的是代理自己的地址。
 
 ```toml
 [basic]

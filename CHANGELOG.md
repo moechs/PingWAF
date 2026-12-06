@@ -42,6 +42,14 @@ verbatim for reference and attribution, and is not maintained here.
   was created once for the first configured size, so a reload that resized the
   memory cache kept evicting against the old capacity; it is now keyed by the
   configured size.
+- **Access-control gaps closed (upstream `fd6fe1a3`).** Locations are matched
+  against the normalized path, so `/%61dmin`, `//admin` and
+  `/public/../admin` can no longer skip the plugins of `/admin` on their way
+  to an upstream that reads them as `/admin`. Cache `PURGE` and the
+  `maintenance` allow-list now check the peer address unless
+  `basic.trusted_proxies` is configured, so a forwarded header alone cannot
+  authorize either. The geo lookup canonicalizes IPv4-mapped addresses and
+  treats an unparsable client IP as unknown (allow lists deny it).
 
 ## [PingWAF 0.33.27] — 2026-12-04
 

@@ -63,7 +63,7 @@ says whether the protection already exists here.
 
 | Upstream | What it fixes | Local | Action |
 |---|---|---|---|
-| `fd6fe1a3` | Match locations against a **normalised path** (`/%61dmin`, `//admin`, `/public/../admin` no longer bypass `/admin` plugins) | **missing** (no `normalize_path`) | port first; add the upstream unit matrix |
+| `fd6fe1a3` | Match locations against a **normalised path** (`/%61dmin`, `//admin`, `/public/../admin` no longer bypass `/admin` plugins); PURGE/maintenance allow-lists use the peer unless `trusted_proxies` is set; geo canonicalizes mapped addresses | **ported** (2026-12): `normalize_path`, location/proxy matching, `ensure_verified_client_ip`, geo canonicalization, upstream test matrix | done |
 | `cc2e68a0` | 16 audit findings: admin auth bypass, cache keyed without host, directory traversal, ACME token leak, spoofable client IP behind trusted proxies, unhealthy backends still 503 | mostly present (cache key includes host: `pingap-proxy/src/server.rs:2261`), rest needs per-item review | review item by item; port the gaps |
 | `44e75ed5`, `22d4196a` | Client IP spoofing via non-ASCII XFF; cache key loses host after h2 rewrite; ipv4-mapped prefixes matched as IPv4 | `22d4196a` ported (2026-12): `IpRules`, `TrustedProxies`, `ProxyTrust`, location IP conditions, WAF CIDR/IpGroup and bot-verification ranges canonicalize mapped prefixes; `44e75ed5` non-ASCII XFF still needs an audit | done for `22d4196a`; review `44e75ed5` |
 | `2d895b21` | Merge split `Cookie` headers; reject targets that are neither path nor URL | missing | port |
@@ -98,8 +98,7 @@ works around are written up for upstream submission under
 
 ## Recommended order
 
-1. `fd6fe1a3` path normalisation (P0, small, testable).
-2. `BrotliTail` from `0f7a981b` (user-visible `br` correctness).
+1. `BrotliTail` from `0f7a981b` (user-visible `br` correctness).
 3. `b29acc17` ACME timeouts (availability).
 4. `2d895b21` cookie merge + routable-target check.
 5. Re-run this analysis after every upstream release; keep the backlog table

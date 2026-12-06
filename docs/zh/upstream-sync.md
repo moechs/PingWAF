@@ -57,7 +57,7 @@ git log --oneline refs/upstream-tags/v0.15.0..upstream/main -- 'pingap-*'
 
 | 上游提交 | 修复内容 | 本地 | 动作 |
 |---|---|---|---|
-| `fd6fe1a3` | location 按**归一化路径**匹配（`/%61dmin`、`//admin`、`/public/../admin` 不再绕过 `/admin` 的插件） | **缺失**（无 `normalize_path`） | 优先移植，并带上上游单测矩阵 |
+| `fd6fe1a3` | location 按**归一化路径**匹配（`/%61dmin`、`//admin`、`/public/../admin` 不再绕过 `/admin` 的插件）；PURGE/maintenance 白名单在未配置 `trusted_proxies` 时按对端地址校验；geo 对 mapped 地址归一化 | **已移植**（2026-12）：`normalize_path`、location/proxy 匹配、`ensure_verified_client_ip`、geo 归一化及上游测试矩阵 | 完成 |
 | `cc2e68a0` | 16 项审计问题：admin 鉴权绕过、缓存键缺 host、目录遍历、ACME token 泄露、可信代理后 IP 可伪造、健康后端仍 503 等 | 多数已具备（缓存键含 host：`pingap-proxy/src/server.rs:2261`），其余逐项复核 | 按项复核，补齐缺口 |
 | `44e75ed5`、`22d4196a` | 非 ASCII XFF 伪造客户端 IP；h2 rewrite 后缓存键丢 host；ipv4-mapped 前缀按 IPv4 匹配 | `22d4196a` 已移植（2026-12）：`IpRules`、`TrustedProxies`、`ProxyTrust`、location IP 条件、WAF CIDR/IpGroup 与 bot 校验范围都做 mapped 归一化；`44e75ed5` 非 ASCII XFF 仍需审计 | `22d4196a` 已完成；复核 `44e75ed5` |
 | `2d895b21` | 合并拆分的 `Cookie` 头；拒绝既非 path 也非 URL 的目标 | 缺失 | 移植 |
@@ -90,8 +90,7 @@ reload 加固；`8082ab84` 拒绝重复插件 category。`maintenance`、`uri_bl
 
 ## 推荐顺序
 
-1. `fd6fe1a3` 路径归一化（P0，范围小、易测试）；
-2. `0f7a981b` 的 `BrotliTail`（用户可见的 `br` 正确性）；
+1. `0f7a981b` 的 `BrotliTail`（用户可见的 `br` 正确性）；
 3. `b29acc17` ACME 超时（可用性）；
 4. `2d895b21` Cookie 合并 + 可路由目标校验；
 5. 每次上游发版后重跑本文的分析，持续更新清单，而不是散落在聊天记录里。

@@ -40,6 +40,13 @@ PingWAF 是 [`vicanso/pingap`](https://github.com/vicanso/pingap) 的**硬分叉
   3. 上游的 `original_uri` 本地原先缺失，本次一并移植（见上）。
   4. 新增上游没有的能力：登录失败与 IdP 不可达的**安全事件上报**（`site.oidc_login_failed` / `site.oidc_idp_unavailable`，经 `pingwaf-agent` 的 `SecurityEvent` 通道）及控制面告警桥接（通知开关 `notify_site_oidc_auth`）。
 
+### 已移植：`fd6fe1a3` 访问控制缺口（2026-12）
+
+- **来源**：上游 `fd6fe1a3`（2026-10-05，"fix: close three access control gaps"）。
+- **内容**：location 按归一化路径匹配（`/%61dmin`、`//admin`、`/public/../admin` 不再绕过 `/admin` 的插件）；`PURGE` 与 `maintenance` 白名单使用 `ensure_verified_client_ip`（未配置 `basic.trusted_proxies` 时只看对端地址）；geo 查询对 IPv4-mapped 地址归一化，不可解析的客户端地址按“未知国家”处理。
+- **适配**：fork 没有 `parse_forwarded_ip`，对应路径 `forwarded_client_ip` 已经归一化；per-site `ProxyTrust` 与全局 `basic.trusted_proxies` 的优先级在 cache/maintenance 文档中说明；`uri_block` 保留自己的 `normalized_path`（额外把 `\` 当 `/`、去掉 `;parameters`），不直接复用 core 版本。
+- **验证**：`cargo test -p pingap-core -p pingap-location -p pingap-proxy -p pingap-plugin`、`cargo test -p pingap-plugin --features geo geo_restriction`、`cargo fmt --all -- --check`、对应 crate 的 clippy `-D warnings`。
+
 ### 待移植：上游其余 5 个插件（2026-12 更新）
 
 上游 `pingap-plugin/src/` 现有 34 个文件；本仓库已移植 `oidc`、`maintenance`、`uri_block`，下列 5 个仍缺失。`maintenance` 与 `uri_block` 于 2026-12 移植，代码在 `pingap-plugin/src/{maintenance,uri_block}.rs`，含 EN/ZH 文档与单测。特性描述取自上游 `pingap-plugin/docs/<name>.md` 与 `src/<name>.rs`（上游 `main` 分支，2026-10-23 核对）。**注意 `waf.rs` / `rewrite.rs` / `challenge.rs` / `bot_dns.rs` / `host_cache.rs` 是本仓库自有改造，不在上游清单内，勿混淆。**
