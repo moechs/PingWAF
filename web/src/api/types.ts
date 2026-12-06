@@ -1937,7 +1937,8 @@ export interface CreateSslRequest {
    * certificate is uploaded unbound; ignored by the per-site one.
    */
   site_id?: string | null
-  domain: string
+  /** Required for ACME orders. PEM uploads use the certificate's DNS SANs. */
+  domain?: string
   /** ACME automation. */
   auto_renew?: boolean
   acme_email?: string | null

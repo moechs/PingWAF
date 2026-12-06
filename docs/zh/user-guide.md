@@ -23,7 +23,8 @@
   `{"acme_issuer": true}`），再为站点新建 ACME 证书（HTTP-01，勾选立即启用）。
   远程 agent 默认是消费节点；不标记则 ACME 材料会被规则包剥离，站点继续用自签
   叶证书兜底。
-- **上传** —— 在 **SSL → 新建证书** 上传 PEM/key 并启用。
+- **上传** —— 在 **SSL → 新建证书** 上传 PEM 证书链及匹配的私钥。叶证书放在
+  首位，且至少包含一条 DNS SAN。上传后，控制台展示服务端从叶证书读取的域名。
 
 在替换证书就绪前，自签叶证书会继续兜底（issue #132），HTTPS 不会中断。详见
 [SSL Certificate Management](../user-guide.md#ssl-certificate-management)。
@@ -58,7 +59,7 @@ WAF/缓存/路由规则、TLS 姿态与证书。
 名 SAN 证书）要服务多个站点的场景。证书落地为**未绑定**状态：没有属主站点、
 没有边缘节点在用，`status` 跟随自身有效期。之后：
 
-1. **上传** —— `POST /api/v1/certificates`，带 `domain`、`cert_pem` 与
+1. **上传** —— `POST /api/v1/certificates`，带 `cert_pem` 与
    `key_pem`（不带 `site_id`）。
 2. **逐个绑定站点** —— `POST /api/v1/certificates/{id}/bindings`，带
    `{"site_id": "…"}`。证书不覆盖站点主机名时绑定失败（`400`，列出未覆盖的

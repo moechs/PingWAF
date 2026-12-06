@@ -31,6 +31,12 @@ verbatim for reference and attribution, and is not maintained here.
 
 ### Fixed
 
+- **Manual TLS uploads derive certificate details from the PEM.** Upload a
+  certificate with at least one DNS SAN on the leaf and its matching key. The
+  server derives `domain`, `issuer`, `not_before`, and `expires_at`. Updating
+  these fields on a manual certificate requires a replacement PEM. Existing
+  manual uploads are backfilled, including the expiry status of unowned
+  certificates.
 - **IPv4-mapped prefixes now match their IPv4 network.** A range written as
   `::ffff:192.168.1.0/120` is stored as `192.168.1.0/24` in `IpRules` and the
   trusted-proxy ranges, and lookups canonicalize both the peer and the

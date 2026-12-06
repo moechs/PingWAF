@@ -134,6 +134,8 @@ mod m20240101_000119_tls_settings;
 mod m20240101_000120_site_ssl_tls_posture;
 mod m20240101_000121_site_ssl_agent_backend;
 mod m20240101_000122_site_response_compression;
+mod m20240101_000123_backfill_certificate_metadata;
+mod m20240101_000124_backfill_certificate_domains;
 
 use sea_orm_migration::prelude::*;
 
@@ -278,6 +280,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20240101_000120_site_ssl_tls_posture::Migration),
             Box::new(m20240101_000121_site_ssl_agent_backend::Migration),
             Box::new(m20240101_000122_site_response_compression::Migration),
+            Box::new(m20240101_000123_backfill_certificate_metadata::Migration),
+            Box::new(m20240101_000124_backfill_certificate_domains::Migration),
         ]
     }
 }
@@ -289,7 +293,7 @@ mod tests {
     #[test]
     fn migrations_are_ordered_and_unique() {
         let migrations = Migrator::migrations();
-        assert_eq!(migrations.len(), 122);
+        assert_eq!(migrations.len(), 124);
         let names: Vec<String> =
             migrations.iter().map(|m| m.name().to_owned()).collect();
         let mut sorted = names.clone();

@@ -815,14 +815,14 @@ instance owning the domain's port 80.
 
 ### Manual Certificates
 
-Upload PEM-encoded certificate and key through the dashboard or API:
+Upload the PEM-encoded certificate and key through the dashboard or API.
+The control plane reads the domains from the leaf certificate's DNS SANs.
 
 ```bash
 curl -k -X POST https://localhost:9080/api/v1/sites/{site_id}/certificates \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
-    "domain": "example.com",
     "cert_pem": "-----BEGIN CERTIFICATE-----\n...",
     "key_pem": "-----BEGIN PRIVATE KEY-----\n..."
   }'

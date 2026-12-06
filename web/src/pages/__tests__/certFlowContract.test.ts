@@ -12,6 +12,13 @@ describe('certificate bind / unbind / delete UI contract', () => {
   const page = read('src/pages/GlobalSslPage.tsx')
   const sslApi = read('src/api/ssl.ts')
 
+  it('limits domain input and domain submission to ACME orders', () => {
+    const submit = page.slice(page.indexOf('const submit ='), page.indexOf('const expiryCell ='))
+    expect(submit).toMatch(/const payload: CreateSslRequest = \{[^}]*site_id[\s\S]*?\n\s+\}\n\s+if \(form\.mode === 'acme'\) \{[\s\S]*?payload\.domain = domain/)
+    expect(submit.match(/payload\.domain\s*=/g)).toHaveLength(1)
+    expect(page).toMatch(/\{form\.mode === 'acme' && \(\s*<Input\s+label=\{t\('pages\.ssl\.domain'\)\}/)
+  })
+
   it('delegates the three flow decisions to the pure helpers in lib/certFlow', () => {
     expect(page).toMatch(/import \{[^}]*bindingKind[^}]*deleteBlockers[^}]*mergeBindResults[^}]*\} from '(@\/lib\/certFlow|\.\.\/lib\/certFlow)'/)
     expect(page).toContain('bindingKind(')

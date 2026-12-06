@@ -2719,7 +2719,7 @@
       "renewFailed": "Could not start the renewal",
       "deleteFailed": "Could not delete the certificate",
       "dnsProviderHint": "Pick a provider to automate DNS validation; leave it empty to add the TXT record yourself.",
-      "certPemHint": "PEM certificate chain, including intermediates.",
+      "certPemHint": "Paste the PEM chain with the leaf first. Domains come from the leaf's DNS SANs.",
       "keyPemHint": "PEM private key. It is write-only — it can be uploaded but never read back.",
       "event_created": "Certificate created",
       "event_renewal_requested": "Renewal requested",

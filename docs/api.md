@@ -1301,14 +1301,17 @@ Add a certificate (manual upload or ACME request).
 **Request (manual):**
 ```json
 {
-  "domain": "example.com",
   "cert_pem": "-----BEGIN CERTIFICATE-----\n...",
   "key_pem": "-----BEGIN PRIVATE KEY-----\n...",
-  "issuer": "Let's Encrypt",
-  "expires_at": "2025-12-31T23:59:59Z",
   "auto_renew": false
 }
 ```
+
+For PEM uploads, the server derives `domain` from the leaf's DNS Subject
+Alternative Names (SANs) and reads `issuer`, `not_before`, and `expires_at`
+from the same certificate. A PEM upload requires at least one DNS SAN.
+Values supplied for these fields alongside a PEM are ignored.
+The server clears ACME renewal and issuer settings when storing a manual PEM.
 
 **Request (ACME):**
 ```json
@@ -1363,6 +1366,10 @@ Get certificate details, `warnings` included.
 
 Update certificate. The response carries `warnings` recomputed against the
 post-update hostnames.
+
+Replacing the PEM refreshes its metadata. An update that supplies `issuer`,
+`not_before`, or `expires_at` requires a nonblank replacement PEM or returns
+`400`. Changing a manual upload's `domain` also requires a replacement PEM.
 
 ### DELETE /sites/{site_id}/certificates/{cert_id}
 
@@ -1424,12 +1431,11 @@ Restrictions on an unbound row:
 ### POST /certificates
 
 Upload a certificate **without** naming a site (administrators). The body is
-the manual-upload shape — `domain` and the PEM pair are mandatory; `site_id`
-is simply omitted:
+the manual-upload shape with the PEM pair. The server derives the domain list
+and metadata from the leaf.
 
 ```json
 {
-  "domain": "example.com",
   "cert_pem": "-----BEGIN CERTIFICATE-----\n...",
   "key_pem": "-----BEGIN PRIVATE KEY-----\n..."
 }
@@ -1439,9 +1445,7 @@ is simply omitted:
 empty `warnings` array (coverage is measured against a site's hostnames, and
 nothing is bound yet). Attach sites with
 [POST /certificates/{cert_id}/bindings](#post-certificatescert_idbindings).
-Updates work on an unbound row too (a wrong domain or a rotated PEM can be
-fixed before anything serves it); only the ACME wildcard guard is skipped,
-since there is no site hostname set to compare against.
+You can replace the PEM on an unbound row before a site serves it.
 
 ### POST /certificates/{cert_id}/bindings
 

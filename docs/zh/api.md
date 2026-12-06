@@ -135,12 +135,10 @@
 
 ### POST /certificates
 
-**不带站点**上传证书（仅管理员）。请求体与手动上传相同——`domain` 与 PEM 对必填，
-省略 `site_id`：
+**不带站点**上传证书（仅管理员）。请求提交 PEM 证书和私钥。服务端从叶证书的 DNS SAN 提取域名，证书至少需要有一条 DNS SAN。
 
 ```json
 {
-  "domain": "example.com",
   "cert_pem": "-----BEGIN CERTIFICATE-----\n...",
   "key_pem": "-----BEGIN PRIVATE KEY-----\n..."
 }
@@ -149,8 +147,7 @@
 **响应（201）：** 保存后的未绑定证书——`site_id: null`、空 `warnings`
 数组（覆盖率是对站点主机名度量的，尚未绑定）。之后用
 [`POST /certificates/{cert_id}/bindings`](../api.md#post-certificatescert_idbindings)
-挂载站点。未绑定行也可以更新（错误的域名或轮换的 PEM 可以在投入使用前修正）；
-仅跳过 ACME 泛域名保护，因为没有站点主机名集合可比较。
+挂载站点。未绑定证书可以在投入使用前替换 PEM，域名会随证书更新。
 详见：[POST /certificates](../api.md#post-certificates)。
 
 ### Hurricane Electric DNS-01

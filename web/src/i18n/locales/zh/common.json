@@ -2719,7 +2719,7 @@
       "renewFailed": "续期失败",
       "deleteFailed": "删除证书失败",
       "dnsProviderHint": "选择 DNS 服务商可自动完成 DNS 验证；留空则需手动添加 TXT 记录。",
-      "certPemHint": "PEM 格式的证书链，需包含中间证书。",
+      "certPemHint": "粘贴 PEM 证书链，叶证书放在首位。域名从叶证书的 DNS SAN 自动读取。",
       "keyPemHint": "PEM 格式的私钥。私钥只写不可读，上传后无法再次查看。",
       "event_created": "证书已创建",
       "event_renewal_requested": "已请求续期",

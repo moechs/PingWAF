@@ -2719,7 +2719,7 @@
       "renewFailed": "更新を開始できませんでした",
       "deleteFailed": "証明書を削除できませんでした",
       "dnsProviderHint": "DNS プロバイダーを選ぶと DNS 検証を自動化できます。空欄の場合は TXT レコードを手動で追加してください。",
-      "certPemHint": "中間証明書を含む PEM 形式の証明書チェーン。",
+      "certPemHint": "リーフ証明書を先頭にして PEM チェーンを貼り付けてください。ドメインはリーフ証明書の DNS SAN から取得されます。",
       "keyPemHint": "PEM 形式の秘密鍵。書き込み専用のため、アップロード後に読み出すことはできません。",
       "event_created": "証明書が作成されました",
       "event_renewal_requested": "更新がリクエストされました",

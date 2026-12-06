@@ -794,10 +794,10 @@ stays `pending` until an issuer is designated or the PEM is uploaded.
 Sites → [site] → Certificates → Add → Upload
 ```
 
-Provide:
-- Certificate (PEM format, including chain)
-- Private key (PEM format)
-- Domain names covered
+Provide the PEM certificate chain with the leaf first, and its matching PEM
+private key. The leaf must contain at least one DNS Subject Alternative Name
+(SAN). The server derives the covered domains from the DNS SANs, and the
+console displays them after upload.
 
 ### Upload without a site, bind later
 
@@ -807,7 +807,7 @@ multi-hostname SAN certificate) will serve several sites. The row lands
 **unbound**: no site owns it, nothing serves it, and its status follows its
 own validity dates. From there:
 
-1. **Upload** — `POST /api/v1/certificates` with `domain`, `cert_pem` and
+1. **Upload** — `POST /api/v1/certificates` with `cert_pem` and
    `key_pem` (no `site_id`).
 2. **Bind each site** — `POST /api/v1/certificates/{id}/bindings` with
    `{"site_id": "…"}`. Binding fails with `400` when the certificate does not
