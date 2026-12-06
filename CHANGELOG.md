@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.28] — 2026-12-06
+
 ### Added
 
 - **Custom per-site trusted header.** Site → Basic → Proxy trust now offers the
