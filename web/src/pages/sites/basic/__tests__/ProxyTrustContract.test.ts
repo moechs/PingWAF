@@ -44,8 +44,8 @@ describe('trusted header presets and custom names', () => {
     expect(normalizeTrustedHeader('\tX-Real-IP\r\n')).toBe('x-real-ip')
     expect(trustedHeaderIssue('  CDN-Src-IP  ')).toBeNull()
     // Only ASCII is folded, so a non-ASCII name is still rejected.
-    expect(normalizeTrustedHeader('CAFÉ')).toBe('cafÉ')
-    expect(trustedHeaderIssue('CAFÉ')).toBe('invalidChars')
+    expect(normalizeTrustedHeader('X-É')).toBe('x-É')
+    expect(trustedHeaderIssue('X-É')).toBe('invalidChars')
   })
 
   it('rejects an empty name (the card asks for one instead of resetting)', () => {
