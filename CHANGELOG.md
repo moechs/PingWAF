@@ -10,6 +10,21 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **WAF custom-rules search no longer misreports an empty rule pack.** The
+  posture banner and the "No WAF rules" empty state now use the site's whole
+  rule set; a search with no matches shows "No matching rules" instead of
+  claiming the site has no rules, and the banner keeps its `N of N` count
+  while the filter is active.
+- **A disabled tunnel is shown as disabled.** The status badge checked
+  `paired` before `status`, so a tunnel disabled before its first pairing kept
+  saying "Pending pairing" while its action button already said Enable.
+- **`strip_prefix` also strips a prefix matched through the normalized path.**
+  A route `/admin` with strip enabled now removes the prefix from
+  `/%61dmin/x` and `//admin/x`, not only from `/admin/x`; the request path is
+  still forwarded as a normalized path only when the prefix actually matched.
+
 ## [PingWAF 0.33.28] — 2026-12-06
 
 ### Added

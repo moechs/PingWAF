@@ -215,8 +215,10 @@ pub(crate) fn host_matches_suffix(host: &str, domain: &str) -> bool {
 /// `/users`) gets one back.
 ///
 /// The query string is not part of `path`; the caller keeps it. Matching is
-/// byte-exact, the same comparison [`PathSelector::is_match`] uses, so a path
-/// that did not match the prefix cannot be rewritten here either.
+/// byte-exact here; [`Location::rewrite_upstream_path`] adds a normalized-path
+/// fallback for a prefix that matched only after percent-decoding or resolving
+/// `.`/`..`, so an encoded spelling of the location's own prefix is stripped
+/// too.
 pub(crate) fn stripped_path(
     path: &str,
     prefix: Option<&str>,
@@ -968,11 +970,26 @@ impl Location {
         if !path.starts_with('/') {
             return;
         }
-        let Some(new_path) = stripped_path(
+        let mut rewritten = stripped_path(
             path,
             self.path_prefix(),
             self.rewrite_path.as_deref(),
-        ) else {
+        );
+        // The location was selected by the normalized path (see
+        // `normalize_path`), so an encoded or roundabout spelling can match a
+        // prefix the raw path does not start with. Strip that prefix from the
+        // normalized form too; otherwise `/admin` with `strip_prefix` leaves
+        // `/%61dmin/x` untouched and the origin sees the prefix it was meant
+        // to remove. A `rewrite_path` already replaces the whole path, so the
+        // fallback is only for stripping.
+        if rewritten.is_none() && self.rewrite_path.is_none() {
+            let normalized = normalize_path(path);
+            if normalized != path {
+                rewritten =
+                    stripped_path(&normalized, self.path_prefix(), None);
+            }
+        }
+        let Some(new_path) = rewritten else {
             return;
         };
         debug!(
@@ -1787,6 +1804,38 @@ mod tests {
             RequestHeader::build("GET", b"/other/users", None).unwrap();
         lo.rewrite_upstream_path(&mut header);
         assert_eq!(header.uri.path(), "/other/users");
+    }
+
+    /// A path that matched the location only after normalization is stripped
+    /// in that form too; otherwise the origin would still see the prefix.
+    #[test]
+    fn rewrite_upstream_path_strips_a_normalized_prefix() {
+        let lo = Location::new(
+            "lo",
+            &LocationConf {
+                upstream: Some("api".to_string()),
+                path: Some("/admin".to_string()),
+                strip_prefix: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        for (raw, expected) in [
+            ("/%61dmin/users?x=1", "/users?x=1"),
+            ("//admin/users", "/users"),
+            ("/public/../admin/users", "/users"),
+        ] {
+            let mut header =
+                RequestHeader::build("GET", raw.as_bytes(), None).unwrap();
+            lo.rewrite_upstream_path(&mut header);
+            assert_eq!(expected, header.uri.to_string(), "{raw}");
+        }
+        // The request is only rewritten when the location actually matched a
+        // prefix; a plain path outside it is untouched.
+        let mut header =
+            RequestHeader::build("GET", b"/other/users", None).unwrap();
+        lo.rewrite_upstream_path(&mut header);
+        assert_eq!("/other/users", header.uri.to_string());
     }
 
     /// `rewrite_path` replaces the whole path whatever the match type is, and
