@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.29] — 2026-12-07
+
 ### Fixed
 
 - **WAF custom-rules search no longer misreports an empty rule pack.** The
