@@ -18,6 +18,11 @@ verbatim for reference and attribution, and is not maintained here.
   metrics. Threat IP links open Security Events with the same site and time
   range, and edge-generated replies leave the upstream status blank.
 
+### Changed
+
+- **Logs open with 10 rows per page.** Access and security logs offer page
+  sizes of 10, 20, 50 and 100.
+
 ## [PingWAF 0.33.29] — 2026-12-07
 
 ### Fixed

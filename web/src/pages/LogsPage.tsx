@@ -90,7 +90,7 @@ const RANGE_PRESETS = [
   { value: 'custom', label: '…' },
 ]
 
-const PAGE_SIZES = [25, 50, 100, 200]
+const PAGE_SIZES = [10, 20, 50, 100]
 
 const ACTION_TONE: Record<string, 'danger' | 'warning' | 'info' | 'success' | 'neutral'> = {
   block: 'danger',
@@ -366,7 +366,7 @@ export function LogsPage() {
 
   const [draft, setDraft] = useState(searchText)
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(50)
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0])
   const [selectedEvent, setSelectedEvent] = useState<SecurityEvent | null>(null)
   const [selectedLog, setSelectedLog] = useState<AccessLog | null>(null)
   const [selectedControl, setSelectedControl] = useState<ControlPlaneAccessLog | null>(null)
