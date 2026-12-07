@@ -29,9 +29,9 @@ const intro = {
   },
   proof: [
     {
-      value: "Apache-2.0",
-      label: "Open source de bout en bout",
-      note: "Aucune facturation à la requête, aucune dépendance hébergée.",
+      value: "Gratuit",
+      label: "Vraiment open source, vraiment gratuit, sans limitation de fonctionnalités",
+      note: "Pas de facturation à la requête ni de verrouillage ; modification et redistribution libres.",
     },
     {
       value: "Rust",
@@ -39,9 +39,9 @@ const intro = {
       note: "Pingora + tokio dans un binaire autonome.",
     },
     {
-      value: "PostgreSQL",
-      label: "État du plan de contrôle",
-      note: "Sites, règles, instantanés de configuration et audit.",
+      value: "Natif IA",
+      label: "Prise en charge native de MCP, agent intégré",
+      note: "Des skills inclus et un mode lecture seule par défaut, prêt à l'emploi.",
     },
     {
       value: "PQC",

@@ -29,9 +29,9 @@ const intro = {
   },
   proof: [
     {
-      value: "Apache-2.0",
-      label: "Código abierto de extremo a extremo",
-      note: "Sin coste por petición y sin dependencia de un servicio alojado.",
+      value: "Gratis",
+      label: "Código abierto real, realmente gratis, sin límites de funciones",
+      note: "Sin coste por petición ni bloqueo; modificación y redistribución libres.",
     },
     {
       value: "Rust",
@@ -39,9 +39,9 @@ const intro = {
       note: "Pingora + tokio en un único binario autocontenido.",
     },
     {
-      value: "PostgreSQL",
-      label: "Estado del plano de control",
-      note: "Sitios, reglas, instantáneas de configuración y auditoría.",
+      value: "Nativo en IA",
+      label: "Soporte nativo de MCP, agente integrado",
+      note: "Incluye skills y un modo de solo lectura por defecto, listo para usar.",
     },
     {
       value: "PQC",

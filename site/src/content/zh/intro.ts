@@ -29,9 +29,9 @@ const intro = {
   },
   proof: [
     {
-      value: "Apache-2.0",
-      label: "端到端开源",
-      note: "没有按请求计费，也不依赖任何托管服务。",
+      value: "真开源，真免费",
+      label: "不限制功能使用，完全可自定义",
+      note: "无按请求计费，无功能锁定，代码可自由修改与分发。",
     },
     {
       value: "Rust",
@@ -39,9 +39,9 @@ const intro = {
       note: "Pingora + tokio，单个自包含二进制。",
     },
     {
-      value: "PostgreSQL",
-      label: "控制面状态存储",
-      note: "站点、规则、配置快照与审计记录。",
+      value: "AI 原生",
+      label: "原生支持 MCP，内置 Agent",
+      note: "项目自带 Skill，默认只读模式，方便使用。",
     },
     {
       value: "PQC",

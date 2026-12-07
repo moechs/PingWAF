@@ -29,9 +29,9 @@ const intro = {
   },
   proof: [
     {
-      value: "Apache-2.0",
-      label: "Open source, end to end",
-      note: "No per-request pricing and no hosted dependency.",
+      value: "Open & free",
+      label: "Truly open source, truly free",
+      note: "No feature gates, fully customisable; no per-request pricing or vendor lock-in.",
     },
     {
       value: "Rust",
@@ -39,9 +39,9 @@ const intro = {
       note: "Pingora + tokio in one self-contained binary.",
     },
     {
-      value: "PostgreSQL",
-      label: "Control-plane state",
-      note: "Sites, rules, config snapshots and audit trail.",
+      value: "AI-native",
+      label: "Native MCP support, built-in agent",
+      note: "Ships with skills and a read-only default, ready to use.",
     },
     {
       value: "PQC",
