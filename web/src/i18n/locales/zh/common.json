@@ -436,7 +436,7 @@
       "noTraffic": "暂无流量",
       "noTrafficDescription": "当节点开始代理请求后，流量数据将在此显示。",
       "topThreatIps": "威胁 IP 排行",
-      "topThreatIpsDescription": "产生最多被拦截请求的 IP。",
+      "topThreatIpsDescription": "按 PingWAF 记录的拦截事件数排序。",
       "noThreats": "未检测到威胁",
       "noThreatsDescription": "所选时间窗口内没有被拦截的请求。",
       "quickActions": "快捷操作",

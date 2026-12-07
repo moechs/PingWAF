@@ -358,6 +358,8 @@ export function LogsPage() {
   const siteId = searchParams.get('site_id') ?? ''
   const fromValue = searchParams.get('from') ?? window.from
   const toValue = searchParams.get('to') ?? window.to
+  const fromInput = toLocalInputValue(new Date(fromValue))
+  const toInput = toLocalInputValue(new Date(toValue))
   const preset =
     searchParams.get('preset') ??
     (searchParams.has('from') || searchParams.has('to') ? 'custom' : '24')
@@ -1592,8 +1594,8 @@ export function LogsPage() {
             <Input
               type="datetime-local"
               label={t('pages.logs.from')}
-              value={fromValue}
-              max={toValue}
+              value={fromInput}
+              max={toInput}
               onChange={(e) =>
                 updateQuery({ from: e.target.value, preset: 'custom' })
               }
@@ -1601,8 +1603,8 @@ export function LogsPage() {
             <Input
               type="datetime-local"
               label={t('pages.logs.to')}
-              value={toValue}
-              min={fromValue}
+              value={toInput}
+              min={fromInput}
               onChange={(e) =>
                 updateQuery({ to: e.target.value, preset: 'custom' })
               }
@@ -1939,6 +1941,7 @@ export function LogsPage() {
                 ],
                 [
                   t('pages.logs.upstreamStatus'),
+                  selectedFull.upstream_addr &&
                   selectedFull.upstream_status != null &&
                   selectedFull.upstream_status > 0
                     ? String(selectedFull.upstream_status)

@@ -436,7 +436,7 @@
       "noTraffic": "トラフィックがありません",
       "noTrafficDescription": "エージェントがリクエストをプロキシし始めると、トラフィックデータがここに表示されます。",
       "topThreatIps": "脅威 IP トップ",
-      "topThreatIpsDescription": "最も多くのブロックリクエストを生成した IP。",
+      "topThreatIpsDescription": "PingWAF が記録したブロックイベント数で IP を順位付けします。",
       "noThreats": "脅威は検出されていません",
       "noThreatsDescription": "選択した時間範囲内にブロックされたリクエストはありません。",
       "quickActions": "クイック操作",

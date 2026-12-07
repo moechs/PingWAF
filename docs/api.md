@@ -3460,10 +3460,11 @@ Rows are only as complete as the agent that produced them: `scheme`, `protocol`
 and the response fields come from agents on 0.15.0 or newer. Against an older
 agent those columns stay `null` and the console shows the request side only.
 
-`upstream_status` is the status the **origin** returned. When no origin was
-contacted — a WAF block or challenge, a cache hit, an edge error — it repeats
-the final `status_code` the client received, so new rows always carry a value;
-rows written before the field existed (or by older agents) are `null`.
+`status_code` is the response the client received. New access-log entries set
+`upstream_status` only when an upstream address and response status are
+available. A historical edge-generated entry can contain the client status in
+both fields. The console displays the upstream status only when an upstream
+address is present.
 
 ### GET /logs/access/{id}
 
@@ -3630,7 +3631,9 @@ Time-series request data.
 `p50_latency_ms` / `p90_latency_ms` / `p99_latency_ms`
 (`PERCENTILE_CONT` over the rows in the bucket). The latency chart plots the
 three percentiles because a mean hides the tail users actually feel; a bucket
-with no rows reports `0` for each.
+with no access logs reports `0` for each. `blocked` counts security events with
+action `block` in the same scope. HTTP client errors still count responses by
+status code. Buckets with only recorded blocks are included.
 
 ### GET /analytics/traffic
 
@@ -3686,14 +3689,15 @@ Top client IPs by request count.
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `blocked_only` | boolean | `false` | `true` restricts the ranking to IPs with at least one blocked request (HTTP 403 or 429) and orders by `blocked DESC, requests DESC, client_ip ASC`. Absent or `false` keeps the historical "top client IPs" behavior: no filter, ordered by request count only. |
+| `blocked_only` | boolean | `false` | `true` ranks IPs with recorded block events by `blocked DESC, requests DESC, client_ip ASC`. Absent or `false` ranks IPs by access-log request count. |
 
 Accepted values for `blocked_only`: `true`, `false`, `1`, `0`, `yes`, `no`
-(any casing). Anything else is rejected with **400 `invalid_blocked_only`**
-rather than silently falling back to `false`, so a typo cannot quietly change
-the ranking. A present-but-empty value (`?blocked_only=`) is rejected too; omit
-the parameter for the default. `blocked_only=false` is byte-for-byte the statement the endpoint
-served before the parameter existed.
+(any casing). Other values, including an empty value, return **400
+`invalid_blocked_only`**.
+
+Both modes count security events with action `block` in the requested scope.
+Origin HTTP 403 and 429 responses contribute to the request count. Request
+counts and ASN come from access logs.
 
 **Response:** one row per client IP — `client_ip`, `country_code` (nullable),
 `requests`, `blocked`, `top_site_id` (nullable; the site the address last hit,
@@ -4536,9 +4540,9 @@ not be resolved is skipped.
 | `limit` | int | Maximum countries returned (default: 100, clamped to 1-250) |
 
 **Response (200):** the same shape as the per-site stats, sorted by requests
-descending (`blocked` is the number of requests the WAF refused in the same
-window — HTTP 403/429, the same definition `/analytics/top-ips` uses — which is
-what the globe's red threat bubbles are sized and shaded by). Rows:
+descending. In both endpoints, `blocked` counts security events with action
+`block` in the same site and time scope. This count sizes and shades the globe's
+red threat bubbles. Rows:
 ```json
 [
   {"country_code": "CN", "requests": 5210, "blocked": 610},

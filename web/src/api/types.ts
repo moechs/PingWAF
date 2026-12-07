@@ -1070,7 +1070,7 @@ export interface RangeQuery {
 
 /**
  * `api::analytics::RangeQuery` + `blocked_only` — `GET /analytics/top-ips`
- * only. `true` filters to IPs with at least one blocked request (server sorts
+ * only. `true` filters to IPs with at least one block event (server sorts
  * by `blocked DESC`); omitted/false keeps the plain "top client IPs" behavior.
  * Kept separate from `RangeQuery` on purpose: no other endpoint accepts it.
  */

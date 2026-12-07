@@ -534,6 +534,10 @@ pingwaf-tunnel status [--config PATH]
 
 ### 日志与敏感数据
 
+访问日志的响应状态是客户端收到的 HTTP 状态。记录包含上游地址及状态时，详情会展示
+「上游状态」。流量与威胁图表的拦截数按安全事件中的 `block` 统计。源站返回的
+403 或 429 可在访问日志的 HTTP 状态筛选中查看。
+
 访问日志会**原样**保存请求/响应头（含 `Authorization`、`Cookie`、`Set-Cookie`）与最多 8 KiB 的 body，
 默认保留 180 天。请把 PostgreSQL 与 Elasticsearch 视作凭据存储：限制读取、加密备份、按需缩短保留期，
 不需要 body 时用 `--max-body-log-size 0` 关闭。详见英文

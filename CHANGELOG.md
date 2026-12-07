@@ -10,6 +10,14 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Block analytics use recorded security decisions.** Threat IPs, traffic
+  rankings, geographic threat markers and block trends count security events
+  with action `block`. Origin 403/429 responses remain visible in HTTP status
+  metrics. Threat IP links open Security Events with the same site and time
+  range, and edge-generated replies leave the upstream status blank.
+
 ## [PingWAF 0.33.29] — 2026-12-07
 
 ### Fixed

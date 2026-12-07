@@ -3425,13 +3425,16 @@ fn access_log_row(
         upstream_latency_ms: Set(positive_i64(
             entry.upstream_latency_ms as i64,
         )),
-        // Always present for new data: the data plane repeats the final
-        // status when no origin was contacted. An older agent sends 0.
-        upstream_status: Set(if entry.upstream_status == 0 {
-            None
-        } else {
-            Some(entry.upstream_status as i32)
-        }),
+        // Older agents can repeat the edge status for locally generated responses.
+        upstream_status: Set(
+            if entry.upstream_status == 0
+                || entry.upstream_addr.trim().is_empty()
+            {
+                None
+            } else {
+                Some(entry.upstream_status as i32)
+            },
+        ),
         total_latency_ms: Set(positive_i64(entry.total_latency_ms as i64)),
         cache_status: Set(truncate(&entry.cache_status, MAX_CACHE_STATUS)),
         user_agent: Set(optional(&entry.user_agent)),
@@ -4843,6 +4846,7 @@ mod tests {
     #[test]
     fn upstream_status_keeps_the_origin_and_nulls_old_agents() {
         let entry = LogEntry {
+            upstream_addr: "192.0.2.1:8080".to_string(),
             upstream_status: 502,
             response_status: 502,
             ..Default::default()
@@ -4851,6 +4855,17 @@ mod tests {
         assert!(matches!(
             row.upstream_status,
             sea_orm::ActiveValue::Set(Some(502))
+        ));
+
+        let edge_response = LogEntry {
+            response_status: 429,
+            upstream_status: 429,
+            ..Default::default()
+        };
+        let row = access_log_row(&edge_response, None, None, Utc::now());
+        assert!(matches!(
+            row.upstream_status,
+            sea_orm::ActiveValue::Set(None)
         ));
 
         // Agents that predate the field send 0: leave the column NULL rather

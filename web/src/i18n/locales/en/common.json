@@ -436,7 +436,7 @@
       "noTraffic": "No traffic yet",
       "noTrafficDescription": "Traffic data will appear here once your agents start proxying requests.",
       "topThreatIps": "Top threat IPs",
-      "topThreatIpsDescription": "IPs generating the most blocked requests.",
+      "topThreatIpsDescription": "IPs ranked by the number of block events recorded by PingWAF.",
       "noThreats": "No threats detected",
       "noThreatsDescription": "No blocked requests in the selected time window.",
       "quickActions": "Quick actions",

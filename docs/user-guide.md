@@ -1135,8 +1135,13 @@ rule are described under [Challenges](#challenges-cc-protection).
 **Access Logs**: `Logs → Access`
 - All proxied requests with timing information
 - Filter by status code, path, client IP
+- The response status is what the client received. Upstream status is shown
+  when the log records an origin address and status.
 - Request headers and a body preview (up to 8 KiB by default — `--max-body-log-size`, `0` disables body capture) are stored in PostgreSQL, so requests can be inspected from the dashboard without Elasticsearch. Headers are kept **verbatim**, including `Authorization`, `Cookie` and `Set-Cookie`, so treat the log store as a credential store: restrict database/Elasticsearch access, encrypt their backups, and keep the retention window as short as investigations allow — see [Log Retention](#log-retention).
 - Static-asset requests (path ending in a configured suffix) that triggered no security rule are not recorded when the deployment-wide filter is on — see [Log Retention](#log-retention). Requests that did trigger a rule always appear here
+
+Traffic and threat charts count recorded `block` events. An origin's 403 or
+429 is visible through the HTTP status filter.
 
 #### Unassigned (no Host header) traffic
 

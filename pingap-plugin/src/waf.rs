@@ -2677,8 +2677,7 @@ struct PendingAccess {
 /// Response facts gathered before the access entry is emitted.
 struct ResponseFacts {
     status_code: u32,
-    /// Status the origin returned. Equals `status_code` when the edge answered
-    /// itself (block/challenge/rate limit), per the access-log contract.
+    /// Status the origin returned, or zero if the edge generated the response.
     upstream_status: u32,
     upstream_addr: String,
     upstream_latency_ms: u64,
@@ -2709,7 +2708,7 @@ impl ResponseFacts {
     fn generated(status_code: u32) -> Self {
         Self {
             status_code,
-            upstream_status: status_code,
+            upstream_status: 0,
             upstream_addr: String::new(),
             upstream_latency_ms: 0,
             headers: Vec::new(),
