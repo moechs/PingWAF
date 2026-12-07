@@ -614,6 +614,13 @@
       "allPaths": "All paths",
       "pathMatchType": "Path match",
       "pathRegexHint": "Unanchored regex, case-sensitive by default (use (?i) to ignore case).",
+      "autoBan": {
+        "title": "Automatic WAF bans",
+        "hint": "Each agent counts blocked WAF requests per site and source IP. The IP is banned when it reaches the threshold. Turning this off clears bans from this policy while WAF request blocking continues.",
+        "window_secs": "Counting window (seconds)",
+        "threshold": "Blocked request threshold",
+        "duration_secs": "Ban duration (seconds)"
+      },
       "bodyStageTimeout": "Body inspection timeout (seconds)",
       "bodyStageTimeoutHint": "How long the data plane may hold a request while inspecting its body; on timeout it is allowed through (fail-open). Not a downstream connection timeout.",
       "activeRules": "Active rules",

@@ -567,6 +567,24 @@ enum RowSanitisation {
 /// other violation skips the row and names it in the plan's warnings.
 fn sanitise_restored_row(table: &str, row: &mut Value) -> RowSanitisation {
     match table {
+        "waf_settings" => {
+            let policy = row.get("auto_ban").cloned().and_then(|value| {
+                serde_json::from_value::<pingwaf_proto::WafAutoBan>(value).ok()
+            });
+            if policy.is_some_and(|policy| policy.is_valid()) {
+                RowSanitisation::Keep
+            } else {
+                let policy = if row.get("auto_ban").is_none_or(Value::is_null) {
+                    pingwaf_proto::WafAutoBan::LEGACY
+                } else {
+                    pingwaf_proto::WafAutoBan::RECOMMENDED
+                };
+                row["auto_ban"] = json!(policy);
+                RowSanitisation::Rewritten(
+                    "WAF automatic IP ban policy normalised",
+                )
+            }
+        },
         "rules" => {
             let name = json_key(row, "name").unwrap_or_default();
             let expression = json_key(row, "expression").unwrap_or_default();
@@ -668,6 +686,13 @@ fn compute_change(
 /// historical whole-site scope and works on every agent).
 fn row_scope_requirements(table: &str, row: &Value) -> Vec<ScopeRequirement> {
     match table {
+        "waf_settings" => row
+            .get("auto_ban")
+            .map(crate::api::waf_settings::read_auto_ban)
+            .map(|policy| {
+                crate::api::capabilities::auto_ban_requirements(&policy)
+            })
+            .unwrap_or_default(),
         "site_path_exceptions" => {
             let match_type = json_key(row, "match_type").unwrap_or_default();
             let skip_layers: Vec<String> = row
@@ -1534,7 +1559,7 @@ mod tests {
         let mut row = json!({"id": 1, "anything": "goes"});
         assert_eq!(
             RowSanitisation::Keep,
-            sanitise_restored_row("waf_settings", &mut row)
+            sanitise_restored_row("sites", &mut row)
         );
     }
 

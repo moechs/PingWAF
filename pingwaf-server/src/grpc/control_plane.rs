@@ -40,8 +40,9 @@ use tonic::{Request, Response, Status, Streaming};
 use uuid::Uuid;
 
 use crate::api::capabilities::{
-    attached_scope_requirements, path_exception_requirements, version_supports,
-    ScopeRequirement, MIN_AGENT_CANONICAL_SCOPES,
+    attached_scope_requirements, auto_ban_requirements,
+    path_exception_requirements, version_supports, ScopeRequirement,
+    MIN_AGENT_CANONICAL_SCOPES, MIN_AGENT_WAF_AUTO_BAN,
 };
 use crate::api::keys::{authenticate_api_key, key_allows_agent};
 use crate::api::ssl::cert_status;
@@ -63,6 +64,7 @@ use crate::models::{
     host_sample, ip_access_rules, path_exceptions, security_event, site,
     site_basic_auth, site_certificates, site_oidc, site_ssl,
     site_upstream_pools, tunnel_connector, tunnel_session, tunnel_status,
+    waf_settings,
 };
 
 /// Stream type returned by the server-streaming RPCs.
@@ -318,10 +320,10 @@ impl ControlPlaneService {
             .map(|site| (site.id, site.domain.clone()))
             .collect();
         let version = row.version.as_deref().unwrap_or("unknown");
-        // An agent at or above the strictest requirement can execute every
-        // scope the control plane is able to emit, so skip the five queries
-        // below: this runs on every registration, including every reconnect.
-        if version_supports(version, MIN_AGENT_CANONICAL_SCOPES) {
+        // A current agent supports every policy checked here.
+        if version_supports(version, MIN_AGENT_WAF_AUTO_BAN)
+            && version_supports(version, MIN_AGENT_CANONICAL_SCOPES)
+        {
             return;
         }
 
@@ -341,54 +343,80 @@ impl ControlPlaneService {
             }
         };
 
-        // Only live rows can bite: a disabled exception is neither compiled
-        // nor matched on the edge, so warning about it would be a false alarm
-        // and the log would stop being read.
-        let exceptions = path_exceptions::Entity::find()
-            .filter(path_exceptions::Column::SiteId.is_in(ids.clone()))
-            .filter(path_exceptions::Column::Enabled.eq(true))
+        if let Ok(rows) = waf_settings::Entity::find()
+            .filter(waf_settings::Column::SiteId.is_in(ids.clone()))
             .all(&self.db)
-            .await;
-        if let Ok(exceptions) = exceptions {
-            for exception in exceptions {
-                note(
-                    exception.site_id,
-                    path_exception_requirements(
-                        &exception.match_type,
-                        &exception.skip_layers,
-                    ),
-                );
+            .await
+        {
+            let policies: HashMap<_, _> = rows
+                .iter()
+                .map(|settings| {
+                    (
+                        settings.site_id,
+                        crate::api::waf_settings::read_auto_ban(
+                            &settings.auto_ban,
+                        ),
+                    )
+                })
+                .collect();
+            for &id in &ids {
+                let policy = policies
+                    .get(&id)
+                    .copied()
+                    .unwrap_or(pingwaf_proto::WafAutoBan::RECOMMENDED);
+                note(id, auto_ban_requirements(&policy));
             }
         }
-        // The four access/identity tables share the same optional-scope
-        // shape (`path` + `match_type`), so one macro keeps the gating
-        // identical across them. An empty `path` means whole-site and
-        // imposes no requirement — the pure function handles that.
-        macro_rules! gate_attached {
-            ($entity:ident, $ids:expr) => {
-                if let Ok(rows) = $entity::Entity::find()
-                    .filter($entity::Column::SiteId.is_in($ids))
-                    .filter($entity::Column::Enabled.eq(true))
-                    .all(&self.db)
-                    .await
-                {
-                    for scoped_row in rows {
-                        note(
-                            scoped_row.site_id,
-                            attached_scope_requirements(
-                                Some(&scoped_row.path),
-                                &scoped_row.match_type,
-                            ),
-                        );
-                    }
-                }
-            };
-        }
-        gate_attached!(ip_access_rules, ids.clone());
-        gate_attached!(geo_rules, ids.clone());
-        gate_attached!(site_basic_auth, ids.clone());
-        gate_attached!(site_oidc, ids);
 
+        if !version_supports(version, MIN_AGENT_CANONICAL_SCOPES) {
+            // Only live rows can bite: a disabled exception is neither compiled
+            // nor matched on the edge, so warning about it would be a false alarm
+            // and the log would stop being read.
+            let exceptions = path_exceptions::Entity::find()
+                .filter(path_exceptions::Column::SiteId.is_in(ids.clone()))
+                .filter(path_exceptions::Column::Enabled.eq(true))
+                .all(&self.db)
+                .await;
+            if let Ok(exceptions) = exceptions {
+                for exception in exceptions {
+                    note(
+                        exception.site_id,
+                        path_exception_requirements(
+                            &exception.match_type,
+                            &exception.skip_layers,
+                        ),
+                    );
+                }
+            }
+            // The four access/identity tables share the same optional-scope
+            // shape (`path` + `match_type`), so one macro keeps the gating
+            // identical across them. An empty `path` means whole-site and
+            // imposes no requirement — the pure function handles that.
+            macro_rules! gate_attached {
+                ($entity:ident, $ids:expr) => {
+                    if let Ok(rows) = $entity::Entity::find()
+                        .filter($entity::Column::SiteId.is_in($ids))
+                        .filter($entity::Column::Enabled.eq(true))
+                        .all(&self.db)
+                        .await
+                    {
+                        for scoped_row in rows {
+                            note(
+                                scoped_row.site_id,
+                                attached_scope_requirements(
+                                    Some(&scoped_row.path),
+                                    &scoped_row.match_type,
+                                ),
+                            );
+                        }
+                    }
+                };
+            }
+            gate_attached!(ip_access_rules, ids.clone());
+            gate_attached!(geo_rules, ids.clone());
+            gate_attached!(site_basic_auth, ids.clone());
+            gate_attached!(site_oidc, ids);
+        }
         // Keep only requirements this agent cannot satisfy.
         gaps.retain(|(min, _), _| !version_supports(version, min));
         if gaps.is_empty() {

@@ -2515,7 +2515,8 @@ Patch semantics: omitted fields keep their current value.
   "monitor_categories": ["sqli"],
   "monitor_stacks": ["java"],
   "monitor_managed_rules": ["930120"],
-  "body_stage_timeout_secs": 10
+  "body_stage_timeout_secs": 10,
+  "auto_ban": { "enabled": true, "window_secs": 60, "threshold": 5, "duration_secs": 300 }
 }
 ```
 
@@ -2573,6 +2574,21 @@ client hold a connection. Keeping it small is therefore the security-relevant
 direction — 30s is the ceiling because holding a body longer than that turns
 every slowloris-style client into a connection-exhaustion vector.
 
+#### `auto_ban`
+
+Optional site policy for automatic source-IP bans after WAF request blocks.
+Submit all four fields when updating it. `window_secs` accepts 1–600,
+`threshold` accepts 1–100, and `duration_secs` accepts 1–86400. Each agent
+counts final WAF block verdicts per site and source IP in a rolling window.
+The request that reaches the threshold creates a ban. Requests refused by
+an active ban do not extend it. The setting leaves request blocking, rate
+limiting and manual blocks independent.
+
+New sites start disabled with values `60`, `5`, and `300`. Upgrading an
+existing site preserves the historical one-hit, 600-second ban. Changing
+that behavior requires Agent 0.33.30 or newer on the site's serving nodes.
+Disabling automatic bans clears the site's WAF-originated bans and counters.
+
 **Response (200)** — the same fields on `GET` and `PUT`:
 
 ```json
@@ -2585,6 +2601,7 @@ every slowloris-style client into a connection-exhaustion vector.
   "monitor_stacks": ["java"],
   "monitor_managed_rules": ["930120"],
   "body_stage_timeout_secs": 30,
+  "auto_ban": { "enabled": false, "window_secs": 60, "threshold": 5, "duration_secs": 300 },
   "created_at": "2025-01-01T00:00:00Z",
   "updated_at": "2025-01-01T00:00:00Z"
 }

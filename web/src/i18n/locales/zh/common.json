@@ -614,6 +614,13 @@
       "allPaths": "全站",
       "pathMatchType": "匹配方式",
       "pathRegexHint": "未锚定匹配、默认区分大小写（可用 (?i) 忽略）。",
+      "autoBan": {
+        "title": "WAF 自动封禁",
+        "hint": "每个节点按站点和来源 IP 统计实际被 WAF 拦截的请求。达到阈值才封禁来源 IP。关闭后 WAF 仍拦截违规请求，并清除本策略的现有封禁。",
+        "window_secs": "计数窗口（秒）",
+        "threshold": "拦截次数阈值",
+        "duration_secs": "封禁时长（秒）"
+      },
       "bodyStageTimeout": "请求体检查超时（秒）",
       "bodyStageTimeoutHint": "数据面检查请求体时最多扣留的时长，超时后放行（fail-open）。这不是下游连接超时。",
       "activeRules": "活跃规则",

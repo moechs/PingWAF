@@ -728,6 +728,13 @@ export const WAF_CATEGORIES: WafCategory[] = [
 
 export const WAF_STACKS: WafStack[] = ['java', 'php', 'python', 'node']
 
+export interface WafAutoBan {
+  enabled: boolean
+  window_secs: number
+  threshold: number
+  duration_secs: number
+}
+
 /** `models::waf_settings::Model` — the persisted site-level grading knobs. */
 export interface WafSettings {
   id: string
@@ -741,6 +748,7 @@ export interface WafSettings {
   advanced_mode: boolean
   /** Body-stage inspection budget in seconds (1-30); 0/missing means 30. */
   body_stage_timeout_secs: number
+  auto_ban: WafAutoBan
   monitor_categories: WafCategory[] | string[]
   monitor_stacks: WafStack[] | string[]
   monitor_managed_rules: string[]
@@ -758,6 +766,7 @@ export interface UpdateWafSettingsRequest {
   paranoia_level?: number
   advanced_mode?: boolean
   body_stage_timeout_secs?: number
+  auto_ban?: WafAutoBan
   monitor_categories?: string[]
   monitor_stacks?: string[]
   monitor_managed_rules?: string[]

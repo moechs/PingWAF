@@ -1211,6 +1211,13 @@ fn waf_config_to_proto(
     let enabled = waf_enabled;
 
     WafConfig {
+        auto_ban: Some(
+            settings
+                .map(|row| {
+                    crate::api::waf_settings::read_auto_ban(&row.auto_ban)
+                })
+                .unwrap_or(pingwaf_proto::WafAutoBan::RECOMMENDED),
+        ),
         enabled,
         mode,
         // Detection sensitivity is a site-level setting; it is deliberately
@@ -2894,6 +2901,7 @@ mod tests {
             monitor_stacks: stacks,
             monitor_managed_rules: managed_rules,
             body_stage_timeout_secs: DEFAULT_BODY_STAGE_TIMEOUT_SECS,
+            auto_ban: serde_json::json!(pingwaf_proto::WafAutoBan::RECOMMENDED),
             created_at: Utc::now(),
             updated_at: Utc::now(),
         }

@@ -10,6 +10,14 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Added
+
+- **Per-site automatic WAF IP bans.** Configure the hit threshold, counting
+  window, and ban duration independently of request blocking. Existing sites
+  keep the one-hit, 600-second behavior until changed. New sites start with
+  automatic bans disabled. Changing the policy requires an Agent that supports
+  the configuration.
+
 ### Fixed
 
 - **Block analytics use recorded security decisions.** Threat IPs, traffic

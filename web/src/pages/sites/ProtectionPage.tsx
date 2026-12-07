@@ -36,6 +36,7 @@ import { ManagedRulesPanel } from './ManagedRulesPanel'
 import { CustomRulesPanel } from './CustomRulesPanel'
 import { MitigationPanel } from './MitigationPanel'
 import { PathExceptionsPanel } from './PathExceptionsPanel'
+import { WafAutoBanCard } from './WafAutoBanCard'
 import {
   BODY_STAGE_TIMEOUT_DEFAULT,
   BODY_STAGE_TIMEOUT_MAX,
@@ -374,6 +375,15 @@ export function ProtectionPage() {
                 pending={updateSettings.isPending}
                 onCommit={(secs) => updateSettings.mutate({ body_stage_timeout_secs: secs })}
               />
+              {settings?.auto_ban && (
+                <WafAutoBanCard
+                  key={`${siteId}:${JSON.stringify(settings.auto_ban)}`}
+                  policy={settings.auto_ban}
+                  canWrite={canWrite}
+                  pending={updateSettings.isPending}
+                  onSave={(auto_ban) => updateSettings.mutate({ auto_ban })}
+                />
+              )}
               <ObservationModeCard />
             </div>
           </section>

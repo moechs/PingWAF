@@ -5879,6 +5879,7 @@ version = "0.33.29"
 dependencies = [
  "prost",
  "prost-types",
+ "serde",
  "tonic",
  "tonic-prost",
  "tonic-prost-build",

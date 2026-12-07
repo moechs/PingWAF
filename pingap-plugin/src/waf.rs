@@ -761,7 +761,7 @@ struct SiteContext {
     /// The site's engine mode. WAF auto-blocks produced while the site was
     /// in block mode are skipped once the site leaves it (monitor/off) so a
     /// mode switch is never overridden by stale edge refusals.
-    waf_mode: Option<CacheWafMode>,
+    waf_auto_ban_enforcing: bool,
     /// Site-level deep body inspection (advanced mode): inspect request
     /// bodies even when the plugin-level `inspect_body` switch is off.
     inspect_body: bool,
@@ -819,7 +819,13 @@ impl SiteContext {
             basic_auth,
             paused: site_rules.is_paused(),
             observation_mode: site_rules.observation_mode,
-            waf_mode: waf_cfg.map(|cfg| cfg.mode),
+            waf_auto_ban_enforcing: waf_cfg.is_some_and(|cfg| {
+                cfg.enabled
+                    && cfg.mode == CacheWafMode::Block
+                    && cfg.auto_ban.is_none_or(|policy| {
+                        policy.enabled && policy.is_valid()
+                    })
+            }),
             inspect_body: waf_cfg
                 .filter(|cfg| cfg.enabled && cfg.mode != CacheWafMode::Off)
                 .is_some_and(|cfg| cfg.advanced_mode),
@@ -2979,10 +2985,6 @@ pub const PENDING_ACCESS_SWEEP_TTL: Duration = Duration::from_secs(45);
 /// `handle_response`) are evicted once they outlive this window.
 const PENDING_ACCESS_TTL: Duration = Duration::from_secs(60);
 
-/// Default edge refusal window after a WAF block verdict: repeat requests
-/// from the same client are dropped before the engine runs again.
-const WAF_AUTO_BLOCK_SECS: u64 = 600;
-
 /// Outstanding request-facts entries are capped: each carries up to 64 KiB
 /// of body prefix (and header vectors), so an unbounded map is a direct
 /// OOM lever on a small host. At the cap expired entries are evicted first;
@@ -4770,7 +4772,7 @@ impl WafPlugin {
             },
             _ => {},
         }
-        let verdict = match choice {
+        let mut verdict = match choice {
             EngineChoice::Site(engine) => engine.inspect(request_data),
             EngineChoice::Base => {
                 let guard =
@@ -4952,6 +4954,31 @@ impl WafPlugin {
             return VerdictOutcome::Deferred;
         }
         let rule_name = rule_name_of(&verdict);
+        let blocked_response = (verdict.action == WafAction::Block)
+            .then(|| block_page(request_id, &verdict.details));
+        if blocked_response.is_some()
+            && let Some(agent) = agent
+        {
+            let reason = if rule_name.is_empty() {
+                verdict
+                    .enforced_rule_id
+                    .as_deref()
+                    .or_else(|| {
+                        verdict.matched_rules.first().map(String::as_str)
+                    })
+                    .unwrap_or("WAF block verdict")
+            } else {
+                &rule_name
+            };
+            if let Some(detail) = agent.rule_cache.record_waf_block(
+                site_id,
+                &request_data.client_ip,
+                reason,
+            ) {
+                verdict.details.push_str("; auto_ban_created=true ");
+                verdict.details.push_str(&detail);
+            }
+        }
         Self::log_event(
             site_id,
             request_id,
@@ -4961,19 +4988,8 @@ impl WafPlugin {
             &rule_name,
             Self::engine_event_type(&verdict),
         );
-        let (response, challenged) = if verdict.action == WafAction::Block {
-            // Auto-block the client for a grace window: repeat requests are
-            // refused at the edge (see the entry check above) instead of
-            // running the engine every time.
-            if let Some(agent) = agent {
-                agent.block_ip(
-                    site_id,
-                    &request_data.client_ip,
-                    Some(Duration::from_secs(WAF_AUTO_BLOCK_SECS)),
-                    &format!("waf: {rule_name}"),
-                );
-            }
-            (block_page(request_id, &verdict.details), false)
+        let (response, challenged) = if let Some(response) = blocked_response {
+            (response, false)
         } else {
             if skip_challenge {
                 // The path exception exempts this request from challenges.
@@ -5531,9 +5547,9 @@ impl Plugin for WafPlugin {
             && let Some(agent) = &agent
         {
             let waf_blocks_suppressed = observe
-                || context.as_ref().is_some_and(|site| {
-                    site.waf_mode != Some(CacheWafMode::Block)
-                });
+                || context
+                    .as_ref()
+                    .is_some_and(|site| !site.waf_auto_ban_enforcing);
             if let Some(reason) =
                 agent.blocked_reason(&site_id, &request_data.client_ip)
                 && !(waf_blocks_suppressed && reason.starts_with("waf: "))
@@ -7088,6 +7104,7 @@ ml_threshold = 0.75
             rce_detection: true,
             lfi_detection: true,
             ssrf_detection: true,
+            auto_ban: None,
             bot_detection: true,
             custom_rules: Vec::new(),
             managed_overrides: Vec::new(),
@@ -7228,12 +7245,12 @@ ml_threshold = 0.75
             vec![custom_rule("block-it", CacheWafMode::Block, "blocked")];
         let rules = site_rules(Some(cfg));
         let ctx = SiteContext::build(&rules);
-        assert_eq!(ctx.waf_mode, Some(CacheWafMode::Monitor));
+        assert!(!ctx.waf_auto_ban_enforcing);
         assert!(matches!(ctx.choice(&rules), EngineChoice::Site(_)));
 
         let no_posture = site_rules(None);
         let base = SiteContext::build(&no_posture);
-        assert_eq!(base.waf_mode, None);
+        assert!(!base.waf_auto_ban_enforcing);
         assert!(matches!(base.choice(&no_posture), EngineChoice::Base));
     }
 
@@ -8148,6 +8165,7 @@ inspect_body = true"###,
     /// mode (0=off, 1=monitor, 2=block).
     async fn install_agent_with_site_mode(
         waf_mode: i32,
+        auto_ban: Option<proto::WafAutoBan>,
     ) -> (
         tokio::sync::MutexGuard<'static, ()>,
         Arc<PingWafAgent>,
@@ -8171,6 +8189,17 @@ inspect_body = true"###,
                         waf: Some(proto::WafConfig {
                             enabled: true,
                             mode: waf_mode,
+                            auto_ban,
+                            custom_rules: vec![proto::WafRule {
+                                id: "auto-ban-test".into(),
+                                name: "Auto ban test".into(),
+                                expression: r#"http.request.uri.path eq "/waf-auto-ban-test""#.into(),
+                                action: proto::WafAction::Block as i32,
+                                mode: proto::WafMode::Block as i32,
+                                severity: 1,
+                                enabled: true,
+                                ..Default::default()
+                            }],
                             ..Default::default()
                         }),
                         ..Default::default()
@@ -8193,7 +8222,7 @@ inspect_body = true"###,
     /// not keep refusing clients. Rate-limit blocks keep enforcing.
     #[tokio::test]
     async fn test_waf_auto_block_skipped_in_site_monitor_mode() {
-        let (_guard, agent, _dir) = install_agent_with_site_mode(1).await; // monitor
+        let (_guard, agent, _dir) = install_agent_with_site_mode(1, None).await; // monitor
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )
@@ -8274,7 +8303,7 @@ inspect_body = true"###,
     /// against.
     #[tokio::test]
     async fn test_waf_auto_block_enforced_in_block_mode() {
-        let (_guard, agent, _dir) = install_agent_with_site_mode(2).await; // block
+        let (_guard, agent, _dir) = install_agent_with_site_mode(2, None).await; // block
         let plugin = WafPlugin::new(
             &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
         )
@@ -8287,6 +8316,43 @@ inspect_body = true"###,
             panic!("expected the auto-block to answer");
         };
         assert_eq!(http::StatusCode::FORBIDDEN, resp.status);
+    }
+
+    #[tokio::test]
+    async fn test_waf_auto_ban_threshold_and_unblock() {
+        let policy = proto::WafAutoBan {
+            enabled: true,
+            threshold: 2,
+            ..proto::WafAutoBan::RECOMMENDED
+        };
+        let (_guard, agent, _dir) =
+            install_agent_with_site_mode(2, Some(policy)).await;
+        let cache = &agent.rule_cache;
+        let ip = "203.0.113.7";
+        let plugin = WafPlugin::new(
+            &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
+        )
+        .unwrap();
+        let send_match =
+            || run_path_request_from(&plugin, "/waf-auto-ban-test", ip);
+        assert!(
+            matches!(send_match().await, RequestPluginResult::Respond(resp) if resp.status == http::StatusCode::FORBIDDEN)
+        );
+        assert!(!cache.is_ip_blocked("site-1", ip));
+        assert!(
+            matches!(send_match().await, RequestPluginResult::Respond(resp) if resp.status == http::StatusCode::FORBIDDEN)
+        );
+        let expiry = cache.blocked_expires_at("site-1", ip);
+        assert!(expiry.flatten().is_some());
+        assert!(
+            matches!(run_request(&plugin, ip).await, RequestPluginResult::Respond(resp) if resp.status == http::StatusCode::FORBIDDEN)
+        );
+        assert_eq!(cache.blocked_expires_at("site-1", ip), expiry);
+        cache.unblock_ip("site-1", ip);
+        assert!(
+            matches!(send_match().await, RequestPluginResult::Respond(resp) if resp.status == http::StatusCode::FORBIDDEN)
+        );
+        assert!(!cache.is_ip_blocked("site-1", ip));
     }
 
     /// Builds one request with an explicit path and optional cookie header.

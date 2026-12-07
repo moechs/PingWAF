@@ -1124,6 +1124,15 @@ The compiled challenge scripts are injected at
 `{{ challenge_scripts | safe }}`; the required DOM ids and the no-`<script>`
 rule are described under [Challenges](#challenges-cc-protection).
 
+### Automatic bans after WAF blocks
+
+Under **Site → Protection → WAF**, configure how many blocked requests from
+one source IP trigger a temporary ban. Each Agent counts blocks for the site
+over the configured window. A ban expires at the configured time even if more
+requests arrive while it is active. Upgrade existing Agents before changing
+the policy. Existing sites keep the previous 600-second ban after one block
+until you change the settings. New sites start with automatic bans disabled.
+
 ## Log Management
 
 ### Viewing Logs
