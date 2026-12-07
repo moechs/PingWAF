@@ -14,9 +14,9 @@ const intro = {
     primary: { label: "5 分钟上手", path: "/quickstart/" },
     secondary: { label: "阅读文档", path: "/docs/" },
     stats: [
-      { value: "4 个阶段", label: "归一化 → 签名 → 表达式 → 评分" },
-      { value: "7 个 RPC", label: "控制面 gRPC 协议" },
-      { value: "5 家服务商", label: "DNS-01 ACME 集成" },
+      { value: "私有部署", label: "Cloudflare 级防护，运行在你自己的环境" },
+      { value: "混合云架构", label: "集中控制面，分布式边缘 Agent" },
+      { value: "中大型企业", label: "多站点、多团队与合规审计就绪" },
     ],
     pills: [
       { icon: "shield-check", text: "SQLi · XSS · RCE · 路径穿越" },
@@ -44,9 +44,9 @@ const intro = {
       note: "站点、规则、配置快照与审计记录。",
     },
     {
-      value: "gRPC",
-      label: "规则热同步",
-      note: "双向流推送，进程无需重启。",
+      value: "PQC",
+      label: "支持后量子密码算法",
+      note: "TLS 1.3 支持 X25519MLKEM768，提前抵御量子计算威胁。",
     },
     {
       value: "96.6%",

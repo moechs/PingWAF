@@ -14,9 +14,9 @@ const intro = {
     primary: { label: "Start in 5 minutes", path: "/quickstart/" },
     secondary: { label: "Read the docs", path: "/docs/" },
     stats: [
-      { value: "4 phases", label: "Normalize → signatures → expressions → score" },
-      { value: "7 RPCs", label: "gRPC control-plane protocol" },
-      { value: "5 providers", label: "DNS-01 ACME integrations" },
+      { value: "Self-hosted", label: "Cloudflare-class protection on infrastructure you own" },
+      { value: "Hybrid cloud", label: "Central control plane, distributed edge agents" },
+      { value: "Enterprise", label: "Multi-site, multi-team and audit-ready" },
     ],
     pills: [
       { icon: "shield-check", text: "SQLi · XSS · RCE · traversal" },
@@ -44,9 +44,9 @@ const intro = {
       note: "Sites, rules, config snapshots and audit trail.",
     },
     {
-      value: "gRPC",
-      label: "Hot rule synchronisation",
-      note: "Bidirectional streams, no process restarts.",
+      value: "PQC",
+      label: "Post-quantum cryptography",
+      note: "TLS 1.3 with X25519MLKEM768, ready for the quantum transition.",
     },
     {
       value: "96.6%",
