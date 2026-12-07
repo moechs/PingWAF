@@ -10,6 +10,19 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.31] — 2026-12-08
+
+### Changed
+
+- **Console and site authentication are separate navigation domains.** The
+  former Account page is split into **Platform → Console auth** (dashboard
+  accounts), **Security Assets → Site auth** (site identity providers and
+  visitor accounts) and **Platform → API keys**. `/account` and its old
+  section hashes redirect to the matching page, with non-administrators sent
+  to their own API keys. The site access tab is now **Sign-in**, and its
+  "local account" wording is now **site visitor account**. No API, database
+  or session changes.
+
 ## [PingWAF 0.33.30] — 2026-12-07
 
 ### Added
