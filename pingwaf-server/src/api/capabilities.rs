@@ -60,6 +60,12 @@ pub fn auto_ban_requirements(
     }]
 }
 
+/// First release that supports scoped WAF rule exceptions.
+pub const WAF_RULE_EXCEPTION_REQUIREMENT: ScopeRequirement = ScopeRequirement {
+    min: "0.33.30",
+    label: "WAF rule exceptions",
+};
+
 /// First agent version that understands the compact IP-group bundle: the
 /// ranges arrive once in `SiteConfig.ip_groups` and each site references them
 /// by key, instead of repeating a large global group in every site bundle.
@@ -350,6 +356,13 @@ mod tests {
         assert_eq!(requirements.len(), 1);
         assert!(!version_supports("0.33.29", requirements[0].min));
         assert!(version_supports("0.33.30", requirements[0].min));
+    }
+
+    #[test]
+    fn rule_exceptions_require_the_first_supporting_agent_release() {
+        let minimum = WAF_RULE_EXCEPTION_REQUIREMENT.min;
+        assert!(!version_supports("0.33.29", minimum));
+        assert!(version_supports("0.33.30", minimum));
     }
 
     #[test]

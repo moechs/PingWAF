@@ -592,6 +592,21 @@ fn sanitise_restored_row(table: &str, row: &mut Value) -> RowSanitisation {
             let rule_mode = json_key(row, "mode").unwrap_or_default();
             let severity =
                 row.get("severity").and_then(Value::as_i64).unwrap_or(3) as i32;
+            if let Some(target) =
+                row.get("skip_rule_id").filter(|value| !value.is_null())
+            {
+                if !target.as_str().is_some_and(|id| !id.is_empty())
+                    || row
+                        .get("managed_rule_id")
+                        .is_some_and(|id| !id.is_null())
+                    || rule_action != "log"
+                    || rule_mode != "monitor"
+                {
+                    return RowSanitisation::Skip(
+                        "invalid scoped WAF rule exception".into(),
+                    );
+                }
+            }
             match check_rule_fields(
                 &name,
                 &expression,
@@ -693,6 +708,15 @@ fn row_scope_requirements(table: &str, row: &Value) -> Vec<ScopeRequirement> {
                 crate::api::capabilities::auto_ban_requirements(&policy)
             })
             .unwrap_or_default(),
+        "rules"
+            if row.get("skip_rule_id").and_then(Value::as_str).is_some()
+                && row
+                    .get("enabled")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true) =>
+        {
+            vec![crate::api::capabilities::WAF_RULE_EXCEPTION_REQUIREMENT]
+        },
         "site_path_exceptions" => {
             let match_type = json_key(row, "match_type").unwrap_or_default();
             let skip_layers: Vec<String> = row

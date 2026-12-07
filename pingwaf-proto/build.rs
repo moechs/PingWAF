@@ -73,6 +73,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "WafAutoBan",
             "#[derive(serde::Serialize, serde::Deserialize)]",
         )
+        .type_attribute(
+            "WafRuleException",
+            "#[derive(serde::Serialize, serde::Deserialize)]",
+        )
         .compile_protos(&protos, &includes)?;
 
     Ok(())

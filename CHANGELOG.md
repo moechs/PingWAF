@@ -12,11 +12,17 @@ verbatim for reference and attribution, and is not maintained here.
 
 ### Added
 
+### Added
+
 - **Per-site automatic WAF IP bans.** Configure the hit threshold, counting
   window, and ban duration independently of request blocking. Existing sites
   keep the one-hit, 600-second behavior until changed. New sites start with
   automatic bans disabled. Changing the policy requires an Agent that supports
   the configuration.
+- **Rule-scoped WAF exceptions from security events.** Open Quick Allow from
+  a WAF block event and review the linked rule and request conditions before
+  saving an exception. Matching requests skip the selected rule. Other WAF
+  checks still apply.
 
 ### Fixed
 

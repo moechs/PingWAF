@@ -137,6 +137,7 @@ mod m20240101_000122_site_response_compression;
 mod m20240101_000123_backfill_certificate_metadata;
 mod m20240101_000124_backfill_certificate_domains;
 mod m20240101_000125_waf_auto_ban;
+mod m20240101_000126_waf_rule_exceptions;
 
 use sea_orm_migration::prelude::*;
 
@@ -284,6 +285,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20240101_000123_backfill_certificate_metadata::Migration),
             Box::new(m20240101_000124_backfill_certificate_domains::Migration),
             Box::new(m20240101_000125_waf_auto_ban::Migration),
+            Box::new(m20240101_000126_waf_rule_exceptions::Migration),
         ]
     }
 }
@@ -295,7 +297,7 @@ mod tests {
     #[test]
     fn migrations_are_ordered_and_unique() {
         let migrations = Migrator::migrations();
-        assert_eq!(migrations.len(), 125);
+        assert_eq!(migrations.len(), 126);
         let names: Vec<String> =
             migrations.iter().map(|m| m.name().to_owned()).collect();
         let mut sorted = names.clone();

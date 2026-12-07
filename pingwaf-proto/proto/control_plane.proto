@@ -833,6 +833,9 @@ message WafConfig {
   uint32 body_stage_timeout_secs = 45;
   // Absent on older control planes, whose implicit policy was 1 hit / 600s.
   WafAutoBan auto_ban = 46;
+  // Separate from custom_rules so older agents can never interpret a
+  // scoped exception as an unconditional WAF allow.
+  repeated WafRuleException rule_exceptions = 47;
 }
 
 message WafAutoBan {
@@ -840,6 +843,11 @@ message WafAutoBan {
   uint32 window_secs = 2;
   uint32 threshold = 3;
   uint32 duration_secs = 4;
+}
+
+message WafRuleException {
+  string target_rule_id = 1;
+  string expression = 2;
 }
 
 enum WafMode {

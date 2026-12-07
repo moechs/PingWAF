@@ -1140,6 +1140,11 @@ until you change the settings. New sites start with automatic bans disabled.
 **Security Events**: `Logs → Security`
 - Filtered by site, rule, action, time range
 - Shows matched rule, client IP, request details
+- Use **Quick Allow** on a WAF block event with an identified rule to create
+  an exception. Review the rule name and prefilled request conditions before
+  saving. Matching requests skip that rule. Other WAF checks still apply.
+  Manage the saved exception in the site's custom rules list. Upgrade the
+  serving Agents before creating exceptions.
 
 **Access Logs**: `Logs → Access`
 - All proxied requests with timing information

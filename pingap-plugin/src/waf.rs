@@ -847,12 +847,15 @@ impl SiteContext {
             allow_rules_need_body: waf_cfg
                 .filter(|cfg| cfg.enabled && cfg.mode != CacheWafMode::Off)
                 .is_some_and(|cfg| {
-                    cfg.custom_rules.iter().any(|rule| {
-                        rule.enabled
+                    cfg.rule_exceptions
+                        .iter()
+                        .any(|rule| rule.expression.contains("request.body"))
+                        || cfg.custom_rules.iter().any(|rule| {
+                            rule.enabled
                             && rule.action == CacheWafAction::Allow
                             // Also covers the canonical `http.request.body`.
                             && rule.expression.contains("request.body")
-                    })
+                        })
                 }),
         }
     }
@@ -4071,6 +4074,21 @@ fn build_site_engine(
             r.mode
         }
     };
+    let mut rule_exceptions: HashMap<String, Vec<Expression>> = HashMap::new();
+    for exception in &cfg.rule_exceptions {
+        match parse_expression(&exception.expression).and_then(|mut expr| {
+            expr.resolve_ip_groups(ip_groups)?;
+            Ok(expr)
+        }) {
+            Ok(expr) => rule_exceptions
+                .entry(exception.target_rule_id.clone())
+                .or_default()
+                .push(expr),
+            Err(err) => {
+                warn!(target = %exception.target_rule_id, %err, "WAF rule exception could not be compiled")
+            },
+        }
+    }
     let monitor_custom_rules: std::collections::HashSet<String> = cfg
         .custom_rules
         .iter()
@@ -4153,6 +4171,7 @@ fn build_site_engine(
             .map(|o| o.rule_id.clone())
             .collect(),
         monitor_custom_rules,
+        rule_exceptions,
         threshold: if cfg.anomaly_threshold > 0 {
             cfg.anomaly_threshold
         } else {
@@ -5166,6 +5185,7 @@ impl TryFrom<&PluginConf> for WafPlugin {
             disabled_managed_rules: Default::default(),
             // Standalone mode has no custom rules to downgrade.
             monitor_custom_rules: Default::default(),
+            rule_exceptions: Default::default(),
             threshold: anomaly_threshold,
             paranoia_level,
             max_decode_layers: 3,
@@ -7108,6 +7128,7 @@ ml_threshold = 0.75
             bot_detection: true,
             custom_rules: Vec::new(),
             managed_overrides: Vec::new(),
+            rule_exceptions: Vec::new(),
             ml_enabled: false,
             ml_model_path: String::new(),
             ml_threshold: 0.0,

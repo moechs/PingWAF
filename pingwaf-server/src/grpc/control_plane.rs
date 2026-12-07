@@ -43,6 +43,7 @@ use crate::api::capabilities::{
     attached_scope_requirements, auto_ban_requirements,
     path_exception_requirements, version_supports, ScopeRequirement,
     MIN_AGENT_CANONICAL_SCOPES, MIN_AGENT_WAF_AUTO_BAN,
+    WAF_RULE_EXCEPTION_REQUIREMENT,
 };
 use crate::api::keys::{authenticate_api_key, key_allows_agent};
 use crate::api::ssl::cert_status;
@@ -61,10 +62,10 @@ use crate::grpc::registry::{
 use crate::models::{
     access_log, action, agent, agent_blocked_ip, agent_metric, agent_sites,
     agent_status, api_key, certificate_events, certificate_links, geo_rules,
-    host_sample, ip_access_rules, path_exceptions, security_event, site,
-    site_basic_auth, site_certificates, site_oidc, site_ssl,
-    site_upstream_pools, tunnel_connector, tunnel_session, tunnel_status,
-    waf_settings,
+    host_sample, ip_access_rules, path_exceptions, rules::rules,
+    security_event, site, site_basic_auth, site_certificates, site_oidc,
+    site_ssl, site_upstream_pools, tunnel_connector, tunnel_session,
+    tunnel_status, waf_settings,
 };
 
 /// Stream type returned by the server-streaming RPCs.
@@ -320,8 +321,11 @@ impl ControlPlaneService {
             .map(|site| (site.id, site.domain.clone()))
             .collect();
         let version = row.version.as_deref().unwrap_or("unknown");
+        let supports_rule_exceptions =
+            version_supports(version, WAF_RULE_EXCEPTION_REQUIREMENT.min);
         // A current agent supports every policy checked here.
         if version_supports(version, MIN_AGENT_WAF_AUTO_BAN)
+            && supports_rule_exceptions
             && version_supports(version, MIN_AGENT_CANONICAL_SCOPES)
         {
             return;
@@ -343,6 +347,8 @@ impl ControlPlaneService {
             }
         };
 
+        // Per-site automatic ban policy: the legacy one-hit/600s behavior is
+        // supported by every agent, a configured policy is not.
         if let Ok(rows) = waf_settings::Entity::find()
             .filter(waf_settings::Column::SiteId.is_in(ids.clone()))
             .all(&self.db)
@@ -365,6 +371,23 @@ impl ControlPlaneService {
                     .copied()
                     .unwrap_or(pingwaf_proto::WafAutoBan::RECOMMENDED);
                 note(id, auto_ban_requirements(&policy));
+            }
+        }
+
+        if !supports_rule_exceptions {
+            let exceptions = rules::Entity::find()
+                .filter(rules::Column::SiteId.is_in(ids.clone()))
+                .filter(rules::Column::Enabled.eq(true))
+                .filter(rules::Column::SkipRuleId.is_not_null())
+                .all(&self.db)
+                .await;
+            if let Ok(exceptions) = exceptions {
+                for exception in exceptions {
+                    note(
+                        exception.site_id,
+                        vec![WAF_RULE_EXCEPTION_REQUIREMENT],
+                    );
+                }
             }
         }
 

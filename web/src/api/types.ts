@@ -624,6 +624,8 @@ export interface Rule {
    * URL/expression are read-only — the dialog must not submit other fields.
    */
   managed_rule_id?: string | null
+  skip_rule_id?: string | null
+  skip_rule_name?: string | null
   group_id: string | null
   site_id: string
   name: string
@@ -654,6 +656,7 @@ export interface UpdateGroupRequest {
 }
 
 export interface CreateRuleRequest {
+  skip_rule_id?: string
   name: string
   group_id?: string | null
   description?: string | null

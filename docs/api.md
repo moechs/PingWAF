@@ -2839,6 +2839,14 @@ Create a rule.
 }
 ```
 
+To create a scoped exception, send `skip_rule_id` with the ID of a blocking
+custom rule on the same site or the stable ID of a blocking managed rule.
+Use `expression` for the match conditions, `action: "log"` and
+`mode: "monitor"`. Matching requests skip only the specified rule. Other
+rules and the engine's independent score and signature checks remain active.
+The exception uses the same edit, enable and delete endpoints as custom
+rules. Its target is immutable. This feature requires Agent 0.33.30 or newer.
+
 ### GET /sites/{site_id}/rules/{rule_id}
 
 Get rule details.
