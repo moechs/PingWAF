@@ -134,7 +134,10 @@
       "trafficLogs": "トラフィックとログ",
       "securityAssets": "セキュリティ資産",
       "platform": "プラットフォーム"
-    }
+    },
+    "adminAuth": "コンソール認証",
+    "siteAuth": "サイト認証",
+    "apiKeys": "API キー"
   },
   "sidebar": {
     "collapse": "折りたたむ",
@@ -2254,11 +2257,12 @@
       "authMode": "サインイン方式",
       "authModeHint": "このサイトで訪問者がどのように認証するか。",
       "authMode_oidc": "ID プロバイダーのみ",
-      "authMode_local": "ローカルアカウントのみ",
-      "authMode_both": "ローカルアカウント + ID プロバイダー",
+      "authMode_local": "サイト訪問者アカウントのみ",
+      "authMode_both": "サイト訪問者アカウント + ID プロバイダー",
       "authModeDetail_oidc": "すべての訪問者は ID プロバイダーへ送られてサインインします。",
-      "authModeDetail_local": "訪問者はこのデプロイのアカウントでサインインし、プルーフオブワーク検証を受けます。",
-      "authModeDetail_both": "ログインページにローカルフォームと ID プロバイダーへのリンクの両方を表示します。"
+      "authModeDetail_local": "訪問者はこのデプロイのサイト訪問者アカウントでサインインし、プルーフオブワーク検証を受けます。",
+      "authModeDetail_both": "ログインページにサイト訪問者フォームと ID プロバイダーへのリンクの両方を表示します。",
+      "manageProviders": "ID プロバイダーを管理"
     },
     "account": {
       "title": "API キーとユーザー",
@@ -2922,7 +2926,7 @@
       "tabIpRules": "IP ルール",
       "tabGeo": "地域制限",
       "tabBasicAuth": "Basic 認証",
-      "tabOidc": "OIDC 認証"
+      "tabOidc": "サインイン認証"
     },
     "configVersions": {
       "title": "設定バージョン",
@@ -3526,6 +3530,19 @@
       "trustNote": "受信 XFF を信頼するかは「プロキシヘッダーを信頼」設定で決まります。無効時は TCP ピアがクライアント IP です。",
       "saved": "転送ヘッダーを更新しました",
       "saveFailed": "転送ヘッダーを更新できませんでした"
+    },
+    "adminAuth": {
+      "title": "コンソール認証",
+      "description": "このコンソールにサインインできるアカウントと ID を管理します。"
+    },
+    "siteAuth": {
+      "title": "サイト認証",
+      "description": "保護されたサイトが使用する ID プロバイダーと訪問者アカウント。",
+      "quickNav": "クイックナビゲーション"
+    },
+    "apiKeys": {
+      "title": "API キー",
+      "description": "エージェントと連携用の API 認証情報を管理します。"
     }
   },
   "challengeLevels": {

@@ -134,7 +134,10 @@
       "trafficLogs": "流量与日志",
       "securityAssets": "安全资产",
       "platform": "平台"
-    }
+    },
+    "adminAuth": "管理认证",
+    "siteAuth": "站点认证",
+    "apiKeys": "API 密钥"
   },
   "sidebar": {
     "collapse": "收起",
@@ -2254,11 +2257,12 @@
       "authMode": "登录方式",
       "authModeHint": "访客在本站点如何完成认证。",
       "authMode_oidc": "仅身份提供方",
-      "authMode_local": "仅本地账号",
-      "authMode_both": "本地账号 + 身份提供方入口",
+      "authMode_local": "仅站点访客账号",
+      "authMode_both": "站点访客账号 + 身份提供方入口",
       "authModeDetail_oidc": "所有访客都被送往身份提供方登录。",
-      "authModeDetail_local": "访客使用本部署内的账号登录，并需通过工作量证明验证。",
-      "authModeDetail_both": "登录页同时提供本地登录表单与身份提供方入口。"
+      "authModeDetail_local": "访客使用本部署内的站点访客账号登录，并需通过工作量证明验证。",
+      "authModeDetail_both": "登录页同时提供站点访客登录表单与身份提供方入口。",
+      "manageProviders": "管理身份源"
     },
     "account": {
       "title": "API 密钥与用户",
@@ -2922,7 +2926,7 @@
       "tabIpRules": "IP 规则",
       "tabGeo": "地域限制",
       "tabBasicAuth": "Basic 认证",
-      "tabOidc": "OIDC 认证"
+      "tabOidc": "登录认证"
     },
     "configVersions": {
       "title": "配置版本",
@@ -3535,6 +3539,19 @@
       "trustNote": "是否采信客户端带来的 XFF 由「信任代理头」设置决定；未开启时客户端 IP 为 TCP 对端。",
       "saved": "代理头转发已更新",
       "saveFailed": "更新代理头转发失败"
+    },
+    "adminAuth": {
+      "title": "管理认证",
+      "description": "管理控制台账号及可登录该控制台的身份。"
+    },
+    "siteAuth": {
+      "title": "站点认证",
+      "description": "受保护站点使用的身份源与访客账号。",
+      "quickNav": "快速导航"
+    },
+    "apiKeys": {
+      "title": "API 密钥",
+      "description": "管理 Agent 与集成使用的 API 凭据。"
     }
   },
   "challengeLevels": {

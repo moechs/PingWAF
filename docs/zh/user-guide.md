@@ -272,6 +272,19 @@ agent 进程自身的 RSS，区别于整机内存；旧版 agent 不上报该字
 的一次启动只是正常发版。
 详见：[GET /system/nodes](../api.md#get-systemnodes)。
 
+## Console & Site Authentication（控制台认证与站点认证）
+
+认证按域拆分，旧 `/account` 页面会自动跳转：
+
+- **平台 → 管理认证**（管理员）：控制台账号、角色；后续的控制台 OIDC 与登录策略也归入此处。
+- **平台 → API 密钥**：每个账号自己的 API 凭据。
+- **安全资产 → 站点认证**（管理员）：受保护站点使用的身份源与访客账号。
+- 站点详情 **安全 → 访问限制 → 登录认证**：当前站点的 OIDC / 站点访客登录方式；原 `?tab=oidc` 链接仍可用。
+- 个人资料、密码与 Passkey 仍在右上角 **账户设置**。
+
+站点登录方式中的「本地账号」已明确为「站点访客账号」：访客在站点自己的登录页登录，不会进入控制台。
+详见英文 [Authentication & API Keys](../user-guide.md#authentication--api-keys)。
+
 ## Tunnel（内网服务免入站端口接入）
 
 > 英文原文见 [`docs/user-guide.md`](../user-guide.md#tunnels-internal-services-without-an-inbound-port)。

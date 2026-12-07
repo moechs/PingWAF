@@ -23,8 +23,12 @@ The dashboard provides:
 - **Sites**: Manage protected websites
 - **Agents**: Monitor connected data-plane agents
 - **Logs**: Security events and access logs
-- **Account**: Profile, password, personal API keys and (for
-  administrators) user management
+- **Console authentication** (administrators): console accounts, roles and
+  future sign-in policy
+- **Site authentication** (administrators): identity providers and visitor
+  accounts used by protected sites
+- **API keys**: personal API credentials; profile, password and passkeys live
+  in the top-right **Account settings** menu
 - **Settings**: Elasticsearch, global preferences, origin certificate verification, control-plane HTTPS. Administrator-only pages (**Config versions**, **Lifecycle**) redirect other roles to the dashboard. System observation lives on the dedicated **/system** page (admin-only, from the account dropdown) rather than the settings page.
 - **Config versions**: every configuration snapshot, with per-table diff and rollback
 
@@ -1239,24 +1243,33 @@ Purge old logs manually:
 Logs → Purge (select age threshold)
 ```
 
-## Account & User Management
+## Authentication & API Keys
 
-**Account** is a top-level menu, separate from Settings. It holds the signed-in
-user's profile, password, API keys, and — for administrators — the user list.
+Authentication is split by domain:
+
+- **Platform → Console auth** (administrators) manages dashboard accounts and
+  the identities that may sign in to the console.
+- **Security Assets → Site auth** (administrators) manages the deployment-wide
+  OpenID Connect providers and visitor accounts that protected sites use.
+- **Platform → API keys** holds personal API credentials for every account.
+
+The old `/account` page forwards to these surfaces, including its former
+section hashes. Profile, password and passkeys stay in the top-right
+**Account settings** menu.
 
 ### Profile & Password
 
 Update your display name and email, or change your password (current password
 required; the new one must be at least 8 characters). Changing the password,
 or the email you sign in with, signs you out everywhere — including this
-browser — so you are asked to sign in again. Your personal API keys live on the
-same page: any account can mint keys for itself, but only an administrator's
-key can carry more than `read` (a non-administrator's request is silently
-narrowed to `read`).
+browser — so you are asked to sign in again. Your personal API keys live under
+**Platform → API keys**: any account can mint keys for itself, but only an
+administrator's key can carry more than `read` (a non-administrator's request
+is silently narrowed to `read`).
 
 ### User Management (administrators)
 
-Administrators see a **Users** card on the Account page:
+Administrators see a **Users** card on **Platform → Console auth**:
 
 - **Create** accounts with an email, initial password and role
 - **Disable** accounts — a disabled account cannot sign in, and its existing
@@ -1312,7 +1325,7 @@ key. An explicitly configured secret always wins.
 
 ### Adding Agents
 
-1. Generate an API key: **Account → API keys → Create**
+1. Generate an API key: **Platform → API keys → Create**
 2. Install the agent on the edge server:
    ```bash
    pingwaf agent --server-url https://control-plane:9090 --server-ca-cert /var/lib/pingwaf/data/grpc-ca.pem --api-key YOUR_KEY
@@ -2009,7 +2022,7 @@ Settings → MCP server
 
 Every deployment hosts an MCP (Model Context Protocol) endpoint at `/mcp` on the console origin, so external AI agents — Claude Code, IDE copilots, scripts — can inspect and operate the firewall. The Settings card shows the live endpoint, the tool inventory (write tools tagged), and copy-paste client snippets.
 
-To connect a client you need an API key (**Account → API keys**) with the `read` permission; add `write`, whose owner must be an administrator, for the two tools that change state. Then paste the card's JSON into the client, or for Claude Code run:
+To connect a client you need an API key (**Platform → API keys**) with the `read` permission; add `write`, whose owner must be an administrator, for the two tools that change state. Then paste the card's JSON into the client, or for Claude Code run:
 
 ```bash
 claude mcp add --transport http pingwaf https://waf.example.com:9080/mcp \

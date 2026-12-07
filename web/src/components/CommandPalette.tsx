@@ -14,6 +14,8 @@ import {
   Bell,
   ClockCounterClockwise,
   UserCircle,
+  ShieldCheck,
+  Key,
   Gear,
   House,
   MoonStars,
@@ -51,29 +53,43 @@ const NAV_PAGES: { to: string; labelKey: string; icon: Icon }[] = [
   { to: '/logs', labelKey: 'nav.logs', icon: List },
   { to: '/lifecycle', labelKey: 'nav.lifecycle', icon: FlowArrow },
   { to: '/sites', labelKey: 'nav.sites', icon: Globe },
+  { to: '/site-auth', labelKey: 'nav.siteAuth', icon: ShieldCheck },
   { to: '/ip-groups', labelKey: 'nav.ipGroups', icon: FunnelSimple },
   { to: '/blocked-ips', labelKey: 'nav.blockedIps', icon: Prohibit },
   { to: '/ssl', labelKey: 'nav.ssl', icon: Lock },
   { to: '/agents', labelKey: 'nav.agents', icon: Desktop },
   { to: '/notifications', labelKey: 'nav.notifications', icon: Bell },
   { to: '/config-versions', labelKey: 'nav.configVersions', icon: ClockCounterClockwise },
-  { to: '/account', labelKey: 'nav.account', icon: UserCircle },
+  { to: '/admin-auth', labelKey: 'nav.adminAuth', icon: UserCircle },
+  { to: '/api-keys', labelKey: 'nav.apiKeys', icon: Key },
   { to: '/settings', labelKey: 'nav.settings', icon: Gear },
 ]
 
 /** Top-level routes gated by `RequireAdmin` in the router — never listed. */
-const ADMIN_ONLY_PATHS = new Set(['/lifecycle', '/config-versions'])
+const ADMIN_ONLY_PATHS = new Set([
+  '/lifecycle',
+  '/config-versions',
+  '/admin-auth',
+  '/site-auth',
+])
 
 const NAV_GROUPS: { key: string; tos: string[] }[] = [
   { key: 'nav.group.overview', tos: ['/dashboard'] },
   { key: 'nav.group.trafficLogs', tos: ['/traffic', '/logs', '/lifecycle'] },
   {
     key: 'nav.group.securityAssets',
-    tos: ['/sites', '/ip-groups', '/blocked-ips', '/ssl'],
+    tos: ['/sites', '/site-auth', '/ip-groups', '/blocked-ips', '/ssl'],
   },
   {
     key: 'nav.group.platform',
-    tos: ['/agents', '/notifications', '/config-versions', '/account', '/settings'],
+    tos: [
+      '/agents',
+      '/notifications',
+      '/config-versions',
+      '/admin-auth',
+      '/api-keys',
+      '/settings',
+    ],
   },
 ]
 
