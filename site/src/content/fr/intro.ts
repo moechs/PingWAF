@@ -36,7 +36,7 @@ const intro = {
     {
       value: "Rust",
       label: "Plan de données à mémoire sûre",
-      note: "Pingora + tokio dans un binaire autonome.",
+      note: "Au cœur, Pingora de Cloudflare, éprouvé à grande échelle et fiable.",
     },
     {
       value: "Natif IA",

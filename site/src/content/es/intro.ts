@@ -36,7 +36,7 @@ const intro = {
     {
       value: "Rust",
       label: "Plano de datos con memoria segura",
-      note: "Pingora + tokio en un único binario autocontenido.",
+      note: "Basado en Pingora de Cloudflare, probado a gran escala y con estabilidad contrastada.",
     },
     {
       value: "Nativo en IA",

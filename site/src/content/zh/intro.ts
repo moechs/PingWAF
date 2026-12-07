@@ -36,7 +36,7 @@ const intro = {
     {
       value: "Rust",
       label: "内存安全的数据面",
-      note: "Pingora + tokio，单个自包含二进制。",
+      note: "核心为 Cloudflare 的 Pingora，已经过大规模验证，稳定性可靠。",
     },
     {
       value: "AI 原生",

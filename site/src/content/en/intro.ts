@@ -36,7 +36,7 @@ const intro = {
     {
       value: "Rust",
       label: "Memory-safe data plane",
-      note: "Pingora + tokio in one self-contained binary.",
+      note: "Built on Cloudflare's Pingora, proven at massive scale and built for stability.",
     },
     {
       value: "AI-native",

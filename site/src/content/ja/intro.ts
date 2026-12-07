@@ -36,7 +36,7 @@ const intro = {
     {
       value: "Rust",
       label: "メモリ安全なデータプレーン",
-      note: "Pingora と tokio を 1 つの自己完結バイナリに。",
+      note: "Cloudflare の Pingora を中核に採用。大規模環境で実証済みで、安定性に優れています。",
     },
     {
       value: "AI ネイティブ",
