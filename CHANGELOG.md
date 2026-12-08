@@ -10,6 +10,13 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **WAF `http.host` on HTTP/2.** The WAF now evaluates `http.host` against the
+  effective host resolved by site routing (URI `:authority` first), instead of
+  only the ordinary header list. A rule that exempts a site by host no longer
+  misses HTTP/2 requests whose authority is not duplicated as a `Host` header.
+
 ## [PingWAF 0.33.32] — 2026-12-08
 
 ### Added
