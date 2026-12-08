@@ -30,6 +30,10 @@ The dashboard provides:
 - **API keys**: personal API credentials; profile, password and passkeys live
   in the top-right **Account settings** menu
 - **Settings**: Elasticsearch, global preferences, origin certificate verification, control-plane HTTPS. Administrator-only pages (**Config versions**, **Lifecycle**) redirect other roles to the dashboard. System observation lives on the dedicated **/system** page (admin-only, from the account dropdown) rather than the settings page.
+- **Settings → Request body limit** sets the deployment-wide `client_max_body_size`
+  for generated proxy locations (default `16MB`; `0` = unlimited). It applies
+  only where a site has no explicit cap of its own and is pushed to connected
+  agents immediately.
 - **Config versions**: every configuration snapshot, with per-table diff and rollback
 
 ## Adding a Website

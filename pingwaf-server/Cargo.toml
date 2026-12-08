@@ -31,6 +31,7 @@ axum = { workspace = true }
 # Encodes the stored basic-auth passwords into the `Authorization` payload the
 # data plane compares against.
 base64 = { workspace = true }
+bytesize = { workspace = true }
 bcrypt = { workspace = true }
 chrono = { workspace = true }
 # Drives the provider response streams and the SSE chat endpoint.

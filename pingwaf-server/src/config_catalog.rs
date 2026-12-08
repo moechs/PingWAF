@@ -12,8 +12,12 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 pub const SNAPSHOT_SCHEMA: i64 = 2;
-pub const INSTANCE_SETTING_KEYS: [&str; 3] =
-    ["notification_settings", "login_security", "passkey_enabled"];
+pub const INSTANCE_SETTING_KEYS: [&str; 4] = [
+    "notification_settings",
+    "login_security",
+    "passkey_enabled",
+    "proxy.client_max_body_size",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VersionScope {

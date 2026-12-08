@@ -10,6 +10,20 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Added
+
+- **Configurable proxy request-body limit.** Settings → Request body limit
+  controls the deployment-wide cap for generated proxy locations (default
+  `16MB`, `0` = unlimited). The value is stored in `instance_settings`, rides
+  in every rule bundle, and is applied only where a location has no cap of its
+  own.
+
+### Changed
+
+- Generated proxy locations no longer hard-code a `16MB` body cap; they use
+  the configured value and fall back to `16MB` only when an old control plane
+  did not send one.
+
 ### Fixed
 
 - **WAF `http.host` on HTTP/2.** The WAF now evaluates `http.host` against the

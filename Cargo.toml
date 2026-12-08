@@ -51,6 +51,7 @@ ahash = { workspace = true }
 arc-swap = { workspace = true }
 async-trait = { workspace = true }
 bytes = { workspace = true }
+bytesize = { workspace = true }
 cfg-if = { workspace = true }
 chrono = { workspace = true }
 clap = { version = "4.6.6", features = [

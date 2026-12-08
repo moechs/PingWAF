@@ -1887,6 +1887,10 @@ pub async fn build_rule_bundle_with_groups(
             mode: setting.mode,
             value: setting.value,
         });
+    // Deployment-wide request-body cap. A read failure leaves the field
+    // unset, which makes the data plane keep its historical 16 MB default.
+    let client_max_body_size =
+        crate::api::proxy_settings::load_bytes(db).await.ok();
     let log_settings =
         crate::api::log_retention::load(db)
             .await
@@ -2029,6 +2033,7 @@ pub async fn build_rule_bundle_with_groups(
         tunnels,
         tunnel_settings: Some(tunnel_settings),
         server_header,
+        client_max_body_size,
     };
 
     bundle.config_hash = fingerprint(&bundle);

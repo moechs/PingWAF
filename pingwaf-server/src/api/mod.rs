@@ -40,6 +40,7 @@ pub mod oidc_providers;
 pub mod origin_settings;
 pub mod passkeys;
 pub mod path_exceptions;
+pub mod proxy_settings;
 pub mod rate_limit;
 pub mod rate_limiting;
 pub mod rewrite;
@@ -228,6 +229,7 @@ pub fn build_router(state: AppState) -> Router {
         .merge(defense::routes())
         .merge(cache_settings::routes())
         .merge(origin_settings::routes())
+        .merge(proxy_settings::routes())
         .merge(tls_settings::routes())
         .merge(server_header_settings::routes())
         .merge(api_protection::routes())

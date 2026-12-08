@@ -5701,6 +5701,17 @@ issuers default to HTTPS and reject private/link-local hosts unless
 `allow_private_network` is explicitly enabled; `allow_insecure_http` is a
 development-only switch.
 
+### GET /settings/proxy
+
+Return the deployment-wide request-body cap for generated proxy locations
+(`client_max_body_size`, a size string such as `16MB`; `0` = unlimited).
+Administrators only.
+
+### PUT /settings/proxy
+
+Update `client_max_body_size`. The value is pushed to connected agents in the
+next rule bundle and applies to locations without their own cap.
+
 ### GET /settings/passkeys
 
 The effective passkey master switch. Administrators only.
