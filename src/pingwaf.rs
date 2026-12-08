@@ -3290,6 +3290,7 @@ pub fn main() {
     // rustls refuses to pick one implicitly and panics on first TLS use.
     // Install ring explicitly — the same provider the pingora rustls backend
     // uses. `install_default` returns Err when already installed; ignore it.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     // Allocator retention policy (adaptive by memory ceiling, overridable
