@@ -111,30 +111,39 @@ pub async fn exchange_code(
     redirect_uri: &str,
     code_verifier: &str,
 ) -> Result<Value, OidcError> {
-    let mut form = vec![
+    let form = vec![
         ("grant_type", "authorization_code"),
         ("code", code),
         ("redirect_uri", redirect_uri),
         ("code_verifier", code_verifier),
         ("client_id", provider.client_id.as_str()),
     ];
+    let http = client()?;
     let response = if provider.client_secret.is_empty() {
-        client()?
-            .post(&discovery.token_endpoint)
+        http.post(&discovery.token_endpoint)
             .form(&form)
             .send()
             .await?
     } else {
         // RFC 6749 §2.3.1: HTTP Basic is the standard confidential-client
-        // authentication; a provider that only accepts the form field is
-        // handled by the fallback below.
-        form.push(("client_secret", provider.client_secret.as_str()));
-        client()?
+        // authentication. Some providers only accept the form field, so a
+        // failed Basic attempt is retried once with client_secret in the body.
+        let basic = http
             .post(&discovery.token_endpoint)
             .basic_auth(&provider.client_id, Some(&provider.client_secret))
-            .form(&form[..form.len() - 1])
+            .form(&form)
             .send()
-            .await?
+            .await?;
+        if basic.status().is_success() {
+            basic
+        } else {
+            let mut form = form.clone();
+            form.push(("client_secret", provider.client_secret.as_str()));
+            http.post(&discovery.token_endpoint)
+                .form(&form)
+                .send()
+                .await?
+        }
     };
     if !response.status().is_success() {
         return Err(OidcError(format!(

@@ -312,6 +312,7 @@ async fn register_begin(
     // would outlive the disable. The extractor keeps accepting the token (it
     // cannot see the row), so the check lives here.
     ensure_account_active(&account)?;
+    ensure_local_account(&account)?;
     let display_name = account
         .name
         .as_deref()
@@ -359,6 +360,7 @@ async fn register_finish(
             ApiError::Unauthorized("account no longer exists".to_string())
         })?;
     ensure_account_active(&account)?;
+    ensure_local_account(&account)?;
 
     let mut response = payload;
     response.name = Some(validate_name(
@@ -439,6 +441,7 @@ async fn login_finish(
     // passkey bound before the administrator disabled the account (or before a
     // credential change bumped `token_version`) must not mint a fresh session.
     ensure_account_active(&account)?;
+    ensure_local_account(&account)?;
 
     tracing::info!(%user_id, "user logged in with a passkey");
 
@@ -472,6 +475,18 @@ async fn login_finish(
 /// that the account may still sign in: the disabled flag and the unknown-role
 /// guard apply to every factor. The wording matches the password login
 /// (`crate::api::auth`) so a caller cannot tell the two flows apart.
+/// OIDC-provisioned accounts have no local password; a passkey would be a
+/// second local credential that bypasses the identity provider. Keep local
+/// factors on local accounts (the break-glass account is local).
+fn ensure_local_account(account: &user::Model) -> Result<(), ApiError> {
+    if account.auth_source == crate::models::auth_source::OIDC {
+        return Err(ApiError::Forbidden(
+            "OIDC accounts cannot use local passkeys".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 fn ensure_account_active(account: &user::Model) -> Result<(), ApiError> {
     if account.disabled {
         tracing::debug!(user_id = %account.id, "passkey login failed: account disabled");

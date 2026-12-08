@@ -113,7 +113,18 @@ fn callback_url(
                 .into(),
         )
     })?;
-    Ok(format!("{base}/api/v1/auth/oidc/{provider_id}/callback"))
+    let callback = format!("{base}/api/v1/auth/oidc/{provider_id}/callback");
+    let parsed = url::Url::parse(&callback).map_err(|_| {
+        ApiError::BadRequest(
+            "PINGWAF_PUBLIC_URL is not a valid absolute URL".into(),
+        )
+    })?;
+    if parsed.scheme() != "https" && parsed.scheme() != "http" {
+        return Err(ApiError::BadRequest(
+            "PINGWAF_PUBLIC_URL must be an http(s) origin".into(),
+        ));
+    }
+    Ok(callback)
 }
 
 fn secure_cookie(state: &AppState) -> bool {
