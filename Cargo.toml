@@ -332,7 +332,7 @@ async-trait = "0.1.92"
 base64 = "0.23.1"
 bytes = "1.12.1"
 bytesize = { version = "2.7.0", features = ["serde"] }
-bollard = "0.21.1"
+bollard = "0.22.0"
 brotli = "9"
 bstr = "1.13.1"
 dashmap = "6.2.1"
