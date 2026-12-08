@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.33] — 2026-12-08
+
 ### Added
 
 - **Configurable proxy request-body limit.** Settings → Request body limit
@@ -23,6 +25,10 @@ verbatim for reference and attribution, and is not maintained here.
 - Generated proxy locations no longer hard-code a `16MB` body cap; they use
   the configured value and fall back to `16MB` only when an old control plane
   did not send one.
+- Console OIDC role-mapping guidance now explains that `groups` is optional:
+  an identity provider that omits it can map `email` with `eq`, while
+  auto-provisioning still requires a verified email and an explicit link when
+  the address already exists.
 
 ### Fixed
 
