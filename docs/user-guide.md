@@ -1275,6 +1275,11 @@ providers: a console client secret is never included in a site or Agent bundle.
   verified; an existing local email is refused and must be linked explicitly.
 - Role mappings map a claim (`groups`, `realm_access.roles`, …) to
   `admin`/`auditor`/`viewer`; first enabled match by priority wins.
+- A claim that is absent from the ID token is skipped. If the identity
+  provider does not return `groups`, map `email` with `eq` to the address that
+  should receive the role instead. Auto-provisioning still requires a matching
+  enabled mapping, `email_verified=true`, and no existing console account with
+  that email; an existing account must be linked explicitly.
 
 **Login policy** controls Password, Passkey and OIDC independently. OIDC-only
 is refused unless a local **break-glass** administrator and an enabled OIDC

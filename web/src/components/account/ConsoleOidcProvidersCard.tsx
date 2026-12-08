@@ -460,6 +460,24 @@ export function ConsoleOidcProvidersCard({ canWrite }: { canWrite: boolean }) {
                   ))}
                 </ul>
               )}
+              <div className="mt-3 flex flex-wrap items-start justify-between gap-2">
+                <p className="max-w-xl text-xs text-fg-subtle">
+                  {t('pages.consoleAuth.mappingHint')}
+                </p>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    setMapping({
+                      ...EMPTY_MAPPING,
+                      claim: 'email',
+                      operator: 'eq',
+                    })
+                  }
+                >
+                  {t('pages.consoleAuth.useEmailMapping')}
+                </Button>
+              </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <Input
                   label={t('pages.consoleAuth.claim')}
