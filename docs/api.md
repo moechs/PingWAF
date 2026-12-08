@@ -5617,6 +5617,83 @@ masked as `***` in provider responses. Console OIDC state is security state,
 not config-snapshot data: it is excluded from config versions/restore and must
 be covered by database backups.
 
+### GET /console-auth/policy
+
+Return the console login policy, break-glass administrator, enabled provider
+count and OIDC-only blockers. Administrators only.
+
+### PUT /console-auth/policy
+
+Update `password_enabled`, `passkey_enabled` and `oidc_enabled`. OIDC-only is
+refused unless an enabled break-glass administrator and an enabled OIDC
+administrator identity exist.
+
+### GET /console-auth/providers
+
+List console-only OIDC providers. `client_secret` is always masked as `***`.
+
+### POST /console-auth/providers
+
+Create a console-only provider. Auto-provisioning must be enabled after at least
+one role mapping exists.
+
+### GET /console-auth/providers/{}
+
+Return one provider, its callback URL and masked secret.
+
+### PUT /console-auth/providers/{}
+
+Update a provider. Send `"***"` to keep the stored secret, or an empty string to
+clear it.
+
+### DELETE /console-auth/providers/{}
+
+Delete a provider. Answers `409` while identities still reference it.
+
+### GET /console-auth/providers/{}/role-mappings
+
+List claim-to-role mappings in priority order.
+
+### POST /console-auth/providers/{}/role-mappings
+
+Create a role mapping (`eq`, `contains`, `in` or `exists`).
+
+### PUT /console-auth/providers/{}/role-mappings/{}
+
+Update a role mapping. Disabling the last enabled mapping of an
+auto-provisioning provider is refused.
+
+### DELETE /console-auth/providers/{}/role-mappings/{}
+
+Delete a role mapping. The same last-mapping guard applies.
+
+### GET /console-auth/users/{}/identities
+
+List the external identities linked to a console user.
+
+### DELETE /console-auth/users/{}/identities/{}
+
+Unlink an identity and revoke the user's existing sessions.
+
+### POST /console-auth/users/{}/link/{}
+
+Start an explicit OIDC link flow for a local user. Returns `{ "url": "..." }` and
+sets the short-lived state cookie.
+
+### GET /auth/oidc/{}/start
+
+Start console OIDC login. Redirects to the provider with state, nonce and PKCE.
+
+### GET /auth/oidc/{}/callback
+
+Provider callback. Validates the ID token and redirects to the SPA with a
+single-use exchange code.
+
+### POST /auth/oidc/exchange
+
+Exchange `{ "code": "..." }` for the normal dashboard token pair. Codes expire
+after 60 seconds and are single-use.
+
 `PINGWAF_PUBLIC_URL` (or the legacy `PINGWAF_PASSKEY_ORIGIN`) must name the
 canonical console origin; the callback URL is
 `{origin}/api/v1/auth/oidc/{provider_id}/callback`. Console OIDC provider
