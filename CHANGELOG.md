@@ -10,7 +10,7 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
-## [Unreleased]
+## [PingWAF 0.33.32] — 2026-12-08
 
 ### Added
 
@@ -29,6 +29,15 @@ verbatim for reference and attribution, and is not maintained here.
   the console OIDC provider.
 - `PINGWAF_PUBLIC_URL` names the canonical console origin used for OIDC
   callbacks.
+
+### Fixed
+
+- **Release binaries no longer require AVX/AVX-512.** The amd64 release build
+  pins Rust to `target-cpu=x86-64` and C dependencies to
+  `-march=x86-64 -mtune=generic`, so Synology NAS boxes, Celeron N5105 systems
+  and VMs with masked CPU flags no longer trap with `invalid opcode`.
+- **Rustls 0.23.48 compatibility.** The intentional ring provider is kept and
+  the deprecation is documented at every install site.
 
 ## [PingWAF 0.33.31] — 2026-12-08
 
