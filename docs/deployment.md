@@ -5,10 +5,46 @@
 | Requirement | Minimum | Recommended |
 |-------------|---------|-------------|
 | OS | Linux (amd64/arm64), macOS | Ubuntu 22.04+, Debian 12+ |
+| CPU | x86-64 baseline (SSE2) or arm64 | — |
 | PostgreSQL | 14+ | 16+ — native packages follow the distribution (`postgresql-18` on Ubuntu 26.04, `postgresql-16` on 24.04); check with `apt-cache search --names-only '^postgresql-[0-9]+$'` |
 | RAM | 512 MB | 2 GB+ |
 | Disk | 1 GB | 10 GB+ (logs, cache) |
 | Ports | 80, 443, 9080, 9090 | — |
+
+## CPU compatibility
+
+Release binaries are built for the **x86-64 baseline**, not for the build
+machine's CPU. That matters on NAS boxes, Celeron N5105/Jasper Lake systems and
+VMs whose hypervisor masks AVX/AVX-512: an `invalid opcode` trap means the
+binary contains an instruction the CPU does not implement, not a Docker or
+kernel failure.
+
+Check the host and the image:
+
+```bash
+grep -m1 '^flags' /proc/cpuinfo
+docker run --rm --entrypoint pingwaf ghcr.io/shuaizend/pingwaf:0.33.31 --version
+```
+
+A CPU without `avx512f` running a binary that contains `%zmm` instructions will
+trap. Release builds pin `-C target-cpu=x86-64` for Rust and
+`-march=x86-64 -mtune=generic` for C dependencies; a locally built image must
+do the same:
+
+```bash
+RUSTFLAGS="-C target-cpu=x86-64" \
+CFLAGS="-march=x86-64 -mtune=generic" \
+CXXFLAGS="-march=x86-64 -mtune=generic" \
+cargo build --release --features full
+```
+
+If the trap persists, inspect the binary with `objdump -d … | grep -c '%zmm'`.
+A non-zero count from a Rust-only build means the build environment injected a
+higher `target-cpu`/`RUSTFLAGS`; a count coming from `aws-lc`/`mimalloc` means a
+native C build slipped through. Rebuild those dependencies with the same
+baseline flags (or switch the JWT crypto backend away from AWS-LC) before
+shipping the image. The `veth… entered disabled state` lines around the trap
+are Docker cleaning up the restarting container, not the cause.
 
 ## Quick Start (Docker Compose)
 
