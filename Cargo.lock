@@ -8684,9 +8684,9 @@ dependencies = [
 
 [[package]]
 name = "tor-geoip"
-version = "0.48.0"
+version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47730256944e36d5043c9c53df46c8dbf1061805e10d2b7140999b1e84a3779e"
+checksum = "e5b807cc64569d3b739aa71490a06f69cd257370ef2b459b48155ff49730c84c"
 dependencies = [
  "derive_more",
  "thiserror 2.0.21",
