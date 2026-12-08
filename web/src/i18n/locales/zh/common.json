@@ -3636,7 +3636,8 @@
       "localBadge": "本地",
       "makeBreakGlass": "设为紧急管理员",
       "clearBreakGlass": "取消紧急管理员",
-      "breakGlassHint": "只能指定一个本地管理员作为紧急账号，它不受“仅 OIDC”策略限制。"
+      "breakGlassHint": "只能指定一个本地管理员作为紧急账号，它不受“仅 OIDC”策略限制。",
+      "autoProvisionCreateHint": "请先保存身份源并添加角色映射，再开启自动创建用户。"
     }
   },
   "challengeLevels": {

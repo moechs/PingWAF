@@ -3636,7 +3636,8 @@
       "localBadge": "Local",
       "makeBreakGlass": "Make break-glass",
       "clearBreakGlass": "Clear break-glass",
-      "breakGlassHint": "Only one local administrator can be the emergency account. It bypasses an OIDC-only policy."
+      "breakGlassHint": "Only one local administrator can be the emergency account. It bypasses an OIDC-only policy.",
+      "autoProvisionCreateHint": "Save the provider first, then add a role mapping before enabling auto-provisioning."
     }
   },
   "challengeLevels": {

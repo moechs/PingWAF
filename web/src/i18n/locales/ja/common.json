@@ -3627,7 +3627,8 @@
       "localBadge": "ローカル",
       "makeBreakGlass": "緊急管理者に設定",
       "clearBreakGlass": "緊急管理者を解除",
-      "breakGlassHint": "ローカル管理者を 1 人だけ緊急アカウントにできます。OIDC のみのポリシーを回避できます。"
+      "breakGlassHint": "ローカル管理者を 1 人だけ緊急アカウントにできます。OIDC のみのポリシーを回避できます。",
+      "autoProvisionCreateHint": "先にプロバイダーを保存し、ロールマッピングを追加してから自動作成を有効にしてください。"
     }
   },
   "challengeLevels": {

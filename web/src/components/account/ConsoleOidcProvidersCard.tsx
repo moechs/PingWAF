@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Plus, Trash } from '@phosphor-icons/react'
+import { Copy, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { Card, CardBody, CardHeader } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -84,6 +84,7 @@ export function ConsoleOidcProvidersCard({ canWrite }: { canWrite: boolean }) {
   const [form, setForm] = useState<ProviderForm>(EMPTY_FORM)
   const [confirming, setConfirming] = useState<ConsoleOidcProvider | null>(null)
   const [mapping, setMapping] = useState<ConsoleRoleMappingInput>(EMPTY_MAPPING)
+  const [editingMapping, setEditingMapping] = useState<ConsoleRoleMapping | null>(null)
 
   const list = useQuery({
     queryKey: ['console-auth', 'providers'],
@@ -152,12 +153,19 @@ export function ConsoleOidcProvidersCard({ canWrite }: { canWrite: boolean }) {
       toast.error(error instanceof Error ? error.message : String(error)),
   })
 
-  const addMapping = useMutation({
+  const saveMapping = useMutation({
     mutationFn: () =>
-      consoleAuthApi.createRoleMapping(editing!.id, mapping),
+      editingMapping
+        ? consoleAuthApi.updateRoleMapping(
+            editing!.id,
+            editingMapping.id,
+            mapping,
+          )
+        : consoleAuthApi.createRoleMapping(editing!.id, mapping),
     onSuccess: () => {
       toast.success(t('pages.consoleAuth.mappingSaved'))
       setMapping(EMPTY_MAPPING)
+      setEditingMapping(null)
       void mappings.refetch()
       invalidate()
     },
@@ -170,6 +178,7 @@ export function ConsoleOidcProvidersCard({ canWrite }: { canWrite: boolean }) {
       consoleAuthApi.deleteRoleMapping(editing!.id, row.id),
     onSuccess: () => {
       toast.success(t('pages.consoleAuth.mappingDeleted'))
+      setEditingMapping(null)
       void mappings.refetch()
       invalidate()
     },
@@ -360,8 +369,13 @@ export function ConsoleOidcProvidersCard({ canWrite }: { canWrite: boolean }) {
             <Switch
               checked={form.auto_provision}
               onCheckedChange={(value) => setForm({ ...form, auto_provision: value })}
+              disabled={creating}
               label={t('pages.consoleAuth.autoProvision')}
-              description={t('pages.consoleAuth.autoProvisionHint')}
+              description={
+                creating
+                  ? t('pages.consoleAuth.autoProvisionCreateHint')
+                  : t('pages.consoleAuth.autoProvisionHint')
+              }
             />
             <Switch
               checked={form.allow_private_network}
@@ -410,13 +424,32 @@ export function ConsoleOidcProvidersCard({ canWrite }: { canWrite: boolean }) {
                       <span className="min-w-0 truncate">
                         {row.claim} {row.operator} {row.value || '—'} → {row.role} (p{row.priority})
                       </span>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={t('common.delete')}
-                        icon={<Trash className="h-4 w-4" />}
-                        onClick={() => deleteMapping.mutate(row)}
-                      />
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t('common.edit')}
+                          icon={<PencilSimple className="h-4 w-4" />}
+                          onClick={() => {
+                            setEditingMapping(row)
+                            setMapping({
+                              claim: row.claim,
+                              operator: row.operator,
+                              value: row.value,
+                              role: row.role,
+                              priority: row.priority,
+                              enabled: row.enabled,
+                            })
+                          }}
+                        />
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={t('common.delete')}
+                          icon={<Trash className="h-4 w-4" />}
+                          onClick={() => deleteMapping.mutate(row)}
+                        />
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -474,10 +507,12 @@ export function ConsoleOidcProvidersCard({ canWrite }: { canWrite: boolean }) {
                     size="sm"
                     variant="secondary"
                     icon={<Plus className="h-4 w-4" />}
-                    loading={addMapping.isPending}
-                    onClick={() => addMapping.mutate()}
+                    loading={saveMapping.isPending}
+                    onClick={() => saveMapping.mutate()}
                   >
-                    {t('pages.consoleAuth.addMapping')}
+                    {editingMapping
+                      ? t('common.save')
+                      : t('pages.consoleAuth.addMapping')}
                   </Button>
                 </div>
               </div>
