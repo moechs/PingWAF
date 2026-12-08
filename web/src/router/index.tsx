@@ -8,6 +8,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { useAuthStore } from '@/stores/authStore'
 
 import { LoginPage } from '@/pages/LoginPage'
+import { OidcCallbackPage } from '@/pages/OidcCallbackPage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { SitesListPage } from '@/pages/SitesListPage'
 import { SiteDetailPage } from '@/pages/SiteDetailPage'
@@ -73,6 +74,11 @@ export const router = createBrowserRouter([
     element: <LoginPage />,
     // A render error shows the recoverable console error page instead of
     // React Router's developer screen (issue #135).
+    errorElement: <RouteErrorPage />,
+  },
+  {
+    path: '/login/oidc/callback',
+    element: <OidcCallbackPage />,
     errorElement: <RouteErrorPage />,
   },
   {

@@ -400,6 +400,7 @@ and therefore no file key:
 | `PINGWAF_PASSKEY_RP_NAME` | `PingWAF` | Relying party name shown by the authenticator |
 | `PINGWAF_PASSKEY_RP_ID` | derived from the request | Relying party ID, i.e. the effective domain |
 | `PINGWAF_PASSKEY_ORIGIN` | derived from the request | Origin the dashboard is served from |
+| `PINGWAF_PUBLIC_URL` | derived from `PINGWAF_PASSKEY_ORIGIN`/request | Canonical console origin used for console OIDC callback URLs; set it behind a proxy |
 | `PINGWAF_PASSKEY_TRUST_FORWARDED_PROTO` | `false` | Believe `X-Forwarded-Proto` when deriving the origin |
 | `PINGWAF_MALLOC_PURGE_DELAY_MS` | derived from memory ceiling | Allocator purge delay in **milliseconds** (mimalloc `mi_option_purge_delay`). Overrides the automatic bucketing (<1 GB → 0, 1-4 GB → 250, 4-16 GB → 500, >16 GB → 1000); `-1` disables purging. The standard `MIMALLOC_PURGE_DELAY` is honoured as a fallback |
 
@@ -479,6 +480,7 @@ are listed against it below; the dash in a table entry means the setting has no
 | `PINGWAF_PASSKEY_RP_NAME` | — |
 | `PINGWAF_PASSKEY_RP_ID` | — |
 | `PINGWAF_PASSKEY_ORIGIN` | — |
+| `PINGWAF_PUBLIC_URL` | — |
 | `PINGWAF_PASSKEY_TRUST_FORWARDED_PROTO` | — |
 | `PINGWAF_MODE` | CLI mode (`all-in-one`, `server`, `agent`) |
 | `PINGWAF_SERVER_URL` | `agent.server_url` |

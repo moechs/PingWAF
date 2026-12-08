@@ -10,6 +10,26 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [Unreleased]
+
+### Added
+
+- **Console-only OIDC.** Configure OpenID Connect providers that are available
+  only to the dashboard, with explicit identity linking, optional
+  auto-provisioning, claim-based role mappings, one-time callback codes and a
+  separate break-glass path. Console provider credentials never enter a site
+  bundle or the data plane.
+- **Console login policy.** Password, Passkey and OIDC can be enabled
+  independently; OIDC-only requires an enabled local break-glass administrator
+  and an enabled OIDC administrator identity.
+
+### Changed
+
+- Console login history records the method (`password`/`passkey`/`oidc`) and
+  the console OIDC provider.
+- `PINGWAF_PUBLIC_URL` names the canonical console origin used for OIDC
+  callbacks.
+
 ## [PingWAF 0.33.31] — 2026-12-08
 
 ### Changed

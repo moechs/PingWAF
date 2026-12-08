@@ -74,6 +74,15 @@ pub async fn passkey_enabled(
     db: &sea_orm::DatabaseConnection,
     boot_default: bool,
 ) -> Result<bool, sea_orm::DbErr> {
+    // The console login policy is authoritative. The old instance_settings
+    // key remains a fallback for databases restored before migration 000128.
+    if let Some(policy) =
+        crate::models::console_auth_setting::Entity::find_by_id(1)
+            .one(db)
+            .await?
+    {
+        return Ok(policy.passkey_enabled);
+    }
     let row = instance_setting::Entity::find_by_id(PASSKEY_ENABLED_KEY)
         .one(db)
         .await?;
@@ -440,13 +449,15 @@ async fn login_finish(
     let login_user_id = account.id;
     let login_email = account.email.clone();
     tokio::spawn(async move {
-        crate::notify::login_anomaly::record_login(
+        crate::notify::login_anomaly::record_login_with_method(
             &db,
             login_user_id,
             &login_email,
             &headers,
             connect_info.map(|info| info.0.peer_addr.ip()),
             false,
+            Some("passkey"),
+            None,
         )
         .await;
     });
@@ -1229,6 +1240,8 @@ mod tests {
             id: Uuid::new_v4(),
             email: "ops@example.com".into(),
             password_hash: "$2b$10$secret".into(),
+            auth_source: crate::models::auth_source::LOCAL.into(),
+            break_glass: false,
             name: Some("Ops".into()),
             role: role_name.into(),
             disabled,

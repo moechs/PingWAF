@@ -21,6 +21,7 @@ pub mod challenge;
 pub mod common;
 pub mod config_backups;
 pub mod config_versions;
+pub mod console_auth;
 pub mod defense;
 pub mod error;
 pub mod error_pages;
@@ -34,6 +35,7 @@ pub mod logs;
 pub mod mcp;
 pub mod mtls;
 pub mod notifications;
+pub mod oidc_login;
 pub mod oidc_providers;
 pub mod origin_settings;
 pub mod passkeys;
@@ -190,8 +192,10 @@ pub fn build_router(state: AppState) -> Router {
         .merge(site_basic_auth::routes())
         .merge(site_oidc::routes())
         .merge(oidc_providers::routes())
+        .merge(oidc_login::routes())
         .merge(keys::routes())
         .merge(users::routes())
+        .merge(console_auth::routes())
         .merge(visitors::routes())
         .merge(agents::routes())
         .merge(tags::routes())

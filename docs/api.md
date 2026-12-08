@@ -429,6 +429,7 @@ it answers `429`.
 | `PINGWAF_PASSKEY_RP_NAME` | `PingWAF` | Relying party name shown by the browser |
 | `PINGWAF_PASSKEY_RP_ID` | derived from `Host` | Relying party id (registrable domain) |
 | `PINGWAF_PASSKEY_ORIGIN` | derived from `Host` | Exact origin the browser must report |
+| `PINGWAF_PUBLIC_URL` | falls back to `PINGWAF_PASSKEY_ORIGIN` | Canonical console origin for OIDC callback URLs |
 | `PINGWAF_PASSKEY_TRUST_FORWARDED_PROTO` | `false` | Honour `X-Forwarded-Proto` when deriving the origin |
 
 Deriving from `Host` assumes the console is reached directly. Behind a reverse
@@ -5585,6 +5586,43 @@ successful write pushes the new configuration to every agent immediately
 (each site's rule-bundle fingerprint changes).
 
 **Response (200):** the updated row (same shape as `GET`).
+
+## Console OIDC
+
+Console authentication has its own provider and policy surface, separate from
+site OIDC. All administration routes require the `admin` role.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET/PUT | `/console-auth/policy` | Read/update password, Passkey and OIDC switches |
+| GET/POST | `/console-auth/providers` | List/create console-only providers |
+| GET/PUT/DELETE | `/console-auth/providers/{id}` | Provider detail/update/delete |
+| GET/POST | `/console-auth/providers/{id}/role-mappings` | List/create claim-to-role rules |
+| PUT/DELETE | `/console-auth/providers/{id}/role-mappings/{mapping_id}` | Update/delete a rule |
+| GET | `/console-auth/users/{user_id}/identities` | Linked external identities |
+| DELETE | `/console-auth/users/{user_id}/identities/{identity_id}` | Unlink an identity |
+| POST | `/console-auth/users/{user_id}/link/{provider_id}` | Start an explicit link flow; returns `{url}` and sets the state cookie |
+
+Public login flow:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/auth/oidc/{provider_id}/start?next=/path` | Redirect to the IdP |
+| GET | `/auth/oidc/{provider_id}/callback` | IdP callback; redirects to the SPA with a one-time code |
+| POST | `/auth/oidc/exchange` | `{ "code": "..." }` → the normal token pair |
+
+`GET /auth/status` adds `password_enabled`, `oidc_enabled`, `oidc_only`,
+`break_glass_available` and `oidc_providers[]`. `client_secret` is always
+masked as `***` in provider responses. Console OIDC state is security state,
+not config-snapshot data: it is excluded from config versions/restore and must
+be covered by database backups.
+
+`PINGWAF_PUBLIC_URL` (or the legacy `PINGWAF_PASSKEY_ORIGIN`) must name the
+canonical console origin; the callback URL is
+`{origin}/api/v1/auth/oidc/{provider_id}/callback`. Console OIDC provider
+issuers default to HTTPS and reject private/link-local hosts unless
+`allow_private_network` is explicitly enabled; `allow_insecure_http` is a
+development-only switch.
 
 ### GET /settings/passkeys
 

@@ -1257,6 +1257,31 @@ The old `/account` page forwards to these surfaces, including its former
 section hashes. Profile, password and passkeys stay in the top-right
 **Account settings** menu.
 
+### Console OIDC (administrators)
+
+**Platform → Console auth → OIDC providers** adds identity providers that only
+the console can use. They are separate from **Security Assets → Site auth**
+providers: a console client secret is never included in a site or Agent bundle.
+
+- Register the callback URL shown by the provider dialog at the IdP.
+- A provider can be used for explicit identity linking first. **Users** →
+  edit an account → **Link OIDC identity** starts the link flow.
+- Optional **Auto-provision users** requires at least one enabled role
+  mapping. A new user is created only when a mapping matches and the email is
+  verified; an existing local email is refused and must be linked explicitly.
+- Role mappings map a claim (`groups`, `realm_access.roles`, …) to
+  `admin`/`auditor`/`viewer`; first enabled match by priority wins.
+
+**Login policy** controls Password, Passkey and OIDC independently. OIDC-only
+is refused unless a local **break-glass** administrator and an enabled OIDC
+administrator identity exist. The break-glass account may still use its local
+password through the emergency link; the server also offers
+`pingwaf user reset-password --break-glass` for shell-level recovery (it restores a local admin and marks it as the emergency account).
+
+Console OIDC settings are excluded from config versions/restore; use database
+backups for them. Set `PINGWAF_PUBLIC_URL` to the canonical console origin when
+the console is behind a proxy.
+
 ### Profile & Password
 
 Update your display name and email, or change your password (current password

@@ -567,6 +567,29 @@ mod tests {
     }
 
     #[test]
+    fn console_auth_is_security_state_not_config_snapshot_data() {
+        let names: BTreeSet<_> = tables_for(VersionScope::Deployment)
+            .into_iter()
+            .map(|table| table.name)
+            .collect();
+        for forbidden in [
+            "console_auth_settings",
+            "console_oidc_providers",
+            "console_user_identities",
+            "console_role_mappings",
+            "console_oidc_states",
+            "console_oidc_codes",
+            "users",
+            "login_history",
+        ] {
+            assert!(
+                !names.contains(forbidden),
+                "{forbidden} must not enter config snapshots/restore"
+            );
+        }
+    }
+
+    #[test]
     fn v1_singleton_objects_and_nulls_are_readable() {
         let tables = BTreeMap::from([
             ("defense_settings".into(), json!({"id": 1})),
