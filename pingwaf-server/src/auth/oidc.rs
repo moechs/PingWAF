@@ -290,7 +290,8 @@ mod token_tests {
     use jsonwebtoken::{encode, EncodingKey, Header};
     use serde_json::json;
 
-    const TEST_KEY: &str = include_str!("../../tests/fixtures/oidc_test_key.txt");
+    const TEST_KEY: &str =
+        include_str!("../../tests/fixtures/oidc_test_key.txt");
 
     fn provider() -> console_oidc_provider::Model {
         console_oidc_provider::Model {
