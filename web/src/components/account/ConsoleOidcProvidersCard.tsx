@@ -188,17 +188,23 @@ export function ConsoleOidcProvidersCard({ canWrite }: { canWrite: boolean }) {
 
   const openCreate = () => {
     setForm(EMPTY_FORM)
+    setMapping(EMPTY_MAPPING)
+    setEditingMapping(null)
     setEditing(null)
     setCreating(true)
   }
   const openEdit = (provider: ConsoleOidcProvider) => {
     setForm(formFrom(provider))
+    setMapping(EMPTY_MAPPING)
+    setEditingMapping(null)
     setCreating(false)
     setEditing(provider)
   }
   const close = () => {
     setCreating(false)
     setEditing(null)
+    setEditingMapping(null)
+    setMapping(EMPTY_MAPPING)
   }
   const open = creating || editing !== null
   const required =
