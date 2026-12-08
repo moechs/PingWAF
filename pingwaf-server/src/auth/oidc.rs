@@ -274,3 +274,123 @@ mod tests {
         assert!(!allowed_algorithm(Algorithm::HS256));
     }
 }
+
+#[cfg(test)]
+mod token_tests {
+    use super::*;
+    use jsonwebtoken::{encode, EncodingKey, Header};
+    use serde_json::json;
+
+    const TEST_KEY: &str = r#"-----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC/snJjs326abXe
+DqYRWCnUcR5lsV7hTlSXT7QXEk5TlAbNrD3IcSd3/kL325vQzp5kPolrCU7mVwHs
+odCAJn6eHtDIoR/bqFEmSFFRUsVfwqtf72m+nZDXyGrCTbahbs++Mevjgu5xQ44I
+vNZyceYiJDrLax2JYLOBOBAnMSORNoxnJe9VGvDN3jlh3agtpnF25AF+dPRqREJB
+AXeWuj7WB5athX4BIV8zNoIkUv8FVeTb6YNploixMeNHuPnIhIP8JvfrUffAIZII
++9G/EMsGxTRjttSKIZbls+uzSIZXuTjpX7xIdZTJ6n/dxxWZ95TezBKp/6u699qw
+PChg5bP9AgMBAAECggEAEZy+TEE5N7ePJU4AvX61ZyaWdZ7oefhVpspEoEsHBcBH
+qL1etswIpYpnkjir1fEp1cl2HC6wgFK1o01Rp/iBcRshMRG2qNqLzCHgUMGzTyNG
+Vgvb0g7NeDnabywvL6FL9mxFQTOuHxtnEQ/yfvTOgUwFV9upTM4k5+Yj+8nUu/pX
+U/N4k4amqoL8sK+BCWPjgGBDVZNSIH9PRXcWu9n4nS291dH2sSyTou7NcL7PPESS
+Uy9t5H5aHtKTA5RbqTMw/f2ryNiiDU3eJUDIHUJ2FwtxZzyN5+CmAhWaJGUUu6Og
+fyoF0SQRE1x7oamAX3Ecw4VZ6fBEr78egYCKYROcgQKBgQD3MVZHRV1lB+6wucJt
+BrXQ+/d1KkJw0QVRiNPSjOr5/9oSXe+RvZRuAxKKD5spdNgH7spPrmAuMppAbg1R
+jWrD2IqY9zCtgJlYP7LwWeG3zSoJGFVMtvAvoMz8cEKTJjV+0MiqmEmrMqalgigM
+JMJ432E8TdeuUeBoSZRpLxhlgQKBgQDGhu4Fvu3N4PgqqClxeI2BViWgsLocStEn
+ADTdLDe7fh9bv3bzDMn+H4ep/4NhfgFfN23f8izbX+Xnkiyu6f8uMeOon2Yjdy2w
+mlxTmjK/nevjXDgabGBK+bUrp/JrRU/PG55ZzJPFIurTF5RHZUO55ZV71287HIHS
+cI89yrYkfQKBgBkjmlurMUFaGis86Qn/ebQkO9ldj947U6gkGy65iBgergXaKcgP
+mK3LgDIsPiJsMKA157tMx5lLKibNSmt1z1rVhdrioL+0aWPxLniFG5B+u/yqzdn8
+bNbbKp2tqQegBia8gvveevd/MjV41CvP/TsftJrWa83do83XVdGQqZGBAoGBALxJ
+BD4W0ttL3pI2Yvfnae2ckptQgXKL0sm2fGy3nzQHbh5J/LqPCpQluzkTyLsSEqMH
+owGeYcS9swJptE9ARnC9iDlI1EoWohK4k5AG0tLBKBO+Rsdoufrh0V3SLyxl1EeM
+3iY0zIFPmH8UAeGkvRL2F0wZCrl5U/cOIgxs0UrRAoGAO3v5BPM7polfr2lMdIk3
+eEvPoQWGhaFHL2gUHIee3GJhZlm86lAzmh57uezsC6MgMyX8k7p/s3GKU19SEzvh
+c6Mfj6NiAuRMvBIzgVCe3/C9Z3swjch3ZsLRw5NyZW8d9avkCn9Y1Vywwtx+v+n9
+1b4Aek3JLKU3nYyM7ervDPs=
+-----END PRIVATE KEY-----"#;
+
+    fn provider() -> console_oidc_provider::Model {
+        console_oidc_provider::Model {
+            id: uuid::Uuid::new_v4(),
+            name: "test".into(),
+            enabled: true,
+            issuer: "https://issuer.test".into(),
+            client_id: "console-client".into(),
+            client_secret: "secret".into(),
+            scopes: serde_json::json!(["openid"]),
+            auto_provision: false,
+            allow_private_network: false,
+            allow_insecure_http: false,
+            created_at: chrono::Utc::now(),
+            updated_at: chrono::Utc::now(),
+        }
+    }
+
+    fn jwks() -> JwkSet {
+        serde_json::from_value(serde_json::json!({
+            "keys": [{
+                "kty": "RSA",
+                "kid": "test-key",
+                "use": "sig",
+                "alg": "RS256",
+                "n": "v7JyY7N9umm13g6mEVgp1HEeZbFe4U5Ul0-0FxJOU5QGzaw9yHEnd_5C99ub0M6eZD6JawlO5lcB7KHQgCZ-nh7QyKEf26hRJkhRUVLFX8KrX-9pvp2Q18hqwk22oW7PvjHr44LucUOOCLzWcnHmIiQ6y2sdiWCzgTgQJzEjkTaMZyXvVRrwzd45Yd2oLaZxduQBfnT0akRCQQF3lro-1geWrYV-ASFfMzaCJFL_BVXk2-mDaZaIsTHjR7j5yISD_Cb361H3wCGSCPvRvxDLBsU0Y7bUiiGW5bPrs0iGV7k46V-8SHWUyep_3ccVmfeU3swSqf-ruvfasDwoYOWz_Q",
+                "e": "AQAB"
+            }]
+        }))
+        .unwrap()
+    }
+
+    fn token(nonce: &str, audience: &str) -> String {
+        let mut header = Header::new(Algorithm::RS256);
+        header.kid = Some("test-key".into());
+        let now = chrono::Utc::now().timestamp();
+        let claims = json!({
+            "iss": "https://issuer.test",
+            "aud": audience,
+            "sub": "subject-1",
+            "nonce": nonce,
+            "email": "user@example.com",
+            "email_verified": true,
+            "iat": now,
+            "exp": now + 300
+        });
+        encode(
+            &header,
+            &claims,
+            &EncodingKey::from_rsa_pem(TEST_KEY.as_bytes()).unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_valid_id_token_is_accepted() {
+        let claims = validate_id_token(
+            &provider(),
+            &jwks(),
+            &token("nonce-1", "console-client"),
+            "nonce-1",
+        )
+        .unwrap();
+        assert_eq!(claim_str(&claims, "sub"), Some("subject-1"));
+    }
+
+    #[test]
+    fn nonce_and_audience_mismatches_are_rejected() {
+        let provider = provider();
+        assert!(validate_id_token(
+            &provider,
+            &jwks(),
+            &token("nonce-1", "console-client"),
+            "nonce-2"
+        )
+        .is_err());
+        assert!(validate_id_token(
+            &provider,
+            &jwks(),
+            &token("nonce-1", "other-client"),
+            "nonce-1"
+        )
+        .is_err());
+    }
+}
