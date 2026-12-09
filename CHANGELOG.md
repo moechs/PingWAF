@@ -10,6 +10,15 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Added
+
+- **NemesIIS (CVE-2026-142748) detection.** The WAF now recognizes the
+  WinSxS/ASP.NET VBCodeGenerator exploit path and the injected VB.NET markers
+  (`HttpContext.Current.Response`, `Shared Sub New`, `#If P=0`). These are
+  critical RCE signatures, so the default engine blocks the published exploit
+  request at Stage 1. Patching .NET Framework remains the primary fix; the
+  signature is a compensating control.
+
 ## [PingWAF 0.33.33] — 2026-12-08
 
 ### Added
