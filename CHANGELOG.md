@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.34] — 2026-12-10
+
 ### Added
 
 - **NemesIIS (CVE-2026-142748) detection.** The WAF now recognizes the
