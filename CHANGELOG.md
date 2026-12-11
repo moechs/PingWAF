@@ -10,6 +10,14 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [Unreleased]
+
+### Security
+
+- Upgrade `lettre` to `0.11.26`, fixing RUSTSEC-2026-0667 and
+  RUSTSEC-2026-0669 (SMTP command injection via line breaks in command
+  arguments). The notification SMTP client is the only consumer.
+
 ## [PingWAF 0.33.35] — 2026-12-11
 
 ### Added
