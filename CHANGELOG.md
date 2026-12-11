@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.35] — 2026-12-11
+
 ### Added
 
 - **`pingwaf-agent update`.** A manual agent-binary upgrade command; it is the
