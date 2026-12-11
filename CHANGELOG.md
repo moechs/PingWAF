@@ -10,6 +10,14 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Added
+
+- **`pingwaf-agent update`.** A manual agent-binary upgrade command; it is the
+  release-feed `upgrade` command under the name operators expect. It verifies
+  the `.sha256` sidecar, probes the downloaded binary's version, stages the
+  replacement atomically, and restarts `pingwaf-agent.service` unless
+  `--no-restart` is passed.
+
 ## [PingWAF 0.33.34] — 2026-12-10
 
 ### Added

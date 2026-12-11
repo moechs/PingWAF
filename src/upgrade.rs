@@ -436,13 +436,18 @@ fn install_into(
         );
     }
 
-    let staged = binary.with_file_name(format!(
-        ".{}.new",
-        binary
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("binary")
-    ));
+    let name = binary
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("binary");
+    // Keep the previous binary for a manual rollback. The running process
+    // keeps its inode, so copying it is safe; a failed rename leaves the old
+    // path untouched.
+    let previous = binary.with_file_name(format!("{name}.prev"));
+    std::fs::copy(binary, &previous).with_context(|| {
+        format!("cannot write previous binary {}", previous.display())
+    })?;
+    let staged = binary.with_file_name(format!(".{name}.new"));
     std::fs::copy(&extracted, &staged)
         .with_context(|| format!("cannot write {}", staged.display()))?;
     make_executable(&staged)?;

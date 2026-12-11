@@ -77,12 +77,14 @@ ask for either):
 ```bash
 pingwaf-agent version            # version, build commit, TLS backend, target
 pingwaf-agent version --check    # …and the newest published release
-pingwaf-agent upgrade --check    # is there a newer release?
-pingwaf-agent upgrade            # install it and restart pingwaf-agent.service
+pingwaf-agent update --check     # is there a newer release?
+pingwaf-agent update             # install it and restart pingwaf-agent.service
+pingwaf-agent upgrade            # the same command, under its long-standing name
 pingwaf upgrade --version 0.33.4 --no-restart   # the full binary, pinned version
 ```
 
-`upgrade` downloads `pingwaf-agent-linux-{amd64,arm64}.tar.gz` (or
+`update` is an alias of `upgrade`; both download
+`pingwaf-agent-linux-{amd64,arm64}.tar.gz` (or
 `pingwaf-linux-…` for the full binary) from the GitHub release, verifies the
 `.sha256` sidecar **before** extracting, asks the extracted binary for its
 version before replacing anything, keeps the current file as `<binary>.prev`,
