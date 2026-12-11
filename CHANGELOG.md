@@ -10,7 +10,7 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
-## [Unreleased]
+## [PingWAF 0.33.36] — 2026-12-11
 
 ### Security
 
