@@ -18,6 +18,15 @@ verbatim for reference and attribution, and is not maintained here.
   replacement atomically, and restarts `pingwaf-agent.service` unless
   `--no-restart` is passed.
 
+### Changed
+
+- Agent detail dialog is 20% wider and its footer actions wrap instead of
+  overflowing on narrow screens.
+- Dashboard status-code card lists only the seven busiest codes beside the
+  pie, matching the Client Types card height.
+- Site SSL/TLS page places Origin certificate check and TLS posture side by
+  side at 50% width on desktop.
+
 ## [PingWAF 0.33.34] — 2026-12-10
 
 ### Added
