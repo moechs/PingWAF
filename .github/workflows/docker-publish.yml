@@ -45,6 +45,8 @@ env:
   UPSTREAM_REPO: shuaiZend/PingWAF
   # Full Docker Hub image path; empty derives username/repository.
   IMAGE_NAME: ''
+  # Semver marker tags kept on this repo; older ones are pruned after each successful build.
+  PRUNE_KEEP_TAGS: '3'
 
 jobs:
   prepare:
@@ -365,3 +367,46 @@ jobs:
           git tag "$TAG"
           git push origin "refs/tags/${TAG}"
           echo "### Recorded marker tag ${TAG}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prune old marker tags
+        run: |
+          set -euo pipefail
+
+          if ! [[ "$PRUNE_KEEP_TAGS" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::PRUNE_KEEP_TAGS must be a positive integer, got '${PRUNE_KEEP_TAGS}'" >&2
+            exit 1
+          fi
+
+          # Same semver filter and ordering as sync-upstream.yml, so the newest tag stays the detect baseline.
+          mapfile -t stale < <(
+            git ls-remote --tags origin \
+              | grep -v '\^{}' \
+              | sed 's#.*refs/tags/##' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+              | sed 's/-/~/' \
+              | LC_ALL=C sort -V -u \
+              | sed 's/~/-/' \
+              | head -n "-${PRUNE_KEEP_TAGS}"
+          )
+
+          if (( ${#stale[@]} == 0 )); then
+            echo "At most ${PRUNE_KEEP_TAGS} semver marker tags; nothing to prune."
+            exit 0
+          fi
+
+          refs=()
+          for tag in "${stale[@]}"; do
+            refs+=("refs/tags/${tag}")
+          done
+
+          # A concurrent build may prune the same tags; never fail a successful publish because of it.
+          if ! git push --atomic origin --delete "${refs[@]}"; then
+            echo "::warning::could not prune old marker tags (${stale[*]}); the next build retries"
+            exit 0
+          fi
+
+          {
+            echo "### Pruned marker tags (kept the newest ${PRUNE_KEEP_TAGS})"
+            echo ""
+            printf -- '- `%s`\n' "${stale[@]}"
+          } >> "$GITHUB_STEP_SUMMARY"
