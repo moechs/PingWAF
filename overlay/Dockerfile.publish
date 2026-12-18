@@ -1,4 +1,4 @@
-FROM mirror.gcr.io/library/node:26.15.0-alpine AS frontend-builder
+FROM mirror.gcr.io/library/node:26.15.1-alpine AS frontend-builder
 
 WORKDIR /app/web
 
