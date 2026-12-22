@@ -3054,12 +3054,13 @@ the pattern with the `*` removed (`/api/*` matches `/api/x`, not `/api`).
 
 A hit skips exactly the layers the exception names for that one request. When
 the list includes `challenge` (directly or via `*`), **every** challenge source
-is waived for the request and it continues to the origin: WAF rule / scoring
+is waived for the request and the remaining layers still run: WAF rule / scoring
 judgements of `Challenge`, the `challenge` action of CC and rate-limit rules,
 bot-protection challenges, IP / geo rule challenges and the standalone
 challenge plugin. `block` is unaffected — blocks still enforce, and the
 hard gates (paused site, fail-closed edge, dynamic IP bans) still run before
-the exception. Security events and access logging continue as usual. When
+the exception. Security events and access logging continue as usual, except
+that skipped rate-limit challenges are neither counted nor logged. When
 `log_hits` is `true`, the hit is written to `security_events` so the bypass is
 visible in the dashboard:
 

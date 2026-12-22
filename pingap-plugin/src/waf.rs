@@ -4680,8 +4680,23 @@ impl WafPlugin {
         skip_challenge: bool,
         event_type: &str,
     ) -> RequestPluginResult {
+        // A client holding a valid clearance for this site already
+        // solved its challenge: re-issuing it would loop forever, so
+        // let it pass.
+        // Bind the clearance to the host the challenge plugin also uses
+        // as its subject. The two plugins share one cookie name, so a
+        // UUID-vs-host mismatch makes each reject the other's cookie and
+        // re-challenge forever.
+        if denial.challenge
+            && clearance_valid(clearance_cookie(&request_data.headers), host)
+        {
+            return RequestPluginResult::Continue;
+        }
+        let skipped = denial.challenge && skip_challenge;
         let verdict = WafVerdict {
-            action: if denial.challenge {
+            action: if skipped {
+                WafAction::Monitor
+            } else if denial.challenge {
                 WafAction::Challenge
             } else {
                 WafAction::Block
@@ -4701,26 +4716,13 @@ impl WafPlugin {
             &denial.rule_name,
             event_type,
         );
-        if denial.challenge && skip_challenge {
+        if skipped {
             // The path exception exempts this path from challenges. The
             // security event above still records what would have happened;
-            // the visitor simply continues to the origin.
-            if let Some(agent) = agent {
-                agent.record_request(false);
-            }
+            // the request continues with the checks after this one.
             return RequestPluginResult::Continue;
         }
         let (response, challenged) = if denial.challenge {
-            // A client holding a valid clearance for this site already
-            // solved its challenge: re-issuing it would loop forever, so
-            // let it pass.
-            // Bind the clearance to the host the challenge plugin also uses
-            // as its subject. The two plugins share one cookie name, so a
-            // UUID-vs-host mismatch makes each reject the other's cookie and
-            // re-challenge forever.
-            if clearance_valid(clearance_cookie(&request_data.headers), host) {
-                return RequestPluginResult::Continue;
-            }
             let outcome = mint_challenge(MintRequest {
                 request_id,
                 original_url,
@@ -5689,12 +5691,12 @@ impl Plugin for WafPlugin {
                     );
                 } else {
                     let original_url = if query.is_empty() {
-                        path
+                        path.clone()
                     } else {
                         format!("{path}?{query}")
                     };
                     backfill_pending_facts(&request_id, &request_data);
-                    return Ok(Self::deny_request(
+                    let answer = Self::deny_request(
                         agent.as_ref(),
                         &site_id,
                         &request_id,
@@ -5705,7 +5707,10 @@ impl Plugin for WafPlugin {
                         self.mint_fallback,
                         bypasses("challenge"),
                         "ip_geo",
-                    ));
+                    );
+                    if !matches!(answer, RequestPluginResult::Continue) {
+                        return Ok(answer);
+                    }
                 }
             }
         }
@@ -5726,8 +5731,10 @@ impl Plugin for WafPlugin {
             // path scope. The gate's scope only governs the *site-wide*
             // switch; it must not turn a matched rule into a silent bypass.
             // With no usable gate the request is still refused below.
-            PolicyOutcome::Denied(denial) => denial.basic_auth,
-            PolicyOutcome::NoMatch => {
+            PolicyOutcome::Denied(denial) if denial.basic_auth => true,
+            // Observed, already solved or skipped: the request goes on, so
+            // the site-wide gate still applies.
+            PolicyOutcome::Denied(_) | PolicyOutcome::NoMatch => {
                 gate.is_some_and(|gate| gate.site_wide) && gate_in_scope
             },
         };
@@ -5744,6 +5751,7 @@ impl Plugin for WafPlugin {
                     .unwrap_or(DEFAULT_BASIC_REALM);
                 let reason = access
                     .denial()
+                    .filter(|denial| denial.basic_auth)
                     .map(|denial| {
                         format!("{}; authentication required", denial.detail)
                     })
@@ -5860,7 +5868,7 @@ impl Plugin for WafPlugin {
                             format!("{path}?{query}")
                         };
                         backfill_pending_facts(&request_id, &request_data);
-                        return Ok(Self::deny_request(
+                        let answer = Self::deny_request(
                             agent.as_ref(),
                             &site_id,
                             &request_id,
@@ -5871,7 +5879,10 @@ impl Plugin for WafPlugin {
                             self.mint_fallback,
                             bypasses("challenge"),
                             "bot",
-                        ));
+                        );
+                        if !matches!(answer, RequestPluginResult::Continue) {
+                            return Ok(answer);
+                        }
                     }
                 },
                 BotDecision::LogOnly(denial) => {
@@ -5903,12 +5914,16 @@ impl Plugin for WafPlugin {
             && let Some(rate) =
                 context.as_ref().and_then(|c| c.rate_limits.as_ref())
         {
-            let cleared =
-                rate.rules.iter().any(|r| r.action == RateAction::Challenge)
+            // An exception that skips challenges must not skip block rules.
+            let cleared = bypasses("challenge")
+                || (rate
+                    .rules
+                    .iter()
+                    .any(|r| r.action == RateAction::Challenge)
                     && clearance_valid(
                         clearance_cookie(&request_data.headers),
                         &host,
-                    );
+                    ));
             let outcome = rate.evaluate(
                 &self.rate_counters,
                 &request_data,
@@ -6015,15 +6030,6 @@ impl Plugin for WafPlugin {
                         &tripped.rule_name,
                         "rate_limit",
                     );
-                    if tripped.challenge && bypasses("challenge") {
-                        // The path exception exempts this path from
-                        // challenges; the event above records the rule.
-                        if let Some(agent) = &agent {
-                            agent.record_request(false);
-                        }
-                        backfill_pending_facts(&request_id, &request_data);
-                        return Ok(RequestPluginResult::Continue);
-                    }
                     // Defense in depth: refuse the client at the edge for the
                     // mitigation window so a repeat offender never reaches
                     // the counters (or the origin) again in that time.
@@ -10987,6 +10993,269 @@ inspect_body = true"###,
             panic!("expected bot protection to answer");
         };
         assert_eq!(http::StatusCode::SERVICE_UNAVAILABLE, resp.status);
+    }
+
+    /// Installs a site with the WAF engine in block mode; `adjust` adds the
+    /// rest of its rules.
+    async fn install_site_with_rules(
+        adjust: impl FnOnce(&mut proto::RuleBundle),
+    ) -> (
+        tokio::sync::MutexGuard<'static, ()>,
+        Arc<PingWafAgent>,
+        tempfile::TempDir,
+    ) {
+        let installed = install_test_agent().await;
+        let mut rules = proto::RuleBundle {
+            site_id: "site-1".to_string(),
+            config_hash: "hash-1".to_string(),
+            waf: Some(proto::WafConfig {
+                enabled: true,
+                mode: proto::WafMode::Block as i32,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        adjust(&mut rules);
+        installed
+            .1
+            .rule_cache
+            .update_from_site_config(&proto::SiteConfig {
+                sites: vec![proto::Site {
+                    id: "site-1".to_string(),
+                    name: "example".to_string(),
+                    domain: "example.com".to_string(),
+                    rules: Some(rules),
+                    downstream_timeout_secs: 60,
+                    ..Default::default()
+                }],
+                config_hash: "hash-1".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+        installed
+    }
+
+    fn site_basic_auth() -> Option<proto::BasicAuthConfig> {
+        Some(proto::BasicAuthConfig {
+            enabled: true,
+            realm: "Restricted".to_string(),
+            credentials: vec![proto::BasicAuthCredential {
+                username: "user".to_string(),
+                authorization: base64_encode("user:pass"),
+            }],
+            ..Default::default()
+        })
+    }
+
+    fn test_net_rule(
+        action: proto::IpAccessAction,
+    ) -> Vec<proto::IpAccessRule> {
+        vec![proto::IpAccessRule {
+            id: "rule-1".to_string(),
+            name: "example".to_string(),
+            ip_ranges: vec!["203.0.113.0/24".to_string()],
+            action: action as i32,
+            enabled: true,
+            ..Default::default()
+        }]
+    }
+
+    fn skip_challenge_everywhere() -> Vec<proto::PathException> {
+        vec![proto::PathException {
+            id: "exception-1".to_string(),
+            path: "/".to_string(),
+            skip_layers: vec!["challenge".to_string()],
+            enabled: true,
+            ..Default::default()
+        }]
+    }
+
+    fn blocking_plugin() -> WafPlugin {
+        WafPlugin::new(
+            &toml::from_str::<PluginConf>(r###"mode = "block""###).unwrap(),
+        )
+        .unwrap()
+    }
+
+    /// Status of the response, or 0 if the request continues to the origin.
+    /// Use a new client IP per call: an attack gets the IP banned.
+    async fn status_for(
+        client_ip: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+    ) -> u16 {
+        response_for(&blocking_plugin(), client_ip, path, headers)
+            .await
+            .map_or(0, |response| response.status.as_u16())
+    }
+
+    async fn response_for(
+        plugin: &WafPlugin,
+        client_ip: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+    ) -> Option<HttpResponse> {
+        let mut head = format!("GET {path} HTTP/1.1\r\nHost: example.com\r\n");
+        for (name, value) in headers {
+            head.push_str(&format!("{name}: {value}\r\n"));
+        }
+        head.push_str("\r\n");
+        let mock_io = Builder::new().read(head.as_bytes()).build();
+        let mut session = Session::new_h1(Box::new(mock_io));
+        session.read_request().await.unwrap();
+        let mut ctx = Ctx::default();
+        ctx.conn.client_ip = Some(client_ip.to_string());
+        match plugin
+            .handle_request(PluginStep::EarlyRequest, &mut session, &mut ctx)
+            .await
+            .unwrap()
+        {
+            RequestPluginResult::Respond(response) => Some(response),
+            _ => None,
+        }
+    }
+
+    fn clearance_for_site() -> String {
+        let secret = resolve_cookie_secret("");
+        let clearance = CookieManager::new(secret.as_bytes(), 3600)
+            .issue_clearance(
+                ClearanceLevel::NonInteractive,
+                "example.com",
+                "fingerprint",
+            );
+        format!("{CLEARANCE_COOKIE_NAME}={clearance}")
+    }
+
+    const SQLI_PATH: &str =
+        "/?id=1%27%20UNION%20SELECT%20password%20FROM%20users--%20-";
+
+    #[tokio::test]
+    async fn bot_clearance_does_not_skip_the_engine() {
+        let (_guard, _agent, _dir) = install_site_with_rules(|rules| {
+            rules.bot_protection = Some(proto::BotProtectionConfig {
+                enabled: true,
+                action: proto::WafAction::Challenge as i32,
+                ..Default::default()
+            });
+        })
+        .await;
+        let cookie = clearance_for_site();
+        let tool = ("User-Agent", "wget/1.21");
+        let solved = [tool, ("Cookie", cookie.as_str())];
+
+        assert_eq!(503, status_for("203.0.113.1", "/", &[tool]).await);
+        assert_eq!(0, status_for("203.0.113.2", "/", &solved).await);
+        assert_eq!(403, status_for("203.0.113.3", SQLI_PATH, &solved).await);
+    }
+
+    #[tokio::test]
+    async fn access_clearance_does_not_skip_basic_auth_or_the_engine() {
+        let (_guard, _agent, _dir) = install_site_with_rules(|rules| {
+            rules.ip_access_rules =
+                test_net_rule(proto::IpAccessAction::IpAccessChallenge);
+            rules.basic_auth = site_basic_auth();
+        })
+        .await;
+        let cookie = clearance_for_site();
+        let password = format!("Basic {}", base64_encode("user:pass"));
+        let solved = ("Cookie", cookie.as_str());
+        let both = [solved, ("Authorization", password.as_str())];
+
+        assert_eq!(503, status_for("203.0.113.1", "/", &[]).await);
+        assert_eq!(401, status_for("203.0.113.2", "/", &[solved]).await);
+        assert_eq!(0, status_for("203.0.113.3", "/", &both).await);
+        assert_eq!(403, status_for("203.0.113.4", SQLI_PATH, &both).await);
+    }
+
+    #[tokio::test]
+    async fn observed_access_rule_keeps_basic_auth() {
+        let (_guard, _agent, _dir) = install_site_with_rules(|rules| {
+            rules.ip_access_rules =
+                test_net_rule(proto::IpAccessAction::IpAccessBlock);
+            rules.basic_auth = site_basic_auth();
+            rules.observation_mode = true;
+        })
+        .await;
+        let password = format!("Basic {}", base64_encode("user:pass"));
+
+        let gate = response_for(&blocking_plugin(), "203.0.113.1", "/", &[])
+            .await
+            .expect("expected the basic auth page");
+        assert_eq!(401, gate.status.as_u16());
+        let page = String::from_utf8_lossy(&gate.body);
+        assert!(
+            page.contains("site-wide basic authentication"),
+            "unexpected reason: {page}"
+        );
+        assert_eq!(
+            0,
+            status_for("203.0.113.2", "/", &[("Authorization", &password)])
+                .await
+        );
+    }
+
+    #[tokio::test]
+    async fn skipped_access_challenge_keeps_basic_auth_and_the_engine() {
+        let (_guard, agent, _dir) = install_site_with_rules(|rules| {
+            rules.ip_access_rules =
+                test_net_rule(proto::IpAccessAction::IpAccessChallenge);
+            rules.basic_auth = site_basic_auth();
+            rules.path_exceptions = skip_challenge_everywhere();
+        })
+        .await;
+        let password = format!("Basic {}", base64_encode("user:pass"));
+        let known = [("Authorization", password.as_str())];
+
+        assert_eq!(0, status_for("203.0.113.1", "/", &known).await);
+        assert_eq!(0, agent.metrics.blocked_requests_total());
+        let event = agent.client.pop_log().await.unwrap();
+        assert_eq!("rule-1", event.waf_rule_id);
+        assert_eq!("monitor", event.waf_action);
+
+        assert_eq!(401, status_for("203.0.113.2", "/", &[]).await);
+        assert_eq!(403, status_for("203.0.113.3", SQLI_PATH, &known).await);
+    }
+
+    #[tokio::test]
+    async fn skipped_rate_challenge_keeps_block_rules_and_the_engine() {
+        let limit = |id: &str, threshold, action: proto::WafAction| {
+            proto::RateLimitRule {
+                id: id.to_string(),
+                name: id.to_string(),
+                characteristics: vec![
+                    proto::RateLimitCharacteristics::RateLimitCharIp as i32,
+                ],
+                period_seconds: 3600,
+                threshold,
+                action: action as i32,
+                enabled: true,
+                ..Default::default()
+            }
+        };
+        let (_guard, _agent, _dir) = install_site_with_rules(|rules| {
+            rules.rate_limit_rules = vec![
+                limit("challenge", 1, proto::WafAction::Challenge),
+                limit("block", 3, proto::WafAction::Block),
+            ];
+            rules.path_exceptions = skip_challenge_everywhere();
+        })
+        .await;
+        let plugin = blocking_plugin();
+        let ask = async |client_ip: &str, path: &str| {
+            response_for(&plugin, client_ip, path, &[])
+                .await
+                .map_or(0, |response| response.status.as_u16())
+        };
+
+        for _ in 0..3 {
+            assert_eq!(0, ask("203.0.113.1", "/").await);
+        }
+        assert_eq!(429, ask("203.0.113.1", "/").await);
+
+        for _ in 0..2 {
+            assert_eq!(0, ask("203.0.113.2", "/").await);
+        }
+        assert_eq!(403, ask("203.0.113.2", SQLI_PATH).await);
     }
 
     /// The log action records a security event but lets the request through.

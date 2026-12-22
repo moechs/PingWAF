@@ -10,6 +10,18 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Security
+
+- **A passed challenge no longer skips the checks after it.** When bot
+  protection or an IP/geo rule challenged a client that already had a valid
+  clearance cookie, the request went straight to the origin: rate limits, the
+  WAF engine and, for IP/geo rules, the site's basic auth were skipped. Path
+  exceptions that skip `challenge` had the same effect, also for rate-limit
+  rules with the `challenge` action. In observation mode a matching IP/geo rule
+  also turned basic auth off. These requests now go through the remaining
+  checks. A rate-limit challenge skipped by an exception no longer writes a
+  security event; enable `log_hits` on the exception to record those requests.
+
 ## [PingWAF 0.33.39] — 2026-12-18
 
 ### Fixed
