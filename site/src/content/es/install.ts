@@ -339,7 +339,7 @@ const install = {
       },
       {
         q: "El binario falla con un error de símbolo glibc con versión",
-        a: "Los artefactos de publicación se compilan en Ubuntu 24.04 y necesitan glibc 2.39 o superior. En distribuciones más antiguas (Debian 11, Ubuntu 20.04, CentOS/RHEL, Alpine, …) la prueba de humo del instalador se detiene con un mensaje claro — compila desde el código fuente en su lugar.",
+        a: "Los artefactos de publicación se compilan en Ubuntu 22.04 y necesitan glibc 2.35 o superior. En distribuciones más antiguas (Debian 11, Ubuntu 20.04, CentOS/RHEL, Alpine, …) la prueba de humo del instalador se detiene con un mensaje claro — compila desde el código fuente en su lugar.",
       },
       {
         q: "El servicio de systemd no arranca",

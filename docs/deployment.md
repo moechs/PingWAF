@@ -318,10 +318,11 @@ the script resolved from your options.
 > installed locally, and falls back on a failed download.
 >
 > The binaries are linked against the glibc of the runner that builds them
-> (Ubuntu 24.04, **glibc 2.39**), so they run on Debian 12+/Ubuntu 24.04+ and
-> equivalent. On older distributions (CentOS/RHEL 8, Debian 11, Ubuntu 22.04,
-> Alpine, ...) `install.sh` stops with the loader's error — build from source
-> there, or run the container image.
+> (Ubuntu 22.04, **glibc 2.35**), so they run on Debian 12+/Ubuntu 22.04+ and
+> equivalent. Check the host's glibc with `ldd --version`. On older
+> distributions (CentOS/RHEL 8, Debian 11, Ubuntu 20.04, Alpine, ...)
+> `install.sh` stops with the loader's error — build from source there, or run
+> the container image.
 
 > **Manual tarball install.** The archive contains `pingwaf`, `pingwaf.service`
 > and `pingwaf.toml` **inside** `pingwaf-linux-<arch>/`; copy the unit from
@@ -793,8 +794,9 @@ skip the heavy rust/web jobs but never the static `docs` job; a
 `web-dist` job builds the dashboard once and a `release-binary` job on
 `main` pushes builds the shipped binary outside the test matrix. Release
 images/manifests are built by `release.yml` on a `v*` tag, with per-arch
-jobs pinned to `ubuntu-24.04` / `ubuntu-24.04-arm` runners so both
-architectures build on the same distro.
+jobs pinned to `ubuntu-22.04` / `ubuntu-22.04-arm` runners so both
+architectures build on the same distro. Those runners are also the glibc
+baseline the release binaries link against (2.35).
 
 ## Small-Memory Instances
 

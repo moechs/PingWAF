@@ -328,7 +328,7 @@ const install = {
       },
       {
         q: "二进制报版本化 glibc 符号错误",
-        a: "发布产物在 Ubuntu 24.04 上构建，需要 glibc 2.39 或更新。在更老的发行版（Debian 11、Ubuntu 20.04、CentOS/RHEL、Alpine 等）上，安装器的冒烟测试会报错停止——请改为源码构建。",
+        a: "发布产物在 Ubuntu 22.04 上构建，需要 glibc 2.35 或更新。在更老的发行版（Debian 11、Ubuntu 20.04、CentOS/RHEL、Alpine 等）上，安装器的冒烟测试会报错停止——请改为源码构建。",
       },
       {
         q: "systemd 服务启动失败",

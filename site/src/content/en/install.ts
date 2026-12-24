@@ -339,7 +339,7 @@ const install = {
       },
       {
         q: "The binary fails with a versioned glibc symbol error",
-        a: "Release assets are built on Ubuntu 24.04 and need glibc 2.39 or newer. On older distributions (Debian 11, Ubuntu 20.04, CentOS/RHEL, Alpine, …) the installer's smoke test stops with a clear message — build from source instead.",
+        a: "Release assets are built on Ubuntu 22.04 and need glibc 2.35 or newer. On older distributions (Debian 11, Ubuntu 20.04, CentOS/RHEL, Alpine, …) the installer's smoke test stops with a clear message — build from source instead.",
       },
       {
         q: "The systemd service will not start",
