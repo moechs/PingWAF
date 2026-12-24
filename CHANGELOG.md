@@ -10,6 +10,8 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+## [PingWAF 0.33.40] — 2026-12-24
+
 ### Security
 
 - **A passed challenge no longer skips the checks after it.** When bot
@@ -28,6 +30,12 @@ verbatim for reference and attribution, and is not maintained here.
   the event and then the request: skipped challenges, observation mode, `log`
   actions and path exceptions with `log_hits`. A WAF challenge that was skipped
   or already solved no longer counts as a blocked request.
+- **Release binaries run on Ubuntu 22.04 again.** The release build returned to
+  an Ubuntu 22.04 (glibc 2.35) toolchain: the Ubuntu 24.04 runner's glibc 2.39
+  made every tarball require `GLIBC_2.38`, so `install.sh` stopped at its
+  smoke test with `version 'GLIBC_2.38' not found` on Ubuntu 22.04. A
+  release-time gate now rejects any binary whose highest GLIBC symbol
+  requirement is above 2.35.
 
 ## [PingWAF 0.33.39] — 2026-12-18
 
