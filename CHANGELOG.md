@@ -19,8 +19,15 @@ verbatim for reference and attribution, and is not maintained here.
   exceptions that skip `challenge` had the same effect, also for rate-limit
   rules with the `challenge` action. In observation mode a matching IP/geo rule
   also turned basic auth off. These requests now go through the remaining
-  checks. A rate-limit challenge skipped by an exception no longer writes a
-  security event; enable `log_hits` on the exception to record those requests.
+  checks. A challenge skipped by an exception is recorded as a `monitor` event.
+
+### Fixed
+
+- **A logged event no longer counts its request a second time.** When a check
+  wrote a security event and let the request continue, `requests_total` counted
+  the event and then the request: skipped challenges, observation mode, `log`
+  actions and path exceptions with `log_hits`. A WAF challenge that was skipped
+  or already solved no longer counts as a blocked request.
 
 ## [PingWAF 0.33.39] — 2026-12-18
 

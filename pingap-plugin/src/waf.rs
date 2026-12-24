@@ -2260,6 +2260,7 @@ impl RateLimitPolicy {
         request_data: &RequestData,
         host: &str,
         cleared: bool,
+        skip_challenge: bool,
         client_addr: Option<IpAddr>,
     ) -> RateOutcome {
         let mut logged = Vec::new();
@@ -2326,6 +2327,12 @@ impl RateLimitPolicy {
             if rule.action == RateAction::Challenge && cleared {
                 continue;
             }
+            // Skipped by a path exception: it only logs, so that the block
+            // rules after it still apply.
+            let action = match rule.action {
+                RateAction::Challenge if skip_challenge => RateAction::Log,
+                action => action,
+            };
             let key = rule.counter_key(request_data, host, asn);
             // Throttled sweep of expired counters at every water level: at
             // most one retain per interval instead of a full O(N) walk on
@@ -2362,7 +2369,7 @@ impl RateLimitPolicy {
                 {
                     let tripped = rate_tripped(rule, retry_after);
 
-                    match rule.action {
+                    match action {
                         RateAction::Log => logged.push(tripped),
                         RateAction::Allow => {},
                         _ => {
@@ -2428,7 +2435,7 @@ impl RateLimitPolicy {
             if now < entry.blocked_until {
                 drop(entry);
                 let tripped = rate_tripped(rule, retry_after);
-                match rule.action {
+                match action {
                     RateAction::Log => logged.push(tripped),
                     RateAction::Allow => {},
                     _ => {
@@ -2450,7 +2457,7 @@ impl RateLimitPolicy {
                 }
                 drop(entry);
                 let tripped = rate_tripped(rule, retry_after);
-                match rule.action {
+                match action {
                     RateAction::Log => logged.push(tripped),
                     RateAction::Allow => {},
                     _ => {
@@ -4410,8 +4417,36 @@ impl WafPlugin {
         });
     }
 
-    /// Ship a security event to the control plane (best effort, non-blocking).
+    /// Ship the security event of a final verdict and count the request.
     fn log_event(
+        site_id: &str,
+        request_id: &str,
+        host: &str,
+        request_data: &RequestData,
+        verdict: &WafVerdict,
+        rule_name: &str,
+        event_type: &str,
+    ) {
+        if let Some(agent) = PingWafAgent::instance() {
+            agent.record_request(matches!(
+                verdict.action,
+                WafAction::Block | WafAction::Challenge
+            ));
+        }
+        Self::log_event_uncounted(
+            site_id,
+            request_id,
+            host,
+            request_data,
+            verdict,
+            rule_name,
+            event_type,
+        );
+    }
+
+    /// Ship a security event to the control plane (best effort, non-blocking)
+    /// for a request that continues: the stage that ends it counts it.
+    fn log_event_uncounted(
         site_id: &str,
         request_id: &str,
         host: &str,
@@ -4426,9 +4461,6 @@ impl WafPlugin {
         // The request produced a security event: its access entry must
         // survive the static-asset filter even if the path looks static.
         mark_waf_triggered(request_id);
-        let blocked =
-            matches!(verdict.action, WafAction::Block | WafAction::Challenge);
-        agent.record_request(blocked);
         let user_agent = request_data
             .headers
             .iter()
@@ -4489,7 +4521,6 @@ impl WafPlugin {
         // The request produced a security event: its access entry must
         // survive the static-asset filter even if the path looks static.
         mark_waf_triggered(request_id);
-        agent.record_request(false);
         agent.log_security_event(SecurityEvent {
             site_id: site_id.to_string(),
             request_id: request_id.to_string(),
@@ -4554,7 +4585,7 @@ impl WafPlugin {
             details: detail.to_string(),
             breakdown: ScoreBreakdown::clean(),
         };
-        Self::log_event(
+        Self::log_event_uncounted(
             site_id,
             request_id,
             host,
@@ -4707,7 +4738,12 @@ impl WafPlugin {
             details: denial.detail.clone(),
             breakdown: ScoreBreakdown::clean(),
         };
-        Self::log_event(
+        let log = if skipped {
+            Self::log_event_uncounted
+        } else {
+            Self::log_event
+        };
+        log(
             site_id,
             request_id,
             host,
@@ -4852,7 +4888,7 @@ impl WafPlugin {
             )
         {
             if !defer_events {
-                Self::log_event(
+                Self::log_event_uncounted(
                     site_id,
                     request_id,
                     host,
@@ -4895,7 +4931,7 @@ impl WafPlugin {
             if !defer_events {
                 if let Some(event_type) = Self::body_inspection_event(&verdict)
                 {
-                    Self::log_event(
+                    Self::log_event_uncounted(
                         site_id,
                         request_id,
                         host,
@@ -4929,22 +4965,34 @@ impl WafPlugin {
             return VerdictOutcome::Continue;
         }
 
+        // A challenge the path exception skips, or that this client already
+        // solved: issuing it again would loop forever.
+        let passed = verdict.action == WafAction::Challenge
+            && (skip_challenge
+                || clearance_valid(
+                    clearance_cookie(&request_data.headers),
+                    host,
+                ));
+
         // Observation mode: a Block/Challenge verdict is recorded as a
         // monitor event — nothing was actually blocked — and the request
-        // proceeds.
-        if observe {
+        // proceeds. The same goes for a passed challenge.
+        if observe || passed {
             let rule_name = rule_name_of(&verdict);
-            tracing::info!(
-                site_id = %site_id,
-                request_id = %request_id,
-                path = %request_data.path,
-                would_have = ?verdict.action,
-                score = verdict.score,
-                "[observation] WAF verdict recorded without enforcing"
-            );
+            if observe {
+                tracing::info!(
+                    site_id = %site_id,
+                    request_id = %request_id,
+                    path = %request_data.path,
+                    would_have = ?verdict.action,
+                    score = verdict.score,
+                    "[observation] WAF verdict recorded without enforcing"
+                );
+            }
+            let enforced = verdict.enforced_rule_id.clone();
             let observed = WafVerdict {
                 action: WafAction::Monitor,
-                enforced_rule_id: None,
+                enforced_rule_id: enforced.filter(|_| !observe),
                 ..verdict.clone()
             };
             if !defer_events {
@@ -5012,25 +5060,6 @@ impl WafPlugin {
         let (response, challenged) = if let Some(response) = blocked_response {
             (response, false)
         } else {
-            if skip_challenge {
-                // The path exception exempts this request from challenges.
-                // The security event above still records the verdict, but the
-                // visitor continues to the origin.
-                if let Some(agent) = agent {
-                    agent.record_request(false);
-                }
-                return VerdictOutcome::Continue;
-            }
-            // Challenge verdict. A client that already holds a valid
-            // clearance for this site solved its challenge before: issuing
-            // the same challenge again would loop forever, so let it
-            // through.
-            if clearance_valid(clearance_cookie(&request_data.headers), host) {
-                if let Some(agent) = agent {
-                    agent.record_request(false);
-                }
-                return VerdictOutcome::Continue;
-            }
             // Challenge verdict — delegate to the challenge subsystem through
             // the same guarded mint the CC gate uses, so the site's
             // difficulty and per-IP issuance budget apply here too.
@@ -5894,7 +5923,7 @@ impl Plugin for WafPlugin {
                         details: denial.detail.clone(),
                         breakdown: ScoreBreakdown::clean(),
                     };
-                    Self::log_event(
+                    Self::log_event_uncounted(
                         &site_id,
                         &request_id,
                         &host,
@@ -5914,21 +5943,18 @@ impl Plugin for WafPlugin {
             && let Some(rate) =
                 context.as_ref().and_then(|c| c.rate_limits.as_ref())
         {
-            // An exception that skips challenges must not skip block rules.
-            let cleared = bypasses("challenge")
-                || (rate
-                    .rules
-                    .iter()
-                    .any(|r| r.action == RateAction::Challenge)
+            let cleared =
+                rate.rules.iter().any(|r| r.action == RateAction::Challenge)
                     && clearance_valid(
                         clearance_cookie(&request_data.headers),
                         &host,
-                    ));
+                    );
             let outcome = rate.evaluate(
                 &self.rate_counters,
                 &request_data,
                 &host,
                 cleared,
+                bypasses("challenge"),
                 client_addr,
             );
             // Carry response-based rules into the upstream response
@@ -5976,7 +6002,7 @@ impl Plugin for WafPlugin {
                     details: tripped.detail.clone(),
                     breakdown: ScoreBreakdown::clean(),
                 };
-                Self::log_event(
+                Self::log_event_uncounted(
                     &site_id,
                     &request_id,
                     &host,
@@ -11063,7 +11089,8 @@ inspect_body = true"###,
     fn skip_challenge_everywhere() -> Vec<proto::PathException> {
         vec![proto::PathException {
             id: "exception-1".to_string(),
-            path: "/".to_string(),
+            path: "/*".to_string(),
+            match_type: proto::PathMatchType::PathMatchWildcard as i32,
             skip_layers: vec!["challenge".to_string()],
             enabled: true,
             ..Default::default()
@@ -11115,6 +11142,14 @@ inspect_body = true"###,
         }
     }
 
+    /// Requests counted so far: all of them, and the blocked ones.
+    fn counted(agent: &PingWafAgent) -> (u64, u64) {
+        (
+            agent.metrics.requests_total(),
+            agent.metrics.blocked_requests_total(),
+        )
+    }
+
     fn clearance_for_site() -> String {
         let secret = resolve_cookie_secret("");
         let clearance = CookieManager::new(secret.as_bytes(), 3600)
@@ -11126,12 +11161,15 @@ inspect_body = true"###,
         format!("{CLEARANCE_COOKIE_NAME}={clearance}")
     }
 
+    /// The managed rule PINGWAF-1001 challenges this path.
+    const ADMIN_PATH: &str = "/admin";
+
     const SQLI_PATH: &str =
         "/?id=1%27%20UNION%20SELECT%20password%20FROM%20users--%20-";
 
     #[tokio::test]
     async fn bot_clearance_does_not_skip_the_engine() {
-        let (_guard, _agent, _dir) = install_site_with_rules(|rules| {
+        let (_guard, agent, _dir) = install_site_with_rules(|rules| {
             rules.bot_protection = Some(proto::BotProtectionConfig {
                 enabled: true,
                 action: proto::WafAction::Challenge as i32,
@@ -11144,13 +11182,68 @@ inspect_body = true"###,
         let solved = [tool, ("Cookie", cookie.as_str())];
 
         assert_eq!(503, status_for("203.0.113.1", "/", &[tool]).await);
+        assert_eq!((1, 1), counted(&agent));
         assert_eq!(0, status_for("203.0.113.2", "/", &solved).await);
+        assert_eq!((2, 1), counted(&agent));
         assert_eq!(403, status_for("203.0.113.3", SQLI_PATH, &solved).await);
+        assert_eq!((3, 2), counted(&agent));
+    }
+
+    #[tokio::test]
+    async fn skipped_bot_challenge_is_counted_once() {
+        let (_guard, agent, _dir) = install_site_with_rules(|rules| {
+            rules.bot_protection = Some(proto::BotProtectionConfig {
+                enabled: true,
+                action: proto::WafAction::Challenge as i32,
+                ..Default::default()
+            });
+            rules.path_exceptions = skip_challenge_everywhere();
+            rules.path_exceptions[0].log_hits = true;
+        })
+        .await;
+        let tool = [("User-Agent", "wget/1.21")];
+
+        assert_eq!(0, status_for("203.0.113.1", "/", &tool).await);
+        assert_eq!((1, 0), counted(&agent));
+        let hit = agent.client.pop_log().await.unwrap();
+        assert_eq!("path_bypass", hit.waf_event_type);
+        let event = agent.client.pop_log().await.unwrap();
+        assert_eq!("bot_protection", event.waf_rule_id);
+        assert_eq!("monitor", event.waf_action);
+
+        assert_eq!(403, status_for("203.0.113.2", SQLI_PATH, &tool).await);
+        assert_eq!((2, 1), counted(&agent));
+    }
+
+    #[tokio::test]
+    async fn solved_engine_challenge_is_counted_once() {
+        let (_guard, agent, _dir) = install_site_with_rules(|_| {}).await;
+        let cookie = clearance_for_site();
+        let solved = [("Cookie", cookie.as_str())];
+
+        assert_eq!(503, status_for("203.0.113.1", ADMIN_PATH, &[]).await);
+        assert_eq!((1, 1), counted(&agent));
+        assert_eq!(0, status_for("203.0.113.2", ADMIN_PATH, &solved).await);
+        assert_eq!((2, 1), counted(&agent));
+    }
+
+    #[tokio::test]
+    async fn skipped_engine_challenge_is_counted_once() {
+        let (_guard, agent, _dir) = install_site_with_rules(|rules| {
+            rules.path_exceptions = skip_challenge_everywhere();
+        })
+        .await;
+
+        assert_eq!(0, status_for("203.0.113.1", ADMIN_PATH, &[]).await);
+        assert_eq!((1, 0), counted(&agent));
+        let event = agent.client.pop_log().await.unwrap();
+        assert_eq!("PINGWAF-1001", event.waf_enforced_rule_id);
+        assert_eq!("monitor", event.waf_action);
     }
 
     #[tokio::test]
     async fn access_clearance_does_not_skip_basic_auth_or_the_engine() {
-        let (_guard, _agent, _dir) = install_site_with_rules(|rules| {
+        let (_guard, agent, _dir) = install_site_with_rules(|rules| {
             rules.ip_access_rules =
                 test_net_rule(proto::IpAccessAction::IpAccessChallenge);
             rules.basic_auth = site_basic_auth();
@@ -11162,14 +11255,19 @@ inspect_body = true"###,
         let both = [solved, ("Authorization", password.as_str())];
 
         assert_eq!(503, status_for("203.0.113.1", "/", &[]).await);
+        assert_eq!((1, 1), counted(&agent));
+        // A 401 is in the access log only, like every basic auth refusal.
         assert_eq!(401, status_for("203.0.113.2", "/", &[solved]).await);
+        assert_eq!((1, 1), counted(&agent));
         assert_eq!(0, status_for("203.0.113.3", "/", &both).await);
+        assert_eq!((2, 1), counted(&agent));
         assert_eq!(403, status_for("203.0.113.4", SQLI_PATH, &both).await);
+        assert_eq!((3, 2), counted(&agent));
     }
 
     #[tokio::test]
     async fn observed_access_rule_keeps_basic_auth() {
-        let (_guard, _agent, _dir) = install_site_with_rules(|rules| {
+        let (_guard, agent, _dir) = install_site_with_rules(|rules| {
             rules.ip_access_rules =
                 test_net_rule(proto::IpAccessAction::IpAccessBlock);
             rules.basic_auth = site_basic_auth();
@@ -11192,6 +11290,7 @@ inspect_body = true"###,
             status_for("203.0.113.2", "/", &[("Authorization", &password)])
                 .await
         );
+        assert_eq!((1, 0), counted(&agent));
     }
 
     #[tokio::test]
@@ -11207,13 +11306,15 @@ inspect_body = true"###,
         let known = [("Authorization", password.as_str())];
 
         assert_eq!(0, status_for("203.0.113.1", "/", &known).await);
-        assert_eq!(0, agent.metrics.blocked_requests_total());
+        assert_eq!((1, 0), counted(&agent));
         let event = agent.client.pop_log().await.unwrap();
         assert_eq!("rule-1", event.waf_rule_id);
         assert_eq!("monitor", event.waf_action);
 
         assert_eq!(401, status_for("203.0.113.2", "/", &[]).await);
+        assert_eq!((1, 0), counted(&agent));
         assert_eq!(403, status_for("203.0.113.3", SQLI_PATH, &known).await);
+        assert_eq!((2, 1), counted(&agent));
     }
 
     #[tokio::test]
@@ -11232,7 +11333,7 @@ inspect_body = true"###,
                 ..Default::default()
             }
         };
-        let (_guard, _agent, _dir) = install_site_with_rules(|rules| {
+        let (_guard, agent, _dir) = install_site_with_rules(|rules| {
             rules.rate_limit_rules = vec![
                 limit("challenge", 1, proto::WafAction::Challenge),
                 limit("block", 3, proto::WafAction::Block),
@@ -11250,7 +11351,19 @@ inspect_body = true"###,
         for _ in 0..3 {
             assert_eq!(0, ask("203.0.113.1", "/").await);
         }
+        assert_eq!((3, 0), counted(&agent));
         assert_eq!(429, ask("203.0.113.1", "/").await);
+        assert_eq!((4, 1), counted(&agent));
+        for (rule, action) in [
+            ("challenge", "monitor"),
+            ("challenge", "monitor"),
+            ("challenge", "monitor"),
+            ("block", "block"),
+        ] {
+            let event = agent.client.pop_log().await.unwrap();
+            assert_eq!(rule, event.waf_rule_id);
+            assert_eq!(action, event.waf_action);
+        }
 
         for _ in 0..2 {
             assert_eq!(0, ask("203.0.113.2", "/").await);
@@ -11896,7 +12009,14 @@ inspect_body = true"###,
 
         let request = RequestData::new("GET", "/");
         let evaluate = |counters: &RateCounters| {
-            policy.evaluate(counters, &request, "example.com", false, None)
+            policy.evaluate(
+                counters,
+                &request,
+                "example.com",
+                false,
+                false,
+                None,
+            )
         };
 
         // First evaluation above the threshold wins the CAS and sweeps the
@@ -11960,7 +12080,14 @@ inspect_body = true"###,
 
         let request = RequestData::new("GET", "/");
         let evaluate = |counters: &RateCounters| {
-            policy.evaluate(counters, &request, "example.com", false, None)
+            policy.evaluate(
+                counters,
+                &request,
+                "example.com",
+                false,
+                false,
+                None,
+            )
         };
         let stale = |i: usize| {
             (
@@ -12212,6 +12339,7 @@ inspect_body = true"###,
             &counters,
             &request,
             "example.com",
+            false,
             false,
             Some("203.0.113.7".parse().unwrap()),
         );
@@ -12500,8 +12628,8 @@ inspect_body = true"###,
         let mut request = RequestData::new("GET", "/");
         request.client_ip = "198.51.100.7".to_string();
         for _ in 0..3 {
-            let outcome =
-                policy.evaluate(&counters, &request, "s.test", false, None);
+            let outcome = policy
+                .evaluate(&counters, &request, "s.test", false, false, None);
             assert!(outcome.deny.is_none(), "an uncounted request passes");
         }
         assert_eq!(counters.len(), RATE_COUNTERS_MAX_ENTRIES);
@@ -12517,7 +12645,7 @@ inspect_body = true"###,
         counters.map.remove(&RateKey(0));
         counters.map.insert(known, counter(2, live, live));
         let outcome =
-            policy.evaluate(&counters, &request, "s.test", false, None);
+            policy.evaluate(&counters, &request, "s.test", false, false, None);
         assert!(outcome.deny.is_some(), "the ban of a known key holds");
     }
 
@@ -12569,6 +12697,7 @@ inspect_body = true"###,
                     &request("1.1.1.1", "/"),
                     "s.test",
                     false,
+                    false,
                     "1.1.1.1".parse().ok(),
                 )
                 .deny
@@ -12578,6 +12707,7 @@ inspect_body = true"###,
             &counters,
             &request("1.1.1.1", "/"),
             "s.test",
+            false,
             false,
             "1.1.1.1".parse().ok(),
         );
@@ -12592,6 +12722,7 @@ inspect_body = true"###,
                     &counters,
                     &request("2.2.2.2", "/"),
                     "s.test",
+                    false,
                     false,
                     "2.2.2.2".parse().ok(),
                 )

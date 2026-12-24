@@ -3059,10 +3059,10 @@ judgements of `Challenge`, the `challenge` action of CC and rate-limit rules,
 bot-protection challenges, IP / geo rule challenges and the standalone
 challenge plugin. `block` is unaffected — blocks still enforce, and the
 hard gates (paused site, fail-closed edge, dynamic IP bans) still run before
-the exception. Security events and access logging continue as usual, except
-that skipped rate-limit challenges are neither counted nor logged. When
-`log_hits` is `true`, the hit is written to `security_events` so the bypass is
-visible in the dashboard:
+the exception. The checks after a skipped challenge, basic auth included, still
+run. A skipped WAF, rate-limit, bot or IP / geo challenge writes a `monitor`
+security event. When `log_hits` is `true`, the hit is also written to
+`security_events` so the bypass is visible in the dashboard:
 
 | Field | Value |
 |-------|-------|
