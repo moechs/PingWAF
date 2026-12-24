@@ -10,6 +10,25 @@ verbatim for reference and attribution, and is not maintained here.
 
 ## [Unreleased]
 
+### Security
+
+- **A passed challenge no longer skips the checks after it.** When bot
+  protection or an IP/geo rule challenged a client that already had a valid
+  clearance cookie, the request went straight to the origin: rate limits, the
+  WAF engine and, for IP/geo rules, the site's basic auth were skipped. Path
+  exceptions that skip `challenge` had the same effect, also for rate-limit
+  rules with the `challenge` action. In observation mode a matching IP/geo rule
+  also turned basic auth off. These requests now go through the remaining
+  checks. A challenge skipped by an exception is recorded as a `monitor` event.
+
+### Fixed
+
+- **A logged event no longer counts its request a second time.** When a check
+  wrote a security event and let the request continue, `requests_total` counted
+  the event and then the request: skipped challenges, observation mode, `log`
+  actions and path exceptions with `log_hits`. A WAF challenge that was skipped
+  or already solved no longer counts as a blocked request.
+
 ## [PingWAF 0.33.39] — 2026-12-18
 
 ### Fixed
